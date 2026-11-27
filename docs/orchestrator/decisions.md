@@ -2,6 +2,13 @@
 
 Newest first. Format and rules: [README.md](README.md).
 
+## D-026 · 2026-11-27 · Zero-interaction Qwen needs the owner's `ollama` switch; guard gap closed
+- **Decided by:** owner wants no interaction ("handle Qwen end to end"); orchestrator found the gap
+- **What:** The guard only looked for the words `ollama` or `:11434` in a command, so `node tools/qwen/run-all.mjs` and `qwen.mjs run` would have reached Ollama without the owner's switch. They now sit behind the same `ollama` switch in `.claude/jv2-allow.json` (`packet`, `apply` and `retry` stay allowed because they never contact Ollama). 63/63 guard tests pass.
+- **What the owner must do once:** set `"ollama": true` in `.claude/jv2-allow.json`. Agents must never edit that file. The root `AGENTS.md` does not mention Ollama and the whole stack is inside `Codebase`, so the owner's flip is read as their approval.
+- **After the flip:** the orchestrator checks that Qwen is up, runs the pilot, reviews every file against its ticket, commits each result on its branch and updates the scoreboard, with no further owner steps.
+- **Applied in:** `.claude/hooks/guard.mjs`, `guard.test.mjs`.
+
 ## D-025 · 2026-11-27 · One double-click for the Qwen pilot; extractor bug fixed
 - **Decided by:** owner (too many commands); orchestrator built it
 - **What:** `tools/qwen/run-all.bat` / `run-all.mjs` runs all five pilot tickets with the local Qwen in one go and writes `tools/qwen/last-run.txt`. It reads the model list from Ollama (`/api/tags`) and uses the 3B model for P0-4 and P0-1 and the 7B model for P0-2, P0-5 and P0-3. The owner runs it; agents do not.
