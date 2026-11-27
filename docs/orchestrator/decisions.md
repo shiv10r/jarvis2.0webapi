@@ -2,6 +2,13 @@
 
 Newest first. Format and rules: [README.md](README.md).
 
+## D-020 · 2026-11-27 · OpenCode builds small tickets; Claude plans, reviews and fixes
+- **Decided by:** owner (proposed the split), orchestrator wrote the guidelines
+- **What:** OpenCode implements one fully specified ticket at a time on its own branch and worktree and writes a report; Claude reviews every branch and fixes or sends back (two rounds), and keeps the security-gated work (policy engine, runner, sandbox, auth, agent loop). Rules live in `docs/OPENCODE-GUIDELINES.md` and a short `AGENTS.md` in each repo.
+- **Why:** Owner has OpenCode too and wants cheaper bulk work with Claude as the quality gate.
+- **Open risks:** the Claude Code guard hook does not cover OpenCode sessions, so its rules rely on the guidelines and OpenCode's own permission prompts. A cloud model for OpenCode would receive source code, which root `AGENTS.md` only allows for providers it names; the owner must pick the provider and, if needed, update root `AGENTS.md` (agents cannot edit it).
+- **Applied in:** `docs/OPENCODE-GUIDELINES.md`, `jarvis2.0webapi/AGENTS.md`, `jarvisv2.0webapp/AGENTS.md`.
+
 ## D-019 · 2026-11-27 · v1 and v2 are separate projects in separate sessions
 - **Decided by:** owner
 - **What:** v1 (refactor) and v2 (new build) are developed independently, each in its own Claude Code session with its own plan, rules and log. Neither plan depends on or links to the other's work. Either may *read* the other only to learn when stuck; neither ever writes to the other. The v1 plan was made standalone (PR #273). The guard's v1 plan-doc exception (D-016) is removed, so this workspace is read-only on v1 again (57/57 tests).
