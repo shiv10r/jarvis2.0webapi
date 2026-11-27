@@ -2,6 +2,12 @@
 
 Newest first. Format and rules: [README.md](README.md).
 
+## D-028 · 2026-11-28 · Pipeline mode and Qwen's task list
+- **Decided by:** owner ("plan the tasks Qwen can do, or you decide"; "a planned flow like n8n so you don't stop after each task"); orchestrator chose the task list
+- **What:** Work follows `docs/WORKFLOW.md`: ten steps per wave, each with "done when" and "next". The orchestrator moves on by itself and pauses only at six gates (open decisions, unapproved packages, merge/deploy, unresolved security findings, paid tokens or outside-world actions, owner blockers). Progress lives in `docs/orchestrator/pipeline-state.md` so a new session resumes at the same step. `/start` and `/status` read it.
+- **Qwen's tasks:** tiny pure functions, extra edge-case test rows (Claude keeps only valid ones), mock data and fixtures, first drafts of doc comments, changelog lines and string lists. **Not** acceptance tests (they are the quality gate), not security-gated code, not multi-file work. Qwen's queue runs in the background while agents build.
+- **Applied in:** `docs/WORKFLOW.md`, `docs/orchestrator/pipeline-state.md`, `.claude/commands/start.md`, `.claude/commands/status.md`.
+
 ## D-027 · 2026-11-28 · Qwen pilot result, night queue, and what the design missed
 - **Decided by:** owner ("use Qwen as you need, don't ask"; "why were all scenarios not covered in design"); orchestrator
 - **Result:** Qwen 3B passed 1 of 4 finished tickets (P0-4, 74 s, one line fixed in review) and failed P0-1, P0-3, P0-5 twice each; Claude wrote those three. The 7B model cannot load (needs 3.1 GB free RAM). P0-2 failed with "fetch failed" until the client switched to streaming.
