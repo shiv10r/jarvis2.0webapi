@@ -35,10 +35,37 @@ test('exempts generated files', () => {
   rmSync(root, { recursive: true });
 });
 
-test('flags important only for configured extensions', () => {
-  const bad = IMPORTANT_EXTS[0];
-  if (!bad) return;
-  const root = fixture({ [`${ROOTS[0]}/s${bad}`]: 'a { color: red !' + 'important; }\n' });
+test('skips build output at repo root but scans source folders named build', () => {
+  const root = fixture({
+    ['build/big' + ext]: lines(400),
+    [`${ROOTS[0]}/features/build/big${ext}`]: lines(400),
+  });
+  const problems = check(root);
+  assert.equal(problems.length, 1);
+  assert.match(problems[0], /features\/build\/big/);
+  rmSync(root, { recursive: true });
+});
+
+test('skips obj and bin next to a csproj only', () => {
+  const root = fixture({
+    [`${ROOTS[0]}/App/App.csproj`]: '<Project/>',
+    [`${ROOTS[0]}/App/obj/big${ext}`]: lines(400),
+    [`${ROOTS[0]}/Other/bin/big${ext}`]: lines(400),
+  });
+  const problems = check(root);
+  assert.equal(problems.length, 1);
+  assert.match(problems[0], /Other\/bin/);
+  rmSync(root, { recursive: true });
+});
+
+test('scans root-level files', () => {
+  const root = fixture({ ['rootfile' + ext]: lines(301) });
   assert.equal(check(root).length, 1);
+  rmSync(root, { recursive: true });
+});
+
+test('exempts .generated. names', () => {
+  const root = fixture({ [`${ROOTS[0]}/api.generated${ext}`]: lines(400) });
+  assert.deepEqual(check(root), []);
   rmSync(root, { recursive: true });
 });

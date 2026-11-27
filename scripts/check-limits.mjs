@@ -7,23 +7,44 @@ export const MAX_LINES = 300;
 export const EXTS = ['.cs', '.py', '.sql', '.mjs'];
 export const ROOTS = ['src', 'tests', 'ai-service', 'evals', 'scripts'];
 export const IMPORTANT_EXTS = [];
-const SKIP_DIRS = new Set(['node_modules', 'bin', 'obj', 'dist', 'build', '.git', '.venv', '__pycache__']);
+const ALWAYS_SKIP = new Set(['node_modules', '.git', '.venv', '__pycache__']);
+// Build output folders are skipped only at the repo root, or bin/obj next to a .csproj.
+const ROOT_SKIP = new Set(['bin', 'obj', 'dist', 'build']);
 const EXEMPT = /(^|\/)(migrations|generated)\/|\.g\.cs$|\.generated\.|\.Designer\.cs$/i;
 
-function* walk(dir) {
+function skipDir(name, parent, root) {
+  if (ALWAYS_SKIP.has(name)) return true;
+  if (!ROOT_SKIP.has(name)) return false;
+  if (parent === root) return true;
+  return (name === 'bin' || name === 'obj') &&
+    readdirSync(parent).some((f) => f.endsWith('.csproj'));
+}
+
+function* walk(dir, root) {
   if (!existsSync(dir)) return;
   for (const e of readdirSync(dir, { withFileTypes: true })) {
     const p = join(dir, e.name);
     if (e.isDirectory()) {
-      if (!SKIP_DIRS.has(e.name)) yield* walk(p);
+      if (!skipDir(e.name, dir, root)) yield* walk(p, root);
     } else yield p;
   }
 }
 
+function* rootFiles(root) {
+  for (const e of readdirSync(root, { withFileTypes: true })) {
+    if (e.isFile()) yield join(root, e.name);
+  }
+}
+
+function* allFiles(root, roots) {
+  yield* rootFiles(root);
+  for (const r of roots) yield* walk(join(root, r), root);
+}
+
 export function check(root, roots = ROOTS) {
   const problems = [];
-  for (const r of roots) {
-    for (const file of walk(join(root, r))) {
+  {
+    for (const file of allFiles(root, roots)) {
       const rel = relative(root, file).replaceAll("\\", "/");
       const ext = extname(file);
       if (!EXTS.includes(ext) || EXEMPT.test(rel)) continue;

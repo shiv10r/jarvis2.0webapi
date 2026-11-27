@@ -22,7 +22,7 @@ jobs:
           node-version: 22
       - name: Limits check (tests, then repo scan)
         run: |
-          node --test scripts/
+          node --test scripts/*.test.mjs
           node scripts/check-limits.mjs
       - name: Detect solution
         id: s
