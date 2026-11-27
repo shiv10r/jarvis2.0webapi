@@ -1,0 +1,54 @@
+name: CI
+on:
+  pull_request:
+    branches: [devlop01, main]
+permissions:
+  contents: read
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  ci:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      DOTNET_NOLOGO: "1"
+      DOTNET_CLI_TELEMETRY_OPTOUT: "1"
+      NUGET_PACKAGES: ${{ github.workspace }}/.nuget-cache
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Limits check (tests, then repo scan)
+        run: |
+          node --test scripts/
+          node scripts/check-limits.mjs
+      - name: Detect solution
+        id: s
+        run: |
+          if find . \( -name '*.sln' -o -name '*.slnx' \) -not -path './node_modules/*' | grep -q .; then
+            echo "sln=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "No solution file, skipping dotnet steps"
+          fi
+      - uses: actions/setup-dotnet@v4
+        if: steps.s.outputs.sln == 'true'
+        with:
+          dotnet-version: 10.0.x
+      - name: Cache NuGet
+        if: steps.s.outputs.sln == 'true'
+        uses: actions/cache@v4
+        with:
+          path: ${{ github.workspace }}/.nuget-cache
+          key: nuget-${{ runner.os }}-${{ hashFiles('**/*.csproj', '**/packages.lock.json') }}
+          restore-keys: nuget-${{ runner.os }}-
+      - name: Restore
+        if: steps.s.outputs.sln == 'true'
+        run: dotnet restore
+      - name: Build
+        if: steps.s.outputs.sln == 'true'
+        run: dotnet build --no-restore -c Release
+      - name: Test
+        if: steps.s.outputs.sln == 'true'
+        run: dotnet test --no-build -c Release
