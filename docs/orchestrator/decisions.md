@@ -2,6 +2,13 @@
 
 Newest first. Format and rules: [README.md](README.md).
 
+## D-023 · 2026-11-27 · Pushes to feature branches no longer prompt
+- **Decided by:** owner (asked twice why pushes still prompted after D-014)
+- **What:** In `.claude/settings.json`, `git push` moved out of the "ask" list; only `git push [-q] [-u] origin feature/*` is allowed without a prompt. Still asking: `git merge`, `git reset`, `gh pr create`, `gh pr merge`. Still blocked by the guard hook: pushes to `main` or `devlop01`, force-pushes, `gh pr merge --admin/--auto`, PR self-approval, branch-protection changes.
+- **Why:** D-014 allowed direct commits and pushes to feature branches, but the editor-level "ask" rule kept prompting.
+- **Check:** if this commit's push still prompts, the rule syntax did not match and the owner can click "Always allow" instead.
+- **Applied in:** `jarvisv2.0/.claude/settings.json` (not in git).
+
 ## D-022 · 2026-11-27 · OpenCode paused; Qwen through packets in the owner's own terminal
 - **Decided by:** owner ("opencode is not working, let's focus on Qwen")
 - **What:** The T-OC tier is paused. Qwen is used as a plain model run by the owner in their own terminal: `tools/qwen/qwen.mjs` makes a self-contained prompt per ticket (rules plus the test file), applies the reply, runs the tests and builds a retry prompt that includes the failing output. All P0 tickets go to Qwen first (order P0-4, P0-1, P0-2, P0-5, P0-3); two failed attempts move a ticket to Claude.
