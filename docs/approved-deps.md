@@ -40,6 +40,16 @@ All except vitest, jsdom and Playwright are the same packages Jarvis v1 uses.
 
 Embeddings come from an API (Gemini) or local Ollama once allowed, so no large ML packages are needed.
 
+## Voice samples tool (`jarvisv2.0/tools/voice-samples/`, pip, local only)
+
+Approved by the owner on 2026-11-27 ("Local Kokoro"), for making the design page's voice clips and trying Kokoro as the free local voice (#19). Installed into `jarvisv2.0/.cache/venv-tts`; never shipped.
+
+| Package / file | Why | State |
+|---|---|---|
+| kokoro-onnx (brings onnxruntime, espeak-ng loader, numpy) | Local neural text to speech | approved |
+| soundfile | Write WAV files | approved |
+| Kokoro v1.0 model + voices file (one-time download from the kokoro-onnx GitHub release into `.cache/kokoro/`) | Model weights | approved |
+
 ## CI (GitHub Actions)
 
 | Action | Why | State |

@@ -2,6 +2,13 @@
 
 Newest first. Format and rules: [README.md](README.md).
 
+## D-015 · 2026-11-27 · Local Kokoro voice for the design page
+- **Decided by:** owner ("Local Kokoro")
+- **What:** Installed kokoro-onnx and soundfile into `jarvisv2.0/.cache/venv-tts` (versions locked in `tools/voice-samples/requirements.lock.txt`) and downloaded the Kokoro v1.0 model (325 MB) into `.cache/kokoro/`. `tools/voice-samples/make_samples.py` made 53 clips (14 lines × 3 personas, 9 English and 2 Hindi sample voices) in `plan/voice/`, which the design page now plays. Persona voices: calm = af_heart, butler = bm_george, friendly = am_puck.
+- **Why:** Browser voices sounded robotic. Kokoro runs fully on the PC after the one-time download.
+- **Measured:** 425 s for 53 clips on CPU (about 8 s per sentence, not real-time on this PC). On the runner it must stream sentence by sentence; if that is still too slow, Azure neural stays the default for live replies.
+- **Applied in:** `docs/approved-deps.md`, `plan/design-voice.html` v6.
+
 ## D-014 · 2026-11-27 · Commit and push without asking
 - **Decided by:** owner
 - **What:** The orchestrator commits and pushes plan, docs and code changes to the current feature branch without asking first. Push to `main` or `devlop01`, force-push, merge and deploy still need the owner's explicit word.
