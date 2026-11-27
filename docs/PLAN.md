@@ -255,7 +255,58 @@ Orb states (the one signature UI element): **idle** slow dim pulse, **listening*
 
 Latency targets: speech end to first word on screen under 1.2 s, first audio under 1.8 s.
 
-## 5. Timeline (recalculated for the parallel agent team)
+## 5. Timeline (v5: waves and parallel lanes)
+
+### Review of the v4 timeline
+
+1. **Scope grew, the dates didn't.** Since v4 we added the existing-repo workflow, modes, the delete policy, A0–A3 personal tasks, helper agents, eight guardrail layers, five views, v1 features, neural voice and multi-user foundations. Kept as one serial S0→S7 chain, Sunday evening is not realistic.
+2. **The chain was serial where it doesn't need to be.** After the MVP, RAG (S4), evals (S5) and MCP/sandbox (S6) barely depend on each other, yet they ran one after another.
+3. **Two bottlenecks:** a single frontend agent owned every screen, and the runner shared an agent with the API.
+4. **The real critical path is owner gates, not agent work:** 32 open decisions, package approval, hosting, Supabase and keys. Each hour these stay open delays everything by an hour.
+5. **Risky unknowns came too late:** voice latency (Kokoro took about 8 s per sentence) and lite-sandbox strength (npm scripts run with your permissions) were only tested in S2/S4.
+
+### What changes
+
+- **Contracts and mocks first (W0):** the architect publishes every contract, plus a mock server and mock model provider generated from them. Every lane can then start at the same time against mocks, without waiting for other lanes.
+- **More lanes, split by folder:** two frontend instances (shell + voice, and work panels), a separate runner instance, and an integrations instance for connectors. Each has its own worktree and its own folders, assigned in `ownership.md` during W0. Up to 8 developer agents at once.
+- **Spikes in W1:** voice latency and sandbox hardening are proven on day 1, not discovered late.
+- **Owner work runs alongside W0:** you create hosting, Supabase and keys while agents build. Reviews are batched at three fixed times instead of ad hoc.
+- **Explicit deferrals:** anything not on the list below moves to week 2.
+
+### Waves
+
+| Wave | Lanes running at the same time (agent → output) | When (estimate) |
+|---|---|---|
+| **W0 Kickoff** (needs "all defaults" or decisions 1–6) | architect → all contracts, policy-engine and approval API, event schemas, mock server and mock provider · task-manager → tickets per lane · devops → CI for both repos (build, tests, 300-line and `!important` checks) · ui-ux-designer → DESIGN.md tokens and specs for 4 views · **owner in parallel:** Render, Vercel, Netlify, Supabase, keys | Fri 27 Nov, 1 h |
+| **W1 Build** | L1 backend-dev → API, auth and 2FA (copied from v1), AgentHub, audit log, approvals API · L2 ai-engineer → router (from v1), prompt and tool registry, policy engine, agent loop on the mock provider · L3 backend-dev #2 (runner) → runner, QR pairing, lite sandbox with `--ignore-scripts` and a low-privilege user, git snapshot and undo, clone + `jarvis/<task>` branches · L4 frontend-dev → shell, 4 views, orb, push-to-talk, captions, voice playback · L5 frontend-dev #2 → chips, confirm and PIN sheets, work drawer, transcript · L6 qa-engineer → harness, escape-test suite, device-matrix runner · L7 spike → voice latency (Whisper + router + TTS, Azure vs Kokoro) with a go/no-go number | Fri night, 4 h |
+| **W2 Integrate → MVP** | Voice → agent → runner end to end; **Code mode on an existing repo: run tests, fix, open a PR**; confirm, undo, stop; escape tests 100%; security-reviewer gate; staging deploy; screenshot gallery | **Sat 28 Nov ~10:00: MVP** · owner review 1 |
+| **W3 Tracks** (all at once, independent) | T-A RAG (ai-engineer + backend-dev): S4 scope · T-B evals, replay and cost dashboard (qa + ai helper): S5 scope · T-C Build mode + live preview (frontend #2 + runner) · T-D personal tasks A0–A2 (backend-dev #3, integrations): Gmail and Calendar drafts and sends via connectors, IRCTC prepare-and-hand-off · T-E Docker sandbox + MCP (only if gates 6–7 are on) · T-F views polish + v1 features (frontend + designer): hands-free, mobile mirror, offline queue, quota screen | Sat 11:00 → Sun 13:00 · owner reviews 2 (Sat 18:00) and 3 (Sun 13:00) |
+| **W4 Harden and launch** | Security review (OWASP LLM, red-team evals), full device matrix, FDE notes, Notion, release PR | **Sun 29 Nov ~19:00: full product** |
+
+**Saved:** the MVP lands about 2 hours earlier (frontend and runner split out), and S4, S5 and S6 now run side by side instead of back to back. That roughly halves the Saturday-to-Sunday stretch while carrying more scope.
+
+**Deferred to week 2:** browser agent, helper agents beyond depth 1, multi-user beta (Phase B), Kokoro streaming on the runner, the weekly self-improvement job, Owner-level host deletes, wake word, Tauri, demo video.
+
+**Costs of going wider:** more parallel lanes mean more merges. Each lane merges into the wave branch only after its reviewer pass, there is an integration checkpoint every 3 hours, and token use goes up (mostly Sonnet). If a lane fails its verify loop 3 times it pauses and is reported; the other lanes carry on.
+
+```mermaid
+gantt
+  dateFormat  YYYY-MM-DD HH:mm
+  axisFormat  %a %H:%M
+  section Owner
+  Decisions + hosting + keys :o1, 2026-11-27 21:00, 1h
+  Review 1 (MVP)             :milestone, 2026-11-28 10:00, 0m
+  Review 2                   :milestone, 2026-11-28 18:00, 0m
+  Review 3                   :milestone, 2026-11-29 13:00, 0m
+  section Waves
+  W0 Kickoff                 :w0, 2026-11-27 21:00, 1h
+  W1 Build (7 lanes)         :w1, after w0, 4h
+  W2 Integrate to MVP        :w2, 2026-11-28 07:00, 3h
+  W3 Tracks A-F in parallel  :w3, 2026-11-28 11:00, 26h
+  W4 Harden and launch       :w4, 2026-11-29 13:00, 6h
+```
+
+### v4 timeline (replaced, kept for reference)
 
 Up to 6 developer agents run at once in separate worktrees, after the architect fixes contracts and folder ownership. Times are wall-clock estimates, not commitments.
 

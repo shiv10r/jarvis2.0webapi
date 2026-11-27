@@ -4,14 +4,13 @@
 
 | Stage | Status | Branch | Notes |
 |---|---|---|---|
-| S0 Kickoff | blocked | feature/jv-mvp | Needs decisions 1–6 in open-decisions.md (incl. package approval) |
-| S1 Core | todo | feature/jv-mvp | |
-| S2 Agent and sandbox | todo | feature/jv-mvp | |
-| S3 Build by voice, MVP ship | todo | feature/jv-mvp | Needs hosting (gate 4) |
-| S4 RAG | todo | feature/jv-s4 | Needs Supabase (gate 5) |
-| S5 Evals and reliability | todo | feature/jv-s5 | |
-| S6 MCP and real sandbox | todo | feature/jv-s6 | Needs Docker and Ollama switches (gates 6, 7) |
-| S7 Hardening and launch | todo | feature/jv-s7 | |
+| W0 Kickoff | blocked | feature/jv-mvp | Needs decisions 1–6 in open-decisions.md (incl. package approval) |
+| W1 Build (7 lanes) | todo | feature/jv-mvp | Lanes on `feature/jv-w1-<lane>` worktrees |
+| W2 Integrate → MVP | todo | feature/jv-mvp | Needs hosting (gate 4); owner review 1 |
+| W3 Tracks A–F | todo | feature/jv-w3-<track> | T-A needs Supabase (gate 5); T-E needs Docker and Ollama switches (gates 6, 7) |
+| W4 Harden and launch | todo | feature/jv-w4 | |
+
+Stage names S0–S7 in older docs map to waves: S0 = W0; S1 + runner part of S2 = W1; rest of S2 + Code-mode MVP = W2; S3 Build mode, S4, S5, S6 = W3 tracks; S7 = W4.
 
 ## Log
 

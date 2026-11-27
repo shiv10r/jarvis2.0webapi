@@ -2,6 +2,13 @@
 
 Newest first. Format and rules: [README.md](README.md).
 
+## D-018 · 2026-11-27 · Owner-only merges everywhere; v1 plan revised; v2 timeline v5 (waves and lanes)
+- **Decided by:** owner (merge rule, asked for reviews) + orchestrator (timeline proposal)
+- **What:** (1) New CLAUDE.md rule 4: no PR merges in any repo without the reviewer pass, green CI and the owner saying "merge" for that PR. The guard blocks `gh pr merge --admin/--auto`, `gh pr review --approve` and branch-protection API writes (57/57 tests). (2) v1 plan revised on PR #273: build already runs ten verify scripts (corrected), no new web packages (reuse `node:test` and `puppeteer-core`), xUnit needs approval, RLS finding corrected (no policies already means deny-all for public roles), plus real-device checks, staging first and owner-only merge. (3) v2 timeline v5: W0–W4 waves, up to 8 parallel lanes against mocks, voice and sandbox spikes in W1, the MVP becomes Code mode on an existing repo (Sat ~10:00), S4/S5/S6 run as parallel W3 tracks, explicit week-2 deferrals.
+- **Why:** Owner asked for a no-merge-without-approval rule, a review of the v1 plan, and a shorter v2 timeline using multiple agents.
+- **Applied in:** `jarvisv2.0/CLAUDE.md` rule 4 (rules renumbered to 1–10), guard hooks, v1 PR #273, `docs/PLAN.md` §5, `docs/STATUS.md`.
+- **Revisit if:** the W1 voice spike misses its latency target or the sandbox spike shows the lite jail can't be hardened enough; then MVP scope shrinks rather than the date moving.
+
 ## D-017 · 2026-11-27 · Agents, personal tasks, guardrail layers, views, v1 features; 300-line rule
 - **Decided by:** orchestrator (proposal) + owner (file-size rule)
 - **What:** Approval levels A0–A3 plus a blocked list for outside-world actions; A3 (money, tickets, ID) is always handed off to the official app; IRCTC booking is prepare-and-hand-off only. Helper agents get child ≤ parent access, depth 2, 4 at once. Eight guardrail layers with a deterministic policy engine. Five views. v1 features to copy listed. Owner rule: no source or style file over 300 lines and no `!important`, enforced by the guard (Write), the Stop check and CI.
