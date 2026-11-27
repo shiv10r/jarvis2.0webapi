@@ -1,0 +1,51 @@
+# Orchestrator decisions
+
+Newest first. Format and rules: [README.md](README.md).
+
+## D-008 · 2026-11-27 · Sandbox rules and capabilities written into the plan
+- **Decided by:** orchestrator (default), owner to confirm
+- **What:** PLAN.md §3 now lists what the lite sandbox (S2) and Docker sandbox (S6) enforce, the escape-test proof, and a capability table by stage.
+- **Why:** Owner asked whether safe development in a sandbox was covered; v4 named the sandbox but did not say what it enforces. Details were carried over from the first plan draft.
+- **Applied in:** `docs/PLAN.md` §3.
+
+## D-007 · 2026-11-27 · Voice design proposal recorded as open decisions
+- **Decided by:** orchestrator (default), owner to confirm
+- **What:** Voice behaviour (push-to-talk, barge-in, spoken stop/confirm/undo, 1–2 sentence spoken replies, five orb states) is written into PLAN.md §4. Persona, language, TTS voice, barge-in and reply length are open decisions #17–21 with defaults.
+- **Why:** The voice design was only discussed in chat; it has to be in the repo so agents build the same thing.
+- **Applied in:** `docs/PLAN.md` §4, `docs/open-decisions.md` #17–21.
+
+## D-006 · 2026-11-27 · S0 marked blocked until decisions 1–6 are answered
+- **Decided by:** orchestrator
+- **What:** STATUS.md shows S0 as "blocked" instead of "ready".
+- **Why:** `/start` stops when a needed decision is open; "ready" was misleading.
+- **Applied in:** `docs/STATUS.md`.
+
+## D-005 · 2026-11-27 · Guard hook tightened
+- **Decided by:** orchestrator
+- **What:** The guard now blocks `git push … HEAD:main` / `:devlop01` refspecs and `+refspec` force pushes. Self-tests were added for both.
+- **Why:** Both got past the old check and would let an agent push straight to a protected branch or force-push.
+- **Applied in:** `jarvisv2.0/.claude/hooks/guard.mjs`, `guard.test.mjs` (the agent kit is not in git yet; see open decision #14).
+
+## D-004 · 2026-11-27 · No memory writes outside the Codebase
+- **Decided by:** orchestrator (from root AGENTS.md)
+- **What:** Removed the guard exception that allowed writes to the global `~/.claude/projects/.../memory/` folder. The orchestrator keeps its memory in this folder instead.
+- **Why:** Root AGENTS.md forbids any file access outside `C:\Users\ADMIN\Codebase`, with no approval exception.
+- **Applied in:** `guard.mjs`, this folder, `jarvisv2.0/CLAUDE.md`.
+
+## D-003 · 2026-11-27 · Plans always live in the repo and are pushed
+- **Decided by:** owner
+- **What:** `jarvis2.0webapi/docs/` is the single source of truth for plan, status and decisions. Every plan change is committed and pushed on the current feature branch in the same session. `jarvisv2.0/plan/` only holds the dashboard source, which mirrors the repo.
+- **Why:** The `plan/` folder had drifted to an older plan (M1–F6) while the repo had v4 (S0–S7).
+- **Applied in:** `jarvisv2.0/CLAUDE.md`, `plan/PLAN.md` (now a pointer), `plan/dashboard.html`.
+
+## D-002 · 2026-11-27 · Open decisions live in one file
+- **Decided by:** orchestrator
+- **What:** `docs/open-decisions.md` is the only list of owner decisions. The old "Decisions needed" list in `plan/PLAN.md` is retired.
+- **Why:** Two lists disagreed.
+- **Applied in:** `docs/open-decisions.md`, `plan/PLAN.md`.
+
+## D-001 · 2026-11-27 · Jarvis v1 is read-only reference
+- **Decided by:** owner
+- **What:** `C:\Users\ADMIN\Codebase\jarvis` is never changed. Code is reused by copying it into v2.0 and adapting it there.
+- **Why:** v1 is a separate, running product.
+- **Applied in:** `jarvisv2.0/CLAUDE.md`, guard hook (blocks writes and shell paths into v1).

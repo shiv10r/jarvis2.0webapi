@@ -47,7 +47,54 @@ flowchart LR
 
 Tool output and retrieved text are data, never instructions. "Jarvis, stop" kills a run. Every tool call is audited.
 
-## 4. Timeline (recalculated for the parallel agent team)
+### Sandbox (where all agent work runs)
+
+| | Lite sandbox (MVP, S2) | Docker sandbox (S6, needs gate 6) |
+|---|---|---|
+| Files | Workspace jail: one folder per project under the runner's workspace root; every path is resolved (symlinks and junctions too) and rejected if it leaves the jail | One container per project; only that project's workspace is mounted |
+| Commands | Allow-list (git, dotnet, node/npm, python, test runners); no shell chaining to non-listed tools | Anything inside the container, as a non-root user |
+| Network | Off by default; T2 confirm opens it for one step | Container network off by default; T2 confirm per step |
+| Limits | Per-step timeout, output size cap, process tree killed on stop | CPU, memory, disk and time limits |
+| Secrets | None in the workspace or environment | None mounted |
+| Undo | Git snapshot before every T1 step | Same |
+| Proof | 20 escape tests (path traversal, symlinks, `..`, env reads, network, fork bombs, prompt-injected files) must be 100% blocked | Same suite plus container breakout checks |
+
+The runner connects outward to the API (no open ports on the owner's PC) and pairs with a one-time code.
+
+### Capabilities (what Jarvis can do)
+
+| Area | Examples | Stage |
+|---|---|---|
+| Talk | Push-to-talk on phone and desktop, spoken replies, stop/confirm/undo by voice | S1–S2 |
+| Build by voice | "Build me a todo app with a dark theme": plan, write, test, review, live preview | S3 |
+| Work on code | Run tests and explain failures, edit files, show diffs, git status/commit; push only after confirm | S2–S3 |
+| Ask my projects | Search and answer over the owner's projects and docs with citations | S4 |
+| Ask my resume | Interview prep answers grounded in the resume | S4 |
+| Quality | Evals, cost and latency dashboard, reviewer agent on every diff | S5 |
+| MCP | Use Jarvis tools from Claude Desktop/Code; Jarvis calls outside MCP servers | S6 |
+| Private local models | Local Qwen for intent and small code tasks | S6 (gate 7) |
+
+Not allowed by design: anything on the host outside the sandbox without the owner's PIN, reading credentials, changing system settings.
+
+## 4. Voice design
+
+Defaults below; the owner confirms them in [open-decisions.md](open-decisions.md) #15 and #17–21.
+
+| Part | MVP (S1–S3) | Later |
+|---|---|---|
+| Talk | Hold-to-talk button (mobile: big bottom button; desktop: button or Space) | Wake word "Jarvis" (stretch) |
+| Barge-in | You start talking, Jarvis stops speaking and listens | Same |
+| Spoken commands, any time | "Jarvis, stop" (kill run), "confirm" / "cancel" (T2 card), "undo that" (revert last step) | More shortcuts |
+| Speech to text | Groq Whisper turbo with the v1 hallucination filter; iOS always uses server STT | Local faster-whisper on the runner (stretch) |
+| Text to speech | Browser voice (free, on device) | Local Piper on the runner (free) or a paid cloud voice if the owner wants one |
+| Reply style | Voice says 1–2 sentences; details, code and logs on screen | Same |
+| Persona | Calm, short, plain English; no filler | Per owner choice (#17) |
+
+Orb states (the one signature UI element): **idle** slow dim pulse, **listening** live waveform from the mic, **thinking** rotating ring with plan steps on screen, **speaking** waveform from Jarvis's voice, **needs confirm** amber ring plus the confirm card.
+
+Latency targets: speech end to first word on screen under 1.2 s, first audio under 1.8 s.
+
+## 5. Timeline (recalculated for the parallel agent team)
 
 Up to 6 developer agents run at once in separate worktrees, after the architect fixes contracts and folder ownership. Times are wall-clock estimates, not commitments.
 
@@ -66,7 +113,7 @@ Was 26 to 31 days (first plan), then 7.5 days, then two weekends. Moved to stret
 
 What the dates need: package approval before S0; hosting by S3; Supabase by S4; Docker and Ollama switches by S6; two 20-minute owner reviews a day; a 10-minute real-phone check per UI stage.
 
-## 5. Owner gates and blockers
+## 6. Owner gates and blockers
 
 | # | Item | Needed by | State |
 |---|---|---|---|
@@ -79,6 +126,8 @@ What the dates need: package approval before S0; hosting by S3; Supabase by S4; 
 | 7 | Ollama (local Qwen) allowed, same way | S6 | Waiting |
 | 8 | Merge and deploy | each PR | Owner says "merge" / "deploy" |
 
-## 6. Delivery rules
+## 7. Delivery rules
 
 Branch from the latest `origin/devlop01`; MVP stages share `feature/jv-mvp`, later stages use `feature/jv-<stage>`; agents use `feature/jv-<stage>-<agent>` in worktrees and are merged locally after review. One PR per repo at the MVP and at the full product. Tests and evals never spend paid tokens.
+
+**Plans always in the repo:** every change to the plan, status, decisions or voice/design choices is written to `docs/` and committed and pushed on the current feature branch in the same session. The orchestrator's own decision record is [orchestrator/decisions.md](orchestrator/decisions.md).

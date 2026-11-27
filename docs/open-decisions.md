@@ -37,3 +37,15 @@ The owner decides; the orchestrator records each answer here, applies it to PLAN
 | 14 | Back up the agent kit to git | Copy `jarvisv2.0/.claude` into this repo, or not | Yes, as `agent-kit/` | open |
 | 15 | Stretch items (wake word, local speech, Tauri, video) | Next weekend, drop | Next weekend | open |
 | 16 | Angular | No, admin console | No | open |
+
+## Voice (needed by S1)
+
+Preview page with playable samples: see the "Jarvis 2.0 Design and Voice" artifact (link in the orchestrator log). Details in [PLAN.md](PLAN.md) §4.
+
+| # | Decision | Options | Default | State |
+|---|---|---|---|---|
+| 17 | Persona | Calm and short; butler ("Done, sir"); friendly and chatty | Calm and short | open |
+| 18 | Language | English only; English replies + Hindi/Hinglish understood; full Hindi replies too | English replies, Hinglish understood (Whisper handles it) | open |
+| 19 | Voice (text to speech) | Browser voice; local Piper later (free); paid cloud voice later | Browser now, Piper as a stretch item | open |
+| 20 | Barge-in (talk over Jarvis to stop it) | On, off | On | open |
+| 21 | Spoken reply length | 1–2 sentences + screen; full answer read aloud | 1–2 sentences + screen | open |
