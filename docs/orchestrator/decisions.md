@@ -2,6 +2,12 @@
 
 Newest first. Format and rules: [README.md](README.md).
 
+## D-014 · 2026-11-27 · Commit and push without asking
+- **Decided by:** owner
+- **What:** The orchestrator commits and pushes plan, docs and code changes to the current feature branch without asking first. Push to `main` or `devlop01`, force-push, merge and deploy still need the owner's explicit word.
+- **Why:** Owner said "you can commit directly".
+- **Applied in:** way of working (guard still blocks protected-branch pushes).
+
 ## D-013 · 2026-11-27 · Multi-user foundations in the MVP; beta and public are later phases
 - **Decided by:** orchestrator (proposal), owner to confirm #28
 - **What:** Phase A owner-only (this plan), Phase B invited beta with each user's own runner and Docker, Phase C public with hosted microVM sandboxes. The MVP gets user_id + RLS everywhere, owner as a role, per-user runner pairing and keys, and a swappable sandbox interface.
