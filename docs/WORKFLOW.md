@@ -58,3 +58,4 @@ Everything else continues without asking: Qwen runs, retries, two-strike hand-ov
 - **Edit code with Edit or Write only.** No sed or node -e replacements on regexes or code.
 - **Only named approvals count:** "all defaults", "approve deps", "merge", "deploy". Anything vaguer keeps the gate closed, and unblocked work continues.
 - **Agents that must commit get a shell;** otherwise the orchestrator commits and verifies for them.
+- **Few, big PRs (CLAUDE.md rule 12).** Lanes merge locally into the wave branch; the owner sees one large PR per repo per milestone. This replaces "one PR per lane" in `docs/tickets/W1/README.md`. Feature branches never trigger deploys: hosting builds only protected branches and milestone PRs. Run build, tests and limits locally before opening the PR so CI runs once.

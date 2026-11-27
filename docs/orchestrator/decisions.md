@@ -2,6 +2,11 @@
 
 Newest first. Format and rules: [README.md](README.md).
 
+## D-031 · 2026-11-28 · Few, big PRs because of free hosting limits
+- **Decided by:** owner ("Vercel and Render free tiers have limited runs; increase the changes per PR; update the rules")
+- **What:** Feature branches stay one per task but are merged locally into the wave branch and are not PRs. One large PR per repo per milestone (MVP, each W3 track, W4). Hosting must not build feature branches: devops configures Vercel `ignoreCommand`, Netlify `ignore`, Render branch filter and `autoDeploy` off, and CI skips docs-only changes. Run build, tests and limits locally before the PR. The 300-line rule still applies per file. Replaces the one-PR-per-lane note in the W1 ticket README. Merge still needs the owner saying "merge" for the PR number.
+- **Applied in:** `CLAUDE.md` rule 12, `docs/WORKFLOW.md` section 5.
+
 ## D-030 · 2026-11-28 · Learning update after the first parallel wave
 - **Decided by:** owner ("update your learning"); orchestrator
 - **What:** Seven lessons added to `docs/orchestrator/lessons.md` and five rules added to `docs/WORKFLOW.md` section 5: security review before commit, 4-agent cap, Edit/Write only for code, only named approvals count, shells for committing agents. Trigger: the security review found a ReDoS and card leaks in code that had passed all its tests; the code review found CI that would fail every PR; Qwen output was half unusable; five parallel agents ran the machine out of memory.
