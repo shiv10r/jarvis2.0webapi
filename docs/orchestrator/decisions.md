@@ -2,6 +2,13 @@
 
 Newest first. Format and rules: [README.md](README.md).
 
+## D-025 · 2026-11-27 · One double-click for the Qwen pilot; extractor bug fixed
+- **Decided by:** owner (too many commands); orchestrator built it
+- **What:** `tools/qwen/run-all.bat` / `run-all.mjs` runs all five pilot tickets with the local Qwen in one go and writes `tools/qwen/last-run.txt`. It reads the model list from Ollama (`/api/tags`) and uses the 3B model for P0-4 and P0-1 and the 7B model for P0-2, P0-5 and P0-3. The owner runs it; agents do not.
+- **Bug found by testing:** the reply extractor cut code short at the first triple backtick inside a line of code (P0-2 is about code fences, so its answer contains them). It now takes the code between two fence lines (three backticks alone on a line).
+- **Tested:** only against a fake local server (all five pass; down server gives a clear message), never against the real Ollama.
+- **Applied in:** `tools/qwen/` (not in git), guidelines section 10.
+
 ## D-024 · 2026-11-27 · Local Qwen is already set up; correction and `run` mode
 - **Decided by:** owner pointed it out; orchestrator checked the setup folder read-only
 - **What:** `C:\Users\ADMIN\Codebase\localmodelsetup\` holds a self-contained stack: portable Ollama (`ollama\ollama.exe`, no system service), models in `models\` (qwen2.5:3b and 7b, Q4_K_M, with a small system prompt from `Modelfile.3b` / `.7b`), and Open WebUI in a portable Python 3.11 venv. "Qwen Chat - Start/Stop" desktop shortcuts run `start.bat` / `stop.bat`. Ollama serves on `127.0.0.1:11434` and Open WebUI on `localhost:8080`; the model shown is `qwen-assistant:3b`. CPU only (i5-11300H, about 12.5 tokens per second for 3B per the owner's test report), default context 4096.

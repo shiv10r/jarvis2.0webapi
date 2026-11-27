@@ -108,7 +108,8 @@ OpenCode is paused, so Qwen is used as a plain model that the owner runs in thei
 
 1. **Packet.** `node tools/qwen/qwen.mjs packet P0-4` writes `QWEN-PROMPT.txt` into the ticket's worktree: the goal, signature, rules and constraints, plus the test file, with an instruction to answer with one code block.
 2. **Run Qwen.** Start "Qwen Chat - Start", then either:
-   - **One command (recommended):** `node tools/qwen/qwen.mjs run P0-4 [model]`. It sends the prompt to your local Ollama (default model `qwen-assistant:3b`; use the exact name from the Open WebUI model list), applies the reply, runs the tests, and on a failure sends one retry prompt with the failing tests. Temperature 0.1, 4096 tokens of context. It has been tested only against a fake server, not your real Ollama.
+   - **One double-click (recommended):** `jarvisv2.0\tools\qwen\run-all.bat` runs all five pilot tickets in a row (3B for P0-4 and P0-1, 7B for the rest, picked from the models Ollama reports) and saves `tools/qwen/last-run.txt`. Tell Claude "qwen run finished".
+   - **One ticket:** `node tools/qwen/qwen.mjs run P0-4 [model]`. It sends the prompt to your local Ollama (default model `qwen-assistant:3b`; use the exact name from the Open WebUI model list), applies the reply, runs the tests, and on a failure sends one retry prompt with the failing tests. Temperature 0.1, 4096 tokens of context. It has been tested only against a fake server, not your real Ollama.
    - **By hand:** open `http://localhost:8080`, start a new chat, paste `QWEN-PROMPT.txt`, copy the reply into `QWEN-REPLY.txt`, then run `apply`.
    Use the 3B model for P0-1 and P0-4 and the installed 7B for P0-2, P0-3 and P0-5. Your own test measured about 12.5 tokens per second for 3B on CPU; 7B is roughly half that.
 3. **Apply and test.** `node tools/qwen/qwen.mjs apply P0-4` extracts the code block, writes the source file, runs the tests and prints pass or fail.
