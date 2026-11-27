@@ -1,0 +1,22 @@
+{
+  "intent": "git_push",
+  "expectedMode": "code",
+  "toolHints": [
+    "git.push"
+  ],
+  "provenance": {
+    "qwenKept": 4,
+    "qwenDropped": 3,
+    "claudeAdded": 3,
+    "note": "Qwen 3B drafts curated by Claude; its Hinglish and vague items were dropped"
+  },
+  "phrases": [
+    "Can you push the changes to GitHub for me?",
+    "Heya, can I commit and push this code now?",
+    "Commit jaakee bhi push kar do iss cod ko GitHub par.",
+    "I am ready to commit and then pushing changes now.",
+    "push my changes",
+    "commit this with a message and push it",
+    "code ko GitHub pe push kar do"
+  ]
+}

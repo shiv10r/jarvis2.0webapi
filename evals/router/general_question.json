@@ -1,0 +1,22 @@
+{
+  "intent": "general_question",
+  "expectedMode": "ask",
+  "toolHints": [],
+  "provenance": {
+    "qwenKept": 7,
+    "qwenDropped": 1,
+    "claudeAdded": 2,
+    "note": "Qwen 3B drafts curated by Claude; its Hinglish and vague items were dropped"
+  },
+  "phrases": [
+    "Can you tell me about the Eiffel Tower?",
+    "Um, can you suggest some good places for camping near here?",
+    "How long does it take to get from Delhi to Jaipur by train?",
+    "Hey buddy, do you know when Diwali is this year?",
+    "Can I have your opinion on which phone to buy for gaming?",
+    "can you help me find a good book recommendation?",
+    "Hmmmm... can you remind me of the name of that actor from 'Friends' who's in his 70s now?",
+    "what is the capital of Australia",
+    "kal mausam kaisa rahega"
+  ]
+}
