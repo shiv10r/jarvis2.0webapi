@@ -1,10 +1,10 @@
 # Pipeline state
 
-Read first in every session; updated at the end of every step. Flow: `docs/WORKFLOW.md`.
+Read first in every session; updated at the end of every step. Flow: `docs/WORKFLOW.md`. Lessons: `lessons.md`.
 
-- **Wave:** W0 Kickoff (started 2026-11-28).
-- **Current step:** 3 (route). Done so far: contracts (api-routes, agent-events, approvals-policy, ownership, mock-server) and ADRs 0004-0005 (proposed); design tokens, DESIGN.md, screen specs and a static shell preview in the web repo.
-- **Open gates:** (a) decisions 1-6 and package approval: the owner said "All set then proceed", which is not the explicit "all defaults" the plan asks for, and the auto-mode check blocked self-approval. Needed before `npm ci`, CI setup or scaffolding. (b) Security review of P0-3 and P0-5 before their PRs. (c) Owner picks from the architect's questions: owner-only `policy.json` after W1, ECDSA grant signing, tools contract in W0 or W1.
-- **Streams running:** none.
-- **Next when the gate clears:** task-manager (tickets per lane), devops (CI with the 300-line and `!important` checks), scaffold of both repos, then W1 lanes in parallel with a Qwen queue for fixtures.
-- **Last report:** W0 contracts and design preview (D-029).
+- **Wave:** W0 done except owner gates; W1 backend started without packages (2026-11-28).
+- **Done and pushed (own branches, not merged, no PRs yet):** contracts + fixes (`feature/jv-w0-contract-fixes`), tools contract (`feature/jv-w0-tools`), 109 W1 tickets (`feature/jv-w0-tickets`), CI for both repos (`feature/jv-w0-ci`, reviewed and fixed), router eval seed (`feature/jv-w0-evals`, Qwen drafts curated), design + preview (web `feature/jv-mvp`), P0 pilot branches (P0-3 and P0-5 security reviewed; P0-5 fixed and pushed).
+- **Running (cap 4):** API skeleton `feature/jv-w1-l1-skeleton`; policy engine `feature/jv-w1-l2-policy` (security gate); lite sandbox runner `feature/jv-w1-l3-runner` (security gate); scenario fixtures + validator `feature/jv-w1-l6-fixtures`.
+- **Queued:** mock model provider (`feature/jv-w1-l2-providers`, worktree exists), then Qwen queue from `docs/tickets/W1/README.md` (likely shrinks: Qwen 3B passed 1 of 5).
+- **Open gates (owner):** (a) type "approve deps" or "all defaults" for decisions 1-6 and packages: blocks the web app (React, Vite, SignalR client), xunit, Playwright. (b) ownership gaps in the W1 README: `src/features/auth/` for L4, test file for policy fixtures, `evals/` project. (c) architect's questions: owner-only `policy.json`, ECDSA grants (recommended yes). (d) design choices: fonts, mode colours. (e) merge: one PR per lane, owner says "merge" per PR number.
+- **Next:** security-review the policy engine and runner before they count as done; merge finished feature branches into `feature/jv-mvp` locally; then the next lane tickets.
