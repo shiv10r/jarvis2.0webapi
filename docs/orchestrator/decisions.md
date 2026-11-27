@@ -2,6 +2,13 @@
 
 Newest first. Format and rules: [README.md](README.md).
 
+## D-022 · 2026-11-27 · OpenCode paused; Qwen through packets in the owner's own terminal
+- **Decided by:** owner ("opencode is not working, let's focus on Qwen")
+- **What:** The T-OC tier is paused. Qwen is used as a plain model run by the owner in their own terminal: `tools/qwen/qwen.mjs` makes a self-contained prompt per ticket (rules plus the test file), applies the reply, runs the tests and builds a retry prompt that includes the failing output. All P0 tickets go to Qwen first (order P0-4, P0-1, P0-2, P0-5, P0-3); two failed attempts move a ticket to Claude.
+- **Why:** The owner's OpenCode setup isn't working. This path needs no agent access to Ollama, so it works today without changing root `AGENTS.md` or `jv2-allow.json`.
+- **Unverified:** the `ollama run <model> < file > file` one-liner, and which Qwen model and size the owner has. A small model may fail the longer tickets; the pilot measures that.
+- **Applied in:** `docs/OPENCODE-GUIDELINES.md` sections 1 and 10, `docs/orchestrator/agent-scoreboard.md`, `jarvisv2.0/tools/qwen/qwen.mjs` (not in git).
+
 ## D-021 · 2026-11-27 · Four-tier delegation, tests-first tickets, pilot batch P0
 - **Decided by:** owner (asked for proper guidelines, small tasks, Qwen, start now); orchestrator designed it
 - **What:** `docs/OPENCODE-GUIDELINES.md` rewritten: four tiers (Opus, Sonnet, OpenCode, local Qwen) with size limits, a seven-point "small ticket" definition, routing questions, a loop with two-strike escalation, copy-paste start prompts, a review checklist and a scoreboard. Tickets carry exact rules and the acceptance tests are written first and committed on the builder's branch; the builder may not edit them. Pilot batch P0: five pure-logic web utilities (sentence splitter, speakable text, voice commands, percentiles, PII masking), 106 tests, five worktrees under `.worktrees/`, branches `feature/jv-p0-<qw|oc>-<n>`.

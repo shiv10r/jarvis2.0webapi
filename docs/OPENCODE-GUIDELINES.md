@@ -8,8 +8,8 @@ How work is split between four tiers so cheap agents do the bulk and Claude is t
 |---|---|---|---|---|
 | T-Opus | Claude Opus | Contracts, architecture, policy engine, runner, sandbox, auth, anything marked "security gate", hard debugging | any | Yes |
 | T-Sonnet | Claude Sonnet | Most lane work, integration, fixing review findings, tickets that need judgement | any | Yes |
-| T-OC | OpenCode (the owner's chosen model) | Small, fully specified tickets that follow a contract or a test | up to 3 files, about 150 changed lines | Yes, once the model provider is allowed (section 8) |
-| T-QW | Qwen, local | Micro tickets: one file, one pure function | 1 file, about 60 lines, no imports | Not yet: needs the Ollama switch (gate 7). Until then, OpenCode does these too |
+| T-OC | OpenCode (the owner's chosen model) | Small, fully specified tickets that follow a contract or a test | up to 3 files, about 150 changed lines | **Paused:** OpenCode is not working in the owner's setup (27 Nov). Those tickets go to Qwen first, then Claude |
+| T-QW | Qwen, local | Micro tickets: one file, one pure function | 1 file, about 60 lines, no imports | **Yes, through packets (section 10):** the owner runs Qwen in their own terminal; Claude prepares the prompt and checks the result. Direct agent access to Ollama still needs gate 7 |
 
 Qwen is assumed to be a small model (the plan names Qwen 2.5 3B and Qwen 2.5 Coder). Everything is sized so that a small model can succeed: it never has to search the repo, make a design choice, or hold more than one file in its head.
 
@@ -101,3 +101,15 @@ These repeat `CLAUDE.md` because the Claude Code guard hook does not run in Open
 ## 9. Pilot batch P0
 
 Five pure-logic tickets with tests already written, to learn how each tier performs before the big waves: `docs/tickets/P0/`. None needs a package, hosting or any of decisions 1–6. Results go to the scoreboard and decide the routing for W1.
+
+## 10. Qwen without an agent: packets
+
+OpenCode is paused, so Qwen is used as a plain model that the owner runs in their own terminal. This needs no agent access to Ollama (the owner is running it, not an agent), so gate 7 is not triggered. Claude does the preparing and the checking.
+
+1. **Packet.** `node tools/qwen/qwen.mjs packet P0-4` writes `QWEN-PROMPT.txt` into the ticket's worktree: the goal, signature, rules and constraints, plus the test file, with an instruction to answer with one code block.
+2. **Run Qwen.** In `cmd.exe`: `ollama run <model> < QWEN-PROMPT.txt > QWEN-REPLY.txt` (check `ollama list` for the model name; this one-liner has not been verified here). Any other chat window works too: paste the prompt and save the reply as `QWEN-REPLY.txt`. Use a low temperature (0.1 to 0.2) if the tool lets you set it.
+3. **Apply and test.** `node tools/qwen/qwen.mjs apply P0-4` extracts the code block, writes the source file, runs the tests and prints pass or fail.
+4. **Retry once.** On a failure, `node tools/qwen/qwen.mjs retry P0-4` writes a new prompt that includes the previous attempt and the failing test output. Run Qwen again and apply again.
+5. **Hand over.** Tell Claude "P0-4 done". Claude reviews the file against the ticket and the checklist in section 7, commits it on the ticket's branch, and updates the scoreboard. After a second failed attempt the ticket moves to Claude.
+
+Qwen only ever sees one ticket and its tests, never the repo. A 3B model may fail the longer tickets (P0-2, P0-3, P0-5); that is expected and is exactly what the pilot measures. The helper lives in `jarvisv2.0/tools/qwen/` (not in either git repo).
