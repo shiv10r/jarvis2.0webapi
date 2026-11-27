@@ -47,3 +47,9 @@ Everything else continues without asking: Qwen runs, retries, two-strike hand-ov
 ## 4. The state file
 
 `docs/orchestrator/pipeline-state.md` holds: wave, current step, what each stream and the Qwen queue is doing, and open gates. The orchestrator updates it at the end of every step and reads it first in every session. `/status` prints it.
+
+## 5. Rules learnt the hard way (D-029)
+
+- **One branch per piece of work.** Every agent task, ticket or doc change gets its own `feature/jv-<wave>-<topic>` branch and worktree. The wave branch `feature/jv-mvp` only receives merged feature branches. Never commit onto it directly.
+- **A closed gate blocks only what depends on it.** When a gate is closed (for example packages not yet approved), keep running every step that does not need it: tickets, CI files, contracts, design, fixtures, docs. Stop and report only when nothing unblocked is left, or at a wave boundary.
+- **Do not end a turn between steps.** A report to the owner is step 10, not a break after each agent finishes. After an agent returns, verify its output, commit it on its own branch, and start the next unblocked step in the same turn.

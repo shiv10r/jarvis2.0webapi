@@ -2,6 +2,12 @@
 
 Newest first. Format and rules: [README.md](README.md).
 
+## D-029 · 2026-11-28 · One branch per piece of work; do not stop on a partial gate
+- **Decided by:** owner ("why only one branch? why stop after small work?"); orchestrator admits both were its fault
+- **What:** W0 contracts, design, docs and tools were committed straight onto the wave branch `feature/jv-mvp`, and the pipeline stopped after two agents because package approval was open, although only installs depend on it. New rules: one branch and worktree per task (CLAUDE.md rule 3 updated, WORKFLOW.md section 5), the wave branch only receives merged feature branches, and a closed gate blocks only the steps that need it.
+- **Not rewritten:** the existing commits on `feature/jv-mvp` stay (no history rewrite); from now on new work goes on topic branches. Running now: `feature/jv-w0-tickets`, `feature/jv-w0-ci` (both repos), `feature/jv-w0-orch`.
+- **Applied in:** `CLAUDE.md`, `docs/WORKFLOW.md`.
+
 ## D-028 · 2026-11-28 · Pipeline mode and Qwen's task list
 - **Decided by:** owner ("plan the tasks Qwen can do, or you decide"; "a planned flow like n8n so you don't stop after each task"); orchestrator chose the task list
 - **What:** Work follows `docs/WORKFLOW.md`: ten steps per wave, each with "done when" and "next". The orchestrator moves on by itself and pauses only at six gates (open decisions, unapproved packages, merge/deploy, unresolved security findings, paid tokens or outside-world actions, owner blockers). Progress lives in `docs/orchestrator/pipeline-state.md` so a new session resumes at the same step. `/start` and `/status` read it.
