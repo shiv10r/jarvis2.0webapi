@@ -93,7 +93,7 @@ These repeat `CLAUDE.md` because the Claude Code guard hook does not run in Open
 
 ## 8. Gates and safe setup
 
-- **Qwen (gate 7).** Local Qwen needs Ollama, which is outside the folder boundary. Agents can't use it until you add the allowance to your root `AGENTS.md` and set `ollama: true` in `.claude/jv2-allow.json`. Until then every T-QW ticket runs on OpenCode.
+- **Qwen (gate 7).** Your local Qwen is already set up: portable Ollama, the models and Open WebUI all live in `C:\Users\ADMIN\Codebase\localmodelsetup\` (inside the boundary), started with "Qwen Chat - Start" and serving on `127.0.0.1:11434` and `http://localhost:8080`. What is still off is *agent* access: the guard blocks any agent command that mentions Ollama until you set `ollama: true` in `.claude/jv2-allow.json`, which only you can edit. Packets (section 10) don't need that.
 - **OpenCode's model provider.** A cloud model receives the source code it works on, and root `AGENTS.md` forbids sending source code outside its allowed list. Choose a provider that list allows, or update that file yourself (agents can't).
 - **Hooks.** The Claude Code guard does not cover OpenCode. Start it only from a worktree folder, and keep its file-edit and shell permissions on "ask" until a builder has passed review twice. Check OpenCode's own docs for the exact setting; its config format has not been verified here.
 - **Tool use stays inside Claude Code** for anything the guard protects (merges, pushes to protected branches, installs).
@@ -107,7 +107,10 @@ Five pure-logic tickets with tests already written, to learn how each tier perfo
 OpenCode is paused, so Qwen is used as a plain model that the owner runs in their own terminal. This needs no agent access to Ollama (the owner is running it, not an agent), so gate 7 is not triggered. Claude does the preparing and the checking.
 
 1. **Packet.** `node tools/qwen/qwen.mjs packet P0-4` writes `QWEN-PROMPT.txt` into the ticket's worktree: the goal, signature, rules and constraints, plus the test file, with an instruction to answer with one code block.
-2. **Run Qwen.** In `cmd.exe`: `ollama run <model> < QWEN-PROMPT.txt > QWEN-REPLY.txt` (check `ollama list` for the model name; this one-liner has not been verified here). Any other chat window works too: paste the prompt and save the reply as `QWEN-REPLY.txt`. Use a low temperature (0.1 to 0.2) if the tool lets you set it.
+2. **Run Qwen.** Start "Qwen Chat - Start", then either:
+   - **One command (recommended):** `node tools/qwen/qwen.mjs run P0-4 [model]`. It sends the prompt to your local Ollama (default model `qwen-assistant:3b`; use the exact name from the Open WebUI model list), applies the reply, runs the tests, and on a failure sends one retry prompt with the failing tests. Temperature 0.1, 4096 tokens of context. It has been tested only against a fake server, not your real Ollama.
+   - **By hand:** open `http://localhost:8080`, start a new chat, paste `QWEN-PROMPT.txt`, copy the reply into `QWEN-REPLY.txt`, then run `apply`.
+   Use the 3B model for P0-1 and P0-4 and the installed 7B for P0-2, P0-3 and P0-5. Your own test measured about 12.5 tokens per second for 3B on CPU; 7B is roughly half that.
 3. **Apply and test.** `node tools/qwen/qwen.mjs apply P0-4` extracts the code block, writes the source file, runs the tests and prints pass or fail.
 4. **Retry once.** On a failure, `node tools/qwen/qwen.mjs retry P0-4` writes a new prompt that includes the previous attempt and the failing test output. Run Qwen again and apply again.
 5. **Hand over.** Tell Claude "P0-4 done". Claude reviews the file against the ticket and the checklist in section 7, commits it on the ticket's branch, and updates the scoreboard. After a second failed attempt the ticket moves to Claude.

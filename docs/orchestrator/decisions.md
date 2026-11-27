@@ -2,6 +2,14 @@
 
 Newest first. Format and rules: [README.md](README.md).
 
+## D-024 · 2026-11-27 · Local Qwen is already set up; correction and `run` mode
+- **Decided by:** owner pointed it out; orchestrator checked the setup folder read-only
+- **What:** `C:\Users\ADMIN\Codebase\localmodelsetup\` holds a self-contained stack: portable Ollama (`ollama\ollama.exe`, no system service), models in `models\` (qwen2.5:3b and 7b, Q4_K_M, with a small system prompt from `Modelfile.3b` / `.7b`), and Open WebUI in a portable Python 3.11 venv. "Qwen Chat - Start/Stop" desktop shortcuts run `start.bat` / `stop.bat`. Ollama serves on `127.0.0.1:11434` and Open WebUI on `localhost:8080`; the model shown is `qwen-assistant:3b`. CPU only (i5-11300H, about 12.5 tokens per second for 3B per the owner's test report), default context 4096.
+- **Correction:** the plan called Ollama "a system service outside the boundary" and the guidelines gave an `ollama run` one-liner. Both were wrong for this setup (it is portable and inside `Codebase`, and `ollama.exe` is not on PATH). Fixed in `docs/OPENCODE-GUIDELINES.md` sections 8 and 10 and the gate row in `docs/PLAN.md`.
+- **Added:** `node tools/qwen/qwen.mjs run P0-n [model]`, which the owner runs in their own terminal: it sends the ticket prompt to local Ollama, applies the reply, runs the tests and retries once. Tested only against a fake local server (attempt 1 failed, attempt 2 passed with the retry prompt, down server gives a clear error); not tested against the real Ollama.
+- **Still owner-only:** letting *agents* call Ollama needs `ollama: true` in `.claude/jv2-allow.json`, which only the owner edits. The root `AGENTS.md` does not name Ollama, so whether a localhost service started from inside the Codebase counts as "inside the boundary" is the owner's call. Not needed for packets.
+- **Applied in:** `tools/qwen/qwen.mjs` (not in git), guidelines, PLAN gate 7.
+
 ## D-023 · 2026-11-27 · Pushes to feature branches no longer prompt
 - **Decided by:** owner (asked twice why pushes still prompted after D-014)
 - **What:** In `.claude/settings.json`, `git push` moved out of the "ask" list; only `git push [-q] [-u] origin feature/*` is allowed without a prompt. Still asking: `git merge`, `git reset`, `gh pr create`, `gh pr merge`. Still blocked by the guard hook: pushes to `main` or `devlop01`, force-pushes, `gh pr merge --admin/--auto`, PR self-approval, branch-protection changes.

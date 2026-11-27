@@ -335,7 +335,7 @@ What the dates need: package approval before S0; hosting by S3; Supabase by S4; 
 | 4 | New Vercel, Netlify and Render services; owner adds API keys | S3 | Waiting |
 | 5 | New Supabase project with pgvector | S4 | Waiting |
 | 6 | Docker allowed (root AGENTS.md + `.claude/jv2-allow.json`) | S6 | Waiting |
-| 7 | Ollama (local Qwen) allowed, same way | S6 | Waiting |
+| 7 | Local Qwen: already set up (portable Ollama + Open WebUI in `localmodelsetup`, inside the boundary). Agent access to it is still off (`ollama` switch); packets work without it | S6 | Optional |
 | 8 | Merge and deploy | each PR | Owner says "merge" / "deploy" |
 
 ## 7. Delivery rules
