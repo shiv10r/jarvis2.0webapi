@@ -53,3 +53,8 @@ Everything else continues without asking: Qwen runs, retries, two-strike hand-ov
 - **One branch per piece of work.** Every agent task, ticket or doc change gets its own `feature/jv-<wave>-<topic>` branch and worktree. The wave branch `feature/jv-mvp` only receives merged feature branches. Never commit onto it directly.
 - **A closed gate blocks only what depends on it.** When a gate is closed (for example packages not yet approved), keep running every step that does not need it: tickets, CI files, contracts, design, fixtures, docs. Stop and report only when nothing unblocked is left, or at a wave boundary.
 - **Do not end a turn between steps.** A report to the owner is step 10, not a break after each agent finishes. After an agent returns, verify its output, commit it on its own branch, and start the next unblocked step in the same turn.
+- **Security-gated code is reviewed before it is committed.** The `security-reviewer` runs on the working tree; the commit follows the review. Functions that handle user text also get a 100k-character timing check.
+- **At most 4 agents at once** on this machine (memory limit; more caused fork failures). Qwen waits while 4 agents run.
+- **Edit code with Edit or Write only.** No sed or node -e replacements on regexes or code.
+- **Only named approvals count:** "all defaults", "approve deps", "merge", "deploy". Anything vaguer keeps the gate closed, and unblocked work continues.
+- **Agents that must commit get a shell;** otherwise the orchestrator commits and verifies for them.

@@ -2,6 +2,11 @@
 
 Newest first. Format and rules: [README.md](README.md).
 
+## D-030 · 2026-11-28 · Learning update after the first parallel wave
+- **Decided by:** owner ("update your learning"); orchestrator
+- **What:** Seven lessons added to `docs/orchestrator/lessons.md` and five rules added to `docs/WORKFLOW.md` section 5: security review before commit, 4-agent cap, Edit/Write only for code, only named approvals count, shells for committing agents. Trigger: the security review found a ReDoS and card leaks in code that had passed all its tests; the code review found CI that would fail every PR; Qwen output was half unusable; five parallel agents ran the machine out of memory.
+- **Applied in:** `docs/orchestrator/lessons.md`, `docs/WORKFLOW.md`.
+
 ## D-029 · 2026-11-28 · One branch per piece of work; do not stop on a partial gate
 - **Decided by:** owner ("why only one branch? why stop after small work?"); orchestrator admits both were its fault
 - **What:** W0 contracts, design, docs and tools were committed straight onto the wave branch `feature/jv-mvp`, and the pipeline stopped after two agents because package approval was open, although only installs depend on it. New rules: one branch and worktree per task (CLAUDE.md rule 3 updated, WORKFLOW.md section 5), the wave branch only receives merged feature branches, and a closed gate blocks only the steps that need it.
