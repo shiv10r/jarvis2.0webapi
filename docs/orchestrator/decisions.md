@@ -2,6 +2,12 @@
 
 Newest first. Format and rules: [README.md](README.md).
 
+## D-009 · 2026-11-27 · Design and voice preview page published
+- **Decided by:** orchestrator
+- **What:** Interactive preview of the interface, orb states, persona and voice samples (browser TTS, English and Hindi), capabilities and sandbox. Source `jarvisv2.0/plan/design-voice.html`; page https://claude.ai/artifact/Ju7QxN3yxXPKdveRvQf2kL (private).
+- **Why:** Owner asked to see the design and voice options before deciding #3 and #17–21.
+- **Applied in:** `plan/design-voice.html`.
+
 ## D-008 · 2026-11-27 · Sandbox rules and capabilities written into the plan
 - **Decided by:** orchestrator (default), owner to confirm
 - **What:** PLAN.md §3 now lists what the lite sandbox (S2) and Docker sandbox (S6) enforce, the escape-test proof, and a capability table by stage.
@@ -36,7 +42,7 @@ Newest first. Format and rules: [README.md](README.md).
 - **Decided by:** owner
 - **What:** `jarvis2.0webapi/docs/` is the single source of truth for plan, status and decisions. Every plan change is committed and pushed on the current feature branch in the same session. `jarvisv2.0/plan/` only holds the dashboard source, which mirrors the repo.
 - **Why:** The `plan/` folder had drifted to an older plan (M1–F6) while the repo had v4 (S0–S7).
-- **Applied in:** `jarvisv2.0/CLAUDE.md`, `plan/PLAN.md` (now a pointer), `plan/dashboard.html`.
+- **Applied in:** `jarvisv2.0/CLAUDE.md`, `plan/PLAN.md` (now a pointer). **Pending:** refresh `plan/dashboard.html` (published "Jarvis 2.0 Plan" page) to v4.
 
 ## D-002 · 2026-11-27 · Open decisions live in one file
 - **Decided by:** orchestrator
