@@ -1,0 +1,39 @@
+# Open decisions
+
+The owner decides; the orchestrator records each answer here, applies it to PLAN.md / approved-deps.md, and changes the row to "decided". `/start` checks this file: a stage does not start while a decision it needs is still open. The owner can reply "all defaults" to accept every default.
+
+## Needed before S0 (today)
+
+| # | Decision | Options | Default | State |
+|---|---|---|---|---|
+| 1 | Timeline target | MVP Sat noon + full Sun evening, or two weekends | MVP Sat 28 Nov noon, full Sun 29 Nov evening; anything late moves to next weekend | open |
+| 2 | Packages in approved-deps.md | Approve all, or remove some | Approve all (mostly the same as v1) | open |
+| 3 | Design base | Linear, ElevenLabs, Cursor | Linear | open |
+| 4 | Login | Reuse v1 tokens, standard JWT, Supabase Auth | Reuse v1 tokens with 2FA | open |
+| 5 | AI keys the owner provides | Groq, Gemini, Claude | Groq + Gemini free tiers; Claude only if the owner wants better planning and code (else Gemini plans) | open |
+| 6 | Live test spending | None, or free tiers only | Free tiers only (Groq, Gemini); everything else on mocks | open |
+
+## Needed by S3 (Saturday morning)
+
+| # | Decision | Options | Default | State |
+|---|---|---|---|---|
+| 7 | Hosting setup | Owner creates Vercel, Netlify, Render; or agent creates via the Render connector | Agent creates Render; owner creates Vercel and Netlify (Vercel connector not signed in) | open |
+| 8 | Site names | e.g. `jarvis2-app.vercel.app` | `jarvis2` wherever free | open |
+| 9 | Repo visibility | Private, public | Private now, public at launch | open |
+
+## Needed by S4 and S6
+
+| # | Decision | Options | Default | State |
+|---|---|---|---|---|
+| 10 | Supabase project | Owner creates, or agent via the Supabase connector | Agent creates a free project `jarvis2` with pgvector | open |
+| 11 | Resume and project files in RAG | Store in Supabase with RLS, or skip | Store, owner-only access, deletable | open |
+| 12 | Docker and Ollama | Allow (owner edits root AGENTS.md and `.claude/jv2-allow.json`), or skip | Allow both; if skipped, lite sandbox only and no local Qwen | open |
+
+## Housekeeping
+
+| # | Decision | Options | Default | State |
+|---|---|---|---|---|
+| 13 | Tickets | Repo files, Notion, both | Repo files + Notion summaries | open |
+| 14 | Back up the agent kit to git | Copy `jarvisv2.0/.claude` into this repo, or not | Yes, as `agent-kit/` | open |
+| 15 | Stretch items (wake word, local speech, Tauri, video) | Next weekend, drop | Next weekend | open |
+| 16 | Angular | No, admin console | No | open |

@@ -8,6 +8,7 @@ Backend for Jarvis 2.0: .NET 10 API, agent core, runner, Python RAG service and 
 - [docs/STATUS.md](docs/STATUS.md): stage tracker used by `/start`.
 - [docs/FDE-TOPICS.md](docs/FDE-TOPICS.md): FDE topics mapped to features.
 - [docs/approved-deps.md](docs/approved-deps.md): the only packages agents may install.
+- [docs/open-decisions.md](docs/open-decisions.md): owner decisions still open; check before starting a stage.
 - `docs/contracts/` (API, realtime events, tool schemas, data, ownership), `docs/decisions/` (ADRs), `docs/tickets/` (per stage).
 
 ## Planned layout
