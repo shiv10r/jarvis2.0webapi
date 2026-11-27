@@ -1,0 +1,28 @@
+{
+  "approvalId": "apr_5R",
+  "callId": "tc_80",
+  "stepId": "stp_1",
+  "nonce": "n_9e41",
+  "kind": "tap_voice",
+  "tier": "T2",
+  "level": null,
+  "title": "Open pull request from jarvis/fix-login-test",
+  "spoken": "Ready to open the pull request. Say confirm or tap.",
+  "preview": {
+    "kind": "git_push",
+    "remote": "origin",
+    "branch": "jarvis/fix-login-test",
+    "commits": 3,
+    "files": [
+      "src/login.ts"
+    ]
+  },
+  "dryRun": null,
+  "expiresAt": "2026-11-28T07:30:00Z",
+  "allowedDevices": [
+    "any_trusted"
+  ],
+  "remaining": [
+    "confirm"
+  ]
+}

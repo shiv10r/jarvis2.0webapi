@@ -1,0 +1,167 @@
+{
+  "name": "undo-last-step",
+  "description": "POST /undo reverts the last T1 step to its snapshot; step becomes undone.",
+  "contractVersion": 1,
+  "match": {
+    "textContains": [
+      "undo that"
+    ]
+  },
+  "request": {
+    "method": "POST",
+    "path": "/api/v1/runs/run_U1/undo",
+    "headers": {
+      "X-Device-Id": "dev_ph1"
+    },
+    "body": {
+      "stepId": "stp_2"
+    }
+  },
+  "response": {
+    "status": 202,
+    "body": {
+      "undoStepId": "stp_9"
+    }
+  },
+  "timeline": [
+    {
+      "afterMs": 0,
+      "event": {
+        "type": "run.status",
+        "data": {
+          "status": "running",
+          "mode": "code",
+          "projectId": "prj_web",
+          "reason": null
+        }
+      }
+    },
+    {
+      "afterMs": 50,
+      "event": {
+        "type": "plan.step.updated",
+        "data": {
+          "stepId": "stp_9",
+          "status": "running",
+          "startedAt": "$now",
+          "endedAt": null,
+          "snapshot": null,
+          "error": null
+        }
+      }
+    },
+    {
+      "afterMs": 0,
+      "event": {
+        "type": "tool.call",
+        "data": {
+          "callId": "tc_90",
+          "stepId": "stp_9",
+          "phase": "requested",
+          "tool": "git.restore",
+          "tier": "T1",
+          "level": null,
+          "args": {
+            "projectId": "prj_web",
+            "ref": "a1b2c3d"
+          },
+          "origin": "user",
+          "parentAgentId": null
+        }
+      }
+    },
+    {
+      "afterMs": 0,
+      "event": {
+        "type": "tool.call",
+        "data": {
+          "callId": "tc_90",
+          "phase": "decided",
+          "decision": {
+            "outcome": "allow",
+            "rule": "tier.T1.code.auto",
+            "approvalId": null
+          }
+        }
+      }
+    },
+    {
+      "afterMs": 50,
+      "event": {
+        "type": "tool.call",
+        "data": {
+          "callId": "tc_90",
+          "phase": "started"
+        }
+      }
+    },
+    {
+      "afterMs": 300,
+      "event": {
+        "type": "tool.call",
+        "data": {
+          "callId": "tc_90",
+          "phase": "completed",
+          "ok": true,
+          "exitCode": 0,
+          "durationMs": 280,
+          "resultSummary": "restored 2 files",
+          "truncated": false,
+          "auditId": "aud_920"
+        }
+      }
+    },
+    {
+      "afterMs": 0,
+      "event": {
+        "type": "plan.step.updated",
+        "data": {
+          "stepId": "stp_9",
+          "status": "succeeded",
+          "startedAt": "$now",
+          "endedAt": "$now",
+          "snapshot": null,
+          "error": null
+        }
+      }
+    },
+    {
+      "afterMs": 0,
+      "event": {
+        "type": "plan.step.updated",
+        "data": {
+          "stepId": "stp_2",
+          "status": "undone",
+          "startedAt": "$now",
+          "endedAt": "$now",
+          "snapshot": null,
+          "error": null
+        }
+      }
+    },
+    {
+      "afterMs": 100,
+      "event": {
+        "type": "reply.final",
+        "data": {
+          "messageId": "msg_9",
+          "spoken": "Undone. The last change is reverted.",
+          "markdown": "Reverted `stp_2` to snapshot `a1b2c3d`.",
+          "citations": []
+        }
+      }
+    },
+    {
+      "afterMs": 0,
+      "event": {
+        "type": "run.status",
+        "data": {
+          "status": "succeeded",
+          "mode": "code",
+          "projectId": "prj_web",
+          "reason": null
+        }
+      }
+    }
+  ]
+}
