@@ -2,6 +2,18 @@
 
 Newest first. Format and rules: [README.md](README.md).
 
+## D-017 · 2026-11-27 · Agents, personal tasks, guardrail layers, views, v1 features; 300-line rule
+- **Decided by:** orchestrator (proposal) + owner (file-size rule)
+- **What:** Approval levels A0–A3 plus a blocked list for outside-world actions; A3 (money, tickets, ID) is always handed off to the official app; IRCTC booking is prepare-and-hand-off only. Helper agents get child ≤ parent access, depth 2, 4 at once. Eight guardrail layers with a deterministic policy engine. Five views. v1 features to copy listed. Owner rule: no source or style file over 300 lines and no `!important`, enforced by the guard (Write), the Stop check and CI.
+- **Why:** Owner asked for Claude-like abilities in a controlled environment with approvals at various levels, mobile and other views, v1 features worth copying, and a hard rule against v1's giant files.
+- **Applied in:** `docs/PLAN.md` §3, `docs/open-decisions.md` #29–32, `jarvisv2.0/CLAUDE.md` rule 8, both repo CLAUDE.md files, `.claude/hooks/guard.mjs` and `check.mjs` (52/52 guard tests).
+
+## D-016 · 2026-11-27 · v1 improvement plan saved in the v1 repo (docs only)
+- **Decided by:** owner ("for v1 create the plan, save in the repo, don't change")
+- **What:** Added `jarviswebapi/docs/IMPROVEMENT-PLAN.md` on branch `docs/improvement-plan` from `origin/devlop01`, PR shiv10r/jarviswebapi#273 to `devlop01`. Not merged. The guard got a narrow exception: Write to that one file, and a fixed set of git commands in the two v1 repos (status, fetch, log, branch list, switch, add that file, commit, push `docs/*`). No v1 code can be written.
+- **Why:** Owner asked for the plan to live in v1's repo without changing any functionality.
+- **Applied in:** v1 PR #273, `.claude/hooks/guard.mjs`, `guard.test.mjs`. The owner's checkout was switched back to `feature/fde-ai-knowledge` afterwards.
+
 ## D-015 · 2026-11-27 · Local Kokoro voice for the design page
 - **Decided by:** owner ("Local Kokoro")
 - **What:** Installed kokoro-onnx and soundfile into `jarvisv2.0/.cache/venv-tts` (versions locked in `tools/voice-samples/requirements.lock.txt`) and downloaded the Kokoro v1.0 model (325 MB) into `.cache/kokoro/`. `tools/voice-samples/make_samples.py` made 53 clips (14 lines × 3 personas, 9 English and 2 Hindi sample voices) in `plan/voice/`, which the design page now plays. Persona voices: calm = af_heart, butler = bm_george, friendly = am_puck.

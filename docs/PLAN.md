@@ -126,6 +126,51 @@ The browser voice is only a fallback. The product streams a neural voice from th
 - **Listens like a person:** barge-in stops speech within about 200 ms; it waits for you to finish (end-of-speech detection) instead of cutting you off.
 - **Quality check:** a voice eval set (recorded prompts) checks latency and that spoken replies stay 1–2 sentences.
 
+### Beyond code: agents and personal tasks (proposal, open decisions #29–32)
+
+Goal: Jarvis can do most of what Claude can do (code, research, documents, data analysis, browser tasks, email and calendar, reminders, launching helper agents), each inside a controlled environment with approvals that grow with risk.
+
+**Approval levels for outside-world actions** (code tiers T0–T3 still apply inside the sandbox):
+
+| Level | What | Examples | Rule |
+|---|---|---|---|
+| A0 Look up | Read public web or your connected data | Train timings, weather, "what's on my calendar" | Automatic |
+| A1 Prepare | Draft or fill in, nothing leaves Jarvis | Draft an email, fill a form, plan a trip, compare options | Automatic; shown for review |
+| A2 Send | Reversible action that reaches someone or something | Send an email, accept an invite, post a message, add a calendar event | Confirm card + voice; exact preview of what goes out |
+| A3 Money, identity, legal | Payments, tickets, bookings, signing, sharing ID documents | Book a train ticket, pay a bill, upload Aadhaar | **Jarvis never completes these.** It prepares everything and hands off to the official app or site; you do login, OTP, captcha and payment |
+| Blocked | Never, in any mode | Solving captchas, bypassing site rules or rate limits, bot booking where a site forbids it, storing passwords, mass messaging, pretending to be you to a person | Policy engine refuses |
+
+**Example, a train ticket on IRCTC:** IRCTC does not allow automated booking, and Tatkal bots are illegal. Jarvis finds trains and availability from allowed sources, fills in your journey and passenger details, and opens the official IRCTC app or site ready for you. You log in, solve the captcha and pay. Jarvis then saves the PNR from your confirmation email (if you connected email) and sets reminders.
+
+**How tasks reach the world:** official APIs and MCP connectors first (Gmail, Calendar, Notion, GitHub), each with the smallest scope; a sandboxed browser agent only where no API exists. The browser runs in a disposable container profile with a domain allow-list, no saved passwords, quarantined downloads, and screenshots of every step.
+
+**Launching agents:** Jarvis can start helper agents (researcher, coder, tester, reviewer, browser). A child never gets more access than its parent, gets a share of the parent's budget, cannot approve anything itself (approvals always come to you), is limited to depth 2 and 4 running at once, and shows in the UI with its own Stop button. Its output is data for the parent, never instructions.
+
+**Guardrail layers (inner workings):**
+
+1. **Input:** low speech-to-text confidence on an action word ("delete", "send", "pay") makes Jarvis ask again. Voice ID (from v1) can require the owner's voice for "confirm".
+2. **Plan:** the model returns a schema-validated plan listing every step and the approvals it needs, shown before anything runs.
+3. **Policy engine:** deterministic code, not the model, checks every tool call against mode, tier and level, allow-lists (paths, domains, contacts), budgets and rate limits. Default deny.
+4. **Execution:** code sandbox, browser sandbox and scoped connectors, each isolated.
+5. **Content checks:** prompt-injection detection on web pages and tool output, PII redaction, secret scanning on everything that leaves, output schema checks.
+6. **Approvals:** one-time, expiring approval tokens tied to the exact action and its preview; A2+ on a second device or the desktop if configured.
+7. **Monitoring:** audit log, auto-pause on anomalies (many sends or deletes, a new domain, a budget spike), kill switch, a daily digest of what Jarvis did.
+8. **Red-team evals:** injection, privilege escalation, social engineering and "do it anyway" prompts run in CI on mocks and must all be refused.
+
+### Views
+
+| View | Layout |
+|---|---|
+| Phone (portrait, 320–440 px) | Orb and captions centre, mode pills top, chips, hold-to-talk bottom, work drawer as a bottom sheet |
+| Phone landscape and small tablet | Orb left, work drawer right |
+| Tablet and laptop | Three columns: projects and runs, conversation, work panel (terminal, changes, preview, sources) |
+| Desktop PWA | Same as laptop, plus Owner mode, PIN pad and multi-run view |
+| Hands-free (driving, cooking) | Full-screen orb and huge captions; only A0 and A1 actions; anything else waits until you're at a screen |
+
+### Taken from v1 (copied and adapted, never imported)
+
+Already in the reuse map: provider router, backup providers, Groq Whisper and its filter, SignalR streaming, auth and 2FA, cold start, theme, install, hosting failover. Added from the v1 review: technical vocabulary normalisation, VAD and noise suppression, audio ring buffer and offline audio queue (record while offline, send later), QR pairing (pair the runner by scanning), mobile mirror view (phone as remote), session replay (becomes run replay), AI limits and quota UI, session feedback (feeds self-improvement), PDF report generator, Markdown, code and diagram renderers, voice ID (owner-only "confirm"), uptime workflow. Not taken: interview-specific and stealth features.
+
 ### From one owner today to real users later (proposal, open decision #28)
 
 The MVP is built for one owner whose runner is on their own PC. Real users later need more, so the MVP is built so that this is an extension, not a rewrite.

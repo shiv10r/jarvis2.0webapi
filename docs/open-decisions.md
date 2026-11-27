@@ -62,4 +62,8 @@ Details in [PLAN.md](PLAN.md) §3 "Modes and access".
 | 25 | Delete policy | **Strict:** Jarvis never deletes; it lists what to delete and you do it by hand. **Layered:** by risk, as in PLAN.md §3 "Deleting things". **Simple:** one manual tap for any delete in Code, Build and Owner | Layered | open |
 | 27 | Existing projects | Jarvis works on its own clone and `jarvis/<task>` branches, PRs to your base branch; or edits your folder directly | Own clone + branches + PRs; never your working folder | open |
 | 28 | Real users later | Build multi-user foundations into the MVP now (user_id + RLS, roles, swappable sandbox); or owner-only and rebuild later | Foundations now; beta and public are separate phases after the full product | open |
+| 29 | Personal tasks (A0–A3 levels) | As in PLAN.md "Beyond code"; or code-only Jarvis | Levels as proposed; A3 (money, tickets, ID) always handed to you | open |
+| 30 | Helper agents | Depth 2, 4 at once, child ≤ parent access; or off | As proposed | open |
+| 31 | Browser agent | Sandboxed disposable browser for sites without an API; or APIs and MCP only | APIs first, browser agent in S6+ | open |
+| 32 | Voice ID for "confirm" | Owner's voice required for A2+/T2+ confirms (v1 voice ID); or tap only | Tap always; voice ID as an extra check, off until tested on devices | open |
 | 26 | Self-improvement loop | Weekly review that opens PRs with prompt, tool and eval changes; off | On, weekly, PRs only, never touches permissions | open |
