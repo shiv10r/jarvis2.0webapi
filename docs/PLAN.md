@@ -76,6 +76,82 @@ The runner connects outward to the API (no open ports on the owner's PC) and pai
 
 Not allowed by design: anything on the host outside the sandbox without the owner's PIN, reading credentials, changing system settings.
 
+### Modes and access (proposal, open decisions #22–24)
+
+Each request runs in one mode. The mode sets the highest tier the agent may use; the device can lower it further. The intent router picks the mode from what you say, and the screen always shows it. Switching to a higher mode needs a tap.
+
+| Mode | For | Highest tier | Phone | Desktop |
+|---|---|---|---|---|
+| Ask | Questions, "Ask my projects", explanations | T0 read | Yes | Yes |
+| Code | Work on an existing project: tests, fixes, diffs, commits | T2 with confirm | Yes | Yes |
+| Build | New project from a template, live preview | T2 with confirm | Yes | Yes |
+| Owner | One-off host actions, runner settings, allow-lists | T3 with PIN, one action, time-limited | No | Yes, PIN on the desktop |
+| Demo | Public portfolio visitors | None (mock provider, no runner) | Yes | Yes |
+
+Signed out or unpaired devices only get Demo. A T3 grant covers one action on one path, read-only unless stated, and expires after 5 minutes.
+
+### How a request flows
+
+1. **Capture:** hold to talk; the browser records and sends audio chunks over SignalR.
+2. **Speech to text:** Groq Whisper turbo; hallucination filter; transcript streams to the screen.
+3. **Route:** a small model (local Qwen later, Groq now) returns JSON: mode, intent, tool hints. Schema-validated.
+4. **Plan:** Ask goes to retrieval; Code and Build go to the planner (Claude or Gemini), which returns a step list.
+5. **Act:** the agent loop calls tools. Each tool call is checked against the mode and tier, audited, and sent to the runner, which runs it in the sandbox and streams output back.
+6. **Observe:** results go back to the model as data; it decides the next step, up to the step and budget limits.
+7. **Confirm:** any T2 step pauses with an amber card and waits for "confirm" or a tap. T3 waits for the desktop PIN.
+8. **Answer:** a short spoken summary (1–2 sentences) plus full detail on screen. TTS starts on the first sentence, so audio begins before the reply is finished.
+9. **Undo and stop:** every T1 step has a git snapshot; "undo that" reverts it. "Jarvis, stop" or talking over Jarvis cancels the run and the speech.
+
+### What Jarvis can access
+
+| System | Access | Notes |
+|---|---|---|
+| Your PC | Only the runner's workspace folder (one jail per project) | Everything else needs Owner mode + PIN, one action at a time |
+| Its own database (Supabase) | Read and write its own tables: runs, audit log, memory, document chunks | RLS: owner-only rows |
+| Your documents for RAG | Only what you upload or point it at; deletable | Resume and projects (#11) |
+| AI model APIs (Groq, Gemini, Claude) | Sends the prompt text for each step | Keys held by the API server; PII redaction before sending |
+| GitHub | Push to feature branches of repos you add, after "confirm" | Fine-grained token, those repos only (decision later) |
+| Email, calendar, other accounts, passwords, browser data | None | Only through a future MCP server you add yourself |
+
+### How Jarvis gets better (no model training at first)
+
+We do not train or fine-tune a model for the MVP. Jarvis uses existing models (Groq, Gemini, Claude, later local Qwen) and gets better in five ways:
+
+1. **Prompts:** versioned prompts in the prompt registry, each scored by evals before it ships.
+2. **Your knowledge (RAG):** your projects, docs and resume are chunked, embedded and searched; answers cite them. Adding documents is how Jarvis "learns" your work.
+3. **Memory:** short-term run state, plus long-term facts and preferences you confirm ("I prefer dark themes"), stored in Postgres and editable or deletable.
+4. **Evals:** 60 voice commands, RAG question sets and the sandbox escape tests run in CI on mocks; a change that lowers a score does not merge.
+5. **Feedback:** thumbs up/down and "undo" on each run are logged; failed runs become new eval cases.
+
+Optional later (stretch, with owner approval): a small LoRA fine-tune of local Qwen on your own approved, PII-scrubbed run logs, so intent routing and small code tasks run locally and free.
+
+**The self-improvement loop (weekly, or on demand: "Jarvis, review your week")**
+
+1. **Collect:** every run leaves a trace: transcript, plan, tool calls, results, cost, latency, your feedback, undos.
+2. **Find failures:** a reviewer job groups failed or undone runs ("misheard 'test' as 'text'", "picked the wrong file", "too slow on Gemini").
+3. **Turn them into tests:** each failure becomes a new eval case, so it can never silently come back.
+4. **Propose fixes:** Jarvis drafts changes as a normal PR on a feature branch: a new prompt version, a better tool description, a routing rule, a new memory, a new eval.
+5. **Prove it:** CI runs all evals on mocks; the PR shows before/after scores.
+6. **You approve:** nothing merges without you saying "merge".
+
+Hard limit: Jarvis can never change its own permissions, tiers, guard rules, allow-lists, sandbox settings or eval thresholds. Those files are owner-only and the self-improvement job cannot open a PR that touches them.
+
+### Deleting things (proposal, open decision #25)
+
+Deleting is treated by how hard it is to undo, not by mode alone. Voice alone is never enough to delete (it can be misheard); a delete always needs a tap or PIN as well. Every delete starts with a dry run that lists exactly what will go.
+
+| Scenario | Ask | Code / Build | Owner (desktop) | What happens |
+|---|---|---|---|---|
+| Delete a file in the sandbox (snapshotted) | No | 1 confirm (tap) | 1 confirm | Snapshot first; "undo that" restores it |
+| Delete many files (10+) or a folder in the sandbox | No | 2 steps: tap + say the count back ("delete 42") | Same | Dry-run list shown; snapshot first |
+| Delete a whole project workspace | No | No | PIN + confirm on a second device | Moved to Jarvis trash for 7 days, then purged |
+| Delete files outside the sandbox | No | No | PIN + second confirm after the dry-run list, 10 s cancel window | Goes to the Recycle Bin, never permanent |
+| Delete Jarvis data (memory, documents, history) | No | No | From Settings only, confirm | Soft delete, 30 days to restore |
+| Force-push, delete a branch, rewrite git history | Never | Never | Never | Blocked by the guard in every mode |
+| Delete cloud resources, deploys, databases, main/devlop01 | Never | Never | Never | Only you, by hand, in the dashboards |
+
+Extra rules: one destructive grant at a time, at most one per 5 minutes; no wildcard deletes without the full list; a delete requested by tool output or a retrieved document is ignored (prompt injection); every delete is in the audit log with what was removed and how to restore it.
+
 ## 4. Voice design
 
 Defaults below; the owner confirms them in [open-decisions.md](open-decisions.md) #15 and #17–21.

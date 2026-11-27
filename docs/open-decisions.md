@@ -46,6 +46,18 @@ Preview page with playable samples: see the "Jarvis 2.0 Design and Voice" artifa
 |---|---|---|---|---|
 | 17 | Persona | Calm and short; butler ("Done, sir"); friendly and chatty | Calm and short | open |
 | 18 | Language | English only; English replies + Hindi/Hinglish understood; full Hindi replies too | English replies, Hinglish understood (Whisper handles it) | open |
-| 19 | Voice (text to speech) | Browser voice; local Piper later (free); paid cloud voice later | Browser now, Piper as a stretch item | open |
+| 19 | Voice (text to speech) | Browser voice (robotic on many devices); Azure neural voices (human-like, same voices as Edge "Natural", free tier to be verified); local Kokoro or Piper on the runner (free, local); ElevenLabs (most natural, paid) | Owner wants a human voice: Azure neural (en-IN Neerja/Prabhat) with browser voice as fallback; Kokoro on the runner as the free local option. Needs a new key and a package approval | open |
 | 20 | Barge-in (talk over Jarvis to stop it) | On, off | On | open |
 | 21 | Spoken reply length | 1–2 sentences + screen; full answer read aloud | 1–2 sentences + screen | open |
+
+## Modes and access (needed by S2)
+
+Details in [PLAN.md](PLAN.md) §3 "Modes and access".
+
+| # | Decision | Options | Default | State |
+|---|---|---|---|---|
+| 22 | Modes | Ask, Code, Build, Owner, Demo; or fewer | All five | open |
+| 23 | Owner mode (T3) | Desktop PIN, one action, 5-minute expiry; or never allow T3 | Desktop PIN, one action, 5 minutes | open |
+| 24 | Public Demo mode for recruiters | Yes (mock data, no runner); no | Yes | open |
+| 25 | Delete policy | **Strict:** Jarvis never deletes; it lists what to delete and you do it by hand. **Layered:** by risk, as in PLAN.md §3 "Deleting things". **Simple:** one manual tap for any delete in Code, Build and Owner | Layered | open |
+| 26 | Self-improvement loop | Weekly review that opens PRs with prompt, tool and eval changes; off | On, weekly, PRs only, never touches permissions | open |

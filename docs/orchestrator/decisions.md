@@ -2,6 +2,19 @@
 
 Newest first. Format and rules: [README.md](README.md).
 
+## D-011 · 2026-11-27 · Layered delete policy and a PR-only self-improvement loop
+- **Decided by:** orchestrator (proposal), owner to pick #25 and #26
+- **What:** Deletes are gated by how hard they are to undo: sandbox files need a tap; bulk deletes add a spoken count; whole workspace or host files need the desktop PIN plus a second confirm and go to trash or the Recycle Bin; git history, branches, cloud and protected branches are never deleted. Voice alone never deletes. Self-improvement turns failures into evals and opens PRs; it can never edit permissions, tiers, guards or eval thresholds.
+- **Why:** Owner asked for multiple approvals for deletion, or none, or one manual step, across scenarios, and asked how Jarvis improves itself.
+- **Applied in:** `docs/PLAN.md` §3, `docs/open-decisions.md` #25–26, `plan/design-voice.html`.
+
+## D-010 · 2026-11-27 · Modes with their own access, request flow, human voice
+- **Decided by:** orchestrator (proposal), owner to confirm #19, #22–24
+- **What:** Five modes (Ask T0, Code T2, Build T2, Owner T3 with desktop PIN, Demo with no access) plus device limits; a 9-step request flow; #19 default changed to a human-like neural voice (Azure neural, browser fallback, Kokoro locally).
+- **Why:** Owner asked for different access per mode and said the voice must sound human, not robotic. Browser voices are robotic on many devices.
+- **Applied in:** `docs/PLAN.md` §3, `docs/open-decisions.md` #19, #22–24, `plan/design-voice.html` v2.
+- **Revisit if:** Azure free tier turns out not to exist or needs a card; then Kokoro on the runner becomes the default.
+
 ## D-009 · 2026-11-27 · Design and voice preview page published
 - **Decided by:** orchestrator
 - **What:** Interactive preview of the interface, orb states, persona and voice samples (browser TTS, English and Hindi), capabilities and sandbox. Source `jarvisv2.0/plan/design-voice.html`; page https://claude.ai/artifact/Ju7QxN3yxXPKdveRvQf2kL (private).
