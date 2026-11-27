@@ -2,6 +2,14 @@
 
 Newest first. Format and rules: [README.md](README.md).
 
+## D-021 · 2026-11-27 · Four-tier delegation, tests-first tickets, pilot batch P0
+- **Decided by:** owner (asked for proper guidelines, small tasks, Qwen, start now); orchestrator designed it
+- **What:** `docs/OPENCODE-GUIDELINES.md` rewritten: four tiers (Opus, Sonnet, OpenCode, local Qwen) with size limits, a seven-point "small ticket" definition, routing questions, a loop with two-strike escalation, copy-paste start prompts, a review checklist and a scoreboard. Tickets carry exact rules and the acceptance tests are written first and committed on the builder's branch; the builder may not edit them. Pilot batch P0: five pure-logic web utilities (sentence splitter, speakable text, voice commands, percentiles, PII masking), 106 tests, five worktrees under `.worktrees/`, branches `feature/jv-p0-<qw|oc>-<n>`.
+- **Why:** Vague tickets make cheap agents useless; small, fully specified, test-first tickets are the only reliable way to use them. The pilot gives real pass rates before W1 routing is fixed.
+- **Checked:** all 106 tests pass against private reference solutions kept in `.cache/scratch` (not committed, used as a review oracle). Validation found one ambiguity (a 4-4-4 digit group inside an invalid card number looked like an Aadhaar number); the P0-5 ticket now states the rule.
+- **Qwen:** Ollama is gated (guard switch off, root `AGENTS.md`). Until you allow it, T-QW tickets run on OpenCode. Which model OpenCode uses is still open and must be allowed by root `AGENTS.md`.
+- **Applied in:** `docs/OPENCODE-GUIDELINES.md`, `docs/tickets/TEMPLATE.md`, `docs/tickets/P0/`, `docs/orchestrator/agent-scoreboard.md`, both `AGENTS.md`.
+
 ## D-020 · 2026-11-27 · OpenCode builds small tickets; Claude plans, reviews and fixes
 - **Decided by:** owner (proposed the split), orchestrator wrote the guidelines
 - **What:** OpenCode implements one fully specified ticket at a time on its own branch and worktree and writes a report; Claude reviews every branch and fixes or sends back (two rounds), and keeps the security-gated work (policy engine, runner, sandbox, auth, agent loop). Rules live in `docs/OPENCODE-GUIDELINES.md` and a short `AGENTS.md` in each repo.
