@@ -1,0 +1,58 @@
+{
+  "name": "runner-offline",
+  "description": "No runner online: code run is 503 runner_offline; hub shows runner.status online:false.",
+  "contractVersion": 1,
+  "request": {
+    "method": "POST",
+    "path": "/api/v1/runs",
+    "headers": {
+      "X-Device-Id": "dev_ph1"
+    },
+    "body": {
+      "clientRequestId": "c0d1e2f3-0000-4000-8000-000000000001",
+      "projectId": "prj_web",
+      "mode": "code",
+      "input": {
+        "kind": "text",
+        "text": "run the tests"
+      }
+    }
+  },
+  "response": {
+    "status": 503,
+    "body": {
+      "type": "about:blank",
+      "title": "Runner offline",
+      "status": 503,
+      "code": "runner_offline",
+      "traceId": "00-4bf9-02",
+      "detail": "No runner is online for project prj_web."
+    }
+  },
+  "timeline": [
+    {
+      "afterMs": 0,
+      "event": {
+        "type": "runner.status",
+        "data": {
+          "runnerId": "rnr_a1",
+          "online": false,
+          "sandbox": "lite",
+          "busy": false,
+          "version": "0.1.0"
+        }
+      }
+    },
+    {
+      "afterMs": 100,
+      "event": {
+        "type": "error",
+        "data": {
+          "code": "runner_offline",
+          "message": "Your PC runner is offline. Start it and try again.",
+          "retryable": true
+        }
+      }
+    }
+  ]
+}

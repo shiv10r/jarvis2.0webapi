@@ -1,0 +1,19 @@
+{
+  "planId": "pln_7",
+  "promptId": "planner@2",
+  "summary": "Run the build and report.",
+  "steps": [
+    {
+      "id": "stp_1",
+      "title": "Run the build",
+      "tool": "build.run",
+      "tier": "T1",
+      "level": null,
+      "needsApproval": false
+    }
+  ],
+  "limits": {
+    "maxSteps": 10,
+    "budgetUsd": 0.03
+  }
+}

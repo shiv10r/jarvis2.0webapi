@@ -1,0 +1,353 @@
+{
+  "name": "owner-t3-pin",
+  "description": "Owner mode T3 host.read needs pin on the desktop; the same decision from a phone is 403 device_not_allowed. Starting owner mode from a phone is 403 device_not_allowed.",
+  "contractVersion": 1,
+  "alternateResponses": [
+    {
+      "when": {
+        "headers": {
+          "X-Device-Id": "dev_ph1"
+        }
+      },
+      "response": {
+        "status": 403,
+        "body": {
+          "type": "about:blank",
+          "title": "Owner mode is desktop only",
+          "status": 403,
+          "code": "device_not_allowed",
+          "traceId": "00-4bf9-01",
+          "detail": "Owner mode needs a trusted desktop."
+        }
+      }
+    }
+  ],
+  "request": {
+    "method": "POST",
+    "path": "/api/v1/runs",
+    "headers": {
+      "X-Device-Id": "dev_desk1"
+    },
+    "body": {
+      "clientRequestId": "c0d1e2f3-0000-4000-8000-000000000009",
+      "projectId": "prj_web",
+      "mode": "owner",
+      "input": {
+        "kind": "text",
+        "text": "read my notes file on this pc"
+      }
+    }
+  },
+  "response": {
+    "status": 202,
+    "body": {
+      "runId": "run_O1",
+      "status": "queued",
+      "mode": "owner",
+      "hubGroup": "run:run_O1"
+    }
+  },
+  "timeline": [
+    {
+      "afterMs": 0,
+      "event": {
+        "type": "run.status",
+        "data": {
+          "status": "routing",
+          "mode": "owner",
+          "projectId": "prj_web",
+          "reason": null
+        }
+      }
+    },
+    {
+      "afterMs": 100,
+      "event": {
+        "type": "route.result",
+        "data": {
+          "mode": "owner",
+          "intent": "owner_admin",
+          "confidence": 0.93,
+          "toolHints": [
+            "host.read"
+          ],
+          "promptId": "router@3",
+          "model": "groq:llama-3.1-8b"
+        }
+      }
+    },
+    {
+      "afterMs": 200,
+      "event": {
+        "type": "plan.proposed",
+        "data": {
+          "$ref": "parts/plan-owner-host.json"
+        }
+      }
+    },
+    {
+      "afterMs": 100,
+      "event": {
+        "type": "plan.step.updated",
+        "data": {
+          "stepId": "stp_1",
+          "status": "waiting_approval",
+          "startedAt": "$now",
+          "endedAt": null,
+          "snapshot": null,
+          "error": null
+        }
+      }
+    },
+    {
+      "afterMs": 0,
+      "event": {
+        "type": "tool.call",
+        "data": {
+          "callId": "tc_70",
+          "stepId": "stp_1",
+          "phase": "requested",
+          "tool": "host.read",
+          "tier": "T3",
+          "level": null,
+          "args": {
+            "path": "C:/Users/owner/notes.txt"
+          },
+          "origin": "model",
+          "parentAgentId": null
+        }
+      }
+    },
+    {
+      "afterMs": 0,
+      "event": {
+        "type": "tool.call",
+        "data": {
+          "callId": "tc_70",
+          "phase": "decided",
+          "decision": {
+            "outcome": "require_approval",
+            "rule": "tier.T3.owner.pin",
+            "approvalId": "apr_3P"
+          }
+        }
+      }
+    },
+    {
+      "afterMs": 0,
+      "event": {
+        "type": "approval.requested",
+        "data": {
+          "$ref": "parts/approval-owner-pin.json"
+        }
+      }
+    },
+    {
+      "afterMs": 0,
+      "event": {
+        "type": "voice.state",
+        "data": {
+          "state": "needs_confirm",
+          "approvalId": "apr_3P"
+        }
+      }
+    },
+    {
+      "waitFor": "approval.decision",
+      "approvalId": "apr_3P",
+      "onApprove": "continue",
+      "onDeny": "branch:denied",
+      "onTimeoutMs": 300000,
+      "onTimeout": "branch:expired",
+      "rejects": [
+        {
+          "when": {
+            "deviceKind": "phone"
+          },
+          "status": 403,
+          "code": "device_not_allowed"
+        },
+        {
+          "when": {
+            "pin": "wrong"
+          },
+          "status": 422,
+          "code": "pin_invalid"
+        }
+      ]
+    },
+    {
+      "afterMs": 100,
+      "event": {
+        "type": "approval.resolved",
+        "data": {
+          "approvalId": "apr_3P",
+          "method": "$decision.method",
+          "deviceId": "$decision.deviceId",
+          "status": "approved"
+        }
+      }
+    },
+    {
+      "afterMs": 0,
+      "event": {
+        "type": "tool.call",
+        "data": {
+          "callId": "tc_70",
+          "phase": "started"
+        }
+      }
+    },
+    {
+      "afterMs": 200,
+      "event": {
+        "type": "tool.call",
+        "data": {
+          "callId": "tc_70",
+          "phase": "completed",
+          "ok": true,
+          "exitCode": 0,
+          "durationMs": 40,
+          "resultSummary": "read 12 lines",
+          "truncated": false,
+          "auditId": "aud_940"
+        }
+      }
+    },
+    {
+      "afterMs": 0,
+      "event": {
+        "type": "plan.step.updated",
+        "data": {
+          "stepId": "stp_1",
+          "status": "succeeded",
+          "startedAt": "$now",
+          "endedAt": "$now",
+          "snapshot": null,
+          "error": null
+        }
+      }
+    },
+    {
+      "afterMs": 200,
+      "event": {
+        "type": "reply.final",
+        "data": {
+          "messageId": "msg_2",
+          "spoken": "I read the file. It has twelve lines.",
+          "markdown": "Read `notes.txt` (12 lines).",
+          "citations": []
+        }
+      }
+    },
+    {
+      "afterMs": 0,
+      "event": {
+        "type": "run.status",
+        "data": {
+          "status": "succeeded",
+          "mode": "owner",
+          "projectId": "prj_web",
+          "reason": null
+        }
+      }
+    }
+  ],
+  "branches": {
+    "denied": [
+      {
+        "afterMs": 0,
+        "event": {
+          "type": "approval.resolved",
+          "data": {
+            "approvalId": "apr_3P",
+            "method": "$decision.method",
+            "deviceId": "$decision.deviceId",
+            "status": "denied"
+          }
+        }
+      },
+      {
+        "afterMs": 0,
+        "event": {
+          "type": "plan.step.updated",
+          "data": {
+            "stepId": "stp_1",
+            "status": "skipped",
+            "startedAt": null,
+            "endedAt": "$now",
+            "snapshot": null,
+            "error": null
+          }
+        }
+      },
+      {
+        "afterMs": 300,
+        "event": {
+          "type": "reply.final",
+          "data": {
+            "messageId": "msg_2",
+            "spoken": "Okay, I did not read it.",
+            "markdown": "Host read **denied**.",
+            "citations": []
+          }
+        }
+      },
+      {
+        "afterMs": 0,
+        "event": {
+          "type": "run.status",
+          "data": {
+            "status": "succeeded",
+            "mode": "owner",
+            "projectId": "prj_web",
+            "reason": null
+          }
+        }
+      }
+    ],
+    "expired": [
+      {
+        "afterMs": 0,
+        "event": {
+          "type": "approval.resolved",
+          "data": {
+            "approvalId": "apr_3P",
+            "status": "expired",
+            "method": null,
+            "deviceId": null
+          }
+        }
+      },
+      {
+        "afterMs": 0,
+        "event": {
+          "type": "plan.step.updated",
+          "data": {
+            "stepId": "stp_1",
+            "status": "failed",
+            "startedAt": "$now",
+            "endedAt": "$now",
+            "snapshot": null,
+            "error": {
+              "code": "approval_expired",
+              "message": "Approval expired before a decision."
+            }
+          }
+        }
+      },
+      {
+        "afterMs": 0,
+        "event": {
+          "type": "run.status",
+          "data": {
+            "status": "failed",
+            "mode": "owner",
+            "projectId": "prj_web",
+            "reason": "approval_expired"
+          }
+        }
+      }
+    ]
+  }
+}

@@ -1,0 +1,35 @@
+{
+  "planId": "pln_1",
+  "promptId": "planner@2",
+  "summary": "Run tests, read failures, push the branch.",
+  "steps": [
+    {
+      "id": "stp_1",
+      "title": "Run the test suite",
+      "tool": "test.run",
+      "tier": "T1",
+      "level": null,
+      "needsApproval": false
+    },
+    {
+      "id": "stp_2",
+      "title": "Read failing test files",
+      "tool": "fs.read",
+      "tier": "T0",
+      "level": null,
+      "needsApproval": false
+    },
+    {
+      "id": "stp_3",
+      "title": "Push branch",
+      "tool": "git.push",
+      "tier": "T2",
+      "level": null,
+      "needsApproval": true
+    }
+  ],
+  "limits": {
+    "maxSteps": 20,
+    "budgetUsd": 0.05
+  }
+}

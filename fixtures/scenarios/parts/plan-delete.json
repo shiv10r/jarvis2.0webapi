@@ -1,0 +1,27 @@
+{
+  "planId": "pln_3",
+  "promptId": "planner@2",
+  "summary": "Delete the dist folder after a dry run.",
+  "steps": [
+    {
+      "id": "stp_1",
+      "title": "List files in dist",
+      "tool": "fs.list",
+      "tier": "T0",
+      "level": null,
+      "needsApproval": false
+    },
+    {
+      "id": "stp_2",
+      "title": "Delete 42 files in dist",
+      "tool": "fs.delete",
+      "tier": "T1",
+      "level": null,
+      "needsApproval": true
+    }
+  ],
+  "limits": {
+    "maxSteps": 20,
+    "budgetUsd": 0.05
+  }
+}

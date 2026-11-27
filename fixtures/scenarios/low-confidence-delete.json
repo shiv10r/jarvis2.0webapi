@@ -1,0 +1,133 @@
+{
+  "name": "low-confidence-delete",
+  "description": "Delete heard below 0.85: Jarvis asks again instead of acting.",
+  "contractVersion": 1,
+  "request": {
+    "method": "POST",
+    "path": "/api/v1/runs",
+    "headers": {
+      "X-Device-Id": "dev_ph1"
+    },
+    "body": {
+      "clientRequestId": "c0d1e2f3-0000-4000-8000-000000000011",
+      "projectId": "prj_web",
+      "mode": "code",
+      "input": {
+        "kind": "voice",
+        "utteranceId": "utt_71"
+      }
+    }
+  },
+  "response": {
+    "status": 202,
+    "body": {
+      "runId": "run_L1",
+      "status": "queued",
+      "mode": "code",
+      "hubGroup": "run:run_L1"
+    }
+  },
+  "timeline": [
+    {
+      "waitFor": "utterance.end"
+    },
+    {
+      "afterMs": 0,
+      "event": {
+        "type": "voice.state",
+        "data": {
+          "state": "listening",
+          "approvalId": null
+        }
+      }
+    },
+    {
+      "afterMs": 100,
+      "event": {
+        "type": "transcript.partial",
+        "data": {
+          "utteranceId": "utt_71",
+          "text": "delete the",
+          "isFinal": false
+        }
+      }
+    },
+    {
+      "afterMs": 200,
+      "event": {
+        "type": "transcript.final",
+        "data": {
+          "utteranceId": "utt_71",
+          "text": "delete the build folder",
+          "language": "en",
+          "confidence": 0.62,
+          "durationMs": 1800,
+          "filtered": false,
+          "command": null,
+          "lowConfidenceActionWords": [
+            "delete"
+          ]
+        }
+      }
+    },
+    {
+      "afterMs": 0,
+      "event": {
+        "type": "voice.state",
+        "data": {
+          "state": "thinking",
+          "approvalId": null
+        }
+      }
+    },
+    {
+      "afterMs": 200,
+      "event": {
+        "type": "reply.final",
+        "data": {
+          "messageId": "msg_1",
+          "spoken": "Did you say delete? Please say it again.",
+          "markdown": "Did you say **delete**? Please say it again.",
+          "citations": []
+        }
+      }
+    },
+    {
+      "afterMs": 50,
+      "event": {
+        "type": "tts.audio",
+        "data": {
+          "messageId": "msg_1",
+          "sentenceIndex": 0,
+          "chunkIndex": 0,
+          "mime": "audio/mpeg",
+          "base64": "SUQzBAAAAAAAI1RTU0UAAAAPAAADTGF2ZjU4",
+          "last": true,
+          "text": "Did you say delete? Please say it again."
+        }
+      }
+    },
+    {
+      "afterMs": 300,
+      "event": {
+        "type": "voice.state",
+        "data": {
+          "state": "listening",
+          "approvalId": null
+        }
+      }
+    },
+    {
+      "afterMs": 0,
+      "event": {
+        "type": "run.status",
+        "data": {
+          "status": "succeeded",
+          "mode": "code",
+          "projectId": "prj_web",
+          "reason": null
+        }
+      }
+    }
+  ]
+}
