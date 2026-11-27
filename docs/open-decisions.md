@@ -61,4 +61,5 @@ Details in [PLAN.md](PLAN.md) §3 "Modes and access".
 | 24 | Public Demo mode for recruiters | Yes (mock data, no runner); no | Yes | open |
 | 25 | Delete policy | **Strict:** Jarvis never deletes; it lists what to delete and you do it by hand. **Layered:** by risk, as in PLAN.md §3 "Deleting things". **Simple:** one manual tap for any delete in Code, Build and Owner | Layered | open |
 | 27 | Existing projects | Jarvis works on its own clone and `jarvis/<task>` branches, PRs to your base branch; or edits your folder directly | Own clone + branches + PRs; never your working folder | open |
+| 28 | Real users later | Build multi-user foundations into the MVP now (user_id + RLS, roles, swappable sandbox); or owner-only and rebuild later | Foundations now; beta and public are separate phases after the full product | open |
 | 26 | Self-improvement loop | Weekly review that opens PRs with prompt, tool and eval changes; off | On, weekly, PRs only, never touches permissions | open |

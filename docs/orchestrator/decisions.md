@@ -2,6 +2,12 @@
 
 Newest first. Format and rules: [README.md](README.md).
 
+## D-013 · 2026-11-27 · Multi-user foundations in the MVP; beta and public are later phases
+- **Decided by:** orchestrator (proposal), owner to confirm #28
+- **What:** Phase A owner-only (this plan), Phase B invited beta with each user's own runner and Docker, Phase C public with hosted microVM sandboxes. The MVP gets user_id + RLS everywhere, owner as a role, per-user runner pairing and keys, and a swappable sandbox interface.
+- **Why:** Owner asked what happens when real users arrive. The lite sandbox is fine for a trusted owner but never for strangers; doing the data model right now avoids a rewrite.
+- **Applied in:** `docs/PLAN.md` §3, `docs/open-decisions.md` #28.
+
 ## D-012 · 2026-11-27 · Existing repos via own clone and branches; server neural voice is the product default
 - **Decided by:** orchestrator (proposal), owner to confirm #19 and #27
 - **What:** Jarvis works on existing projects through its own clone in the sandbox, `jarvis/<task>` branches from a per-project base branch, commit per step, push and PR only after a tap, never merges. The product voice is a server-streamed neural voice (Azure default) with fast acknowledgements, SSML pauses and barge-in; browser voice is fallback only.

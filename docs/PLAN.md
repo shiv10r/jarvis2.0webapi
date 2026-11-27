@@ -126,6 +126,22 @@ The browser voice is only a fallback. The product streams a neural voice from th
 - **Listens like a person:** barge-in stops speech within about 200 ms; it waits for you to finish (end-of-speech detection) instead of cutting you off.
 - **Quality check:** a voice eval set (recorded prompts) checks latency and that spoken replies stay 1–2 sentences.
 
+### From one owner today to real users later (proposal, open decision #28)
+
+The MVP is built for one owner whose runner is on their own PC. Real users later need more, so the MVP is built so that this is an extension, not a rewrite.
+
+| | Phase A: owner (this plan) | Phase B: invited beta (5–10 people) | Phase C: public |
+|---|---|---|---|
+| Where work runs | Owner's runner, lite sandbox, then Docker | Each user installs their own runner | Hosted cloud sandboxes (microVMs such as Firecracker), so no install is needed |
+| Sandbox strength | Lite jail is acceptable (trusted user, own PC) | Docker required | MicroVM per run; untrusted code is assumed |
+| Login | Owner account + 2FA | Invite-only accounts + 2FA | Sign-up, email verification, abuse checks |
+| Data | RLS by `user_id` from day one | Same | Same, plus data export and delete-my-account |
+| Model cost | Owner's free tiers | Per-user limits; optional bring-your-own key | Plans or credits, per-user quotas |
+| GitHub | Owner's fine-grained token | GitHub App installed per user, repo-scoped | Same |
+| Legal | — | Privacy notice, consent for voice and resume (DPDP) | Terms, privacy policy, data processing records |
+
+Built into the MVP now so Phase B and C don't need a rewrite: `user_id` on every table with RLS, "owner" is a role and not a hard-coded person, one runner pairing per user, provider keys per user (optional), per-user usage counters, and the sandbox behind one interface so lite, Docker and microVM can be swapped.
+
 ### What Jarvis can access
 
 | System | Access | Notes |
