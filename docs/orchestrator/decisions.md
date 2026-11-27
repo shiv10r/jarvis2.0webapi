@@ -2,6 +2,14 @@
 
 Newest first. Format and rules: [README.md](README.md).
 
+## D-027 · 2026-11-28 · Qwen pilot result, night queue, and what the design missed
+- **Decided by:** owner ("use Qwen as you need, don't ask"; "why were all scenarios not covered in design"); orchestrator
+- **Result:** Qwen 3B passed 1 of 4 finished tickets (P0-4, 74 s, one line fixed in review) and failed P0-1, P0-3, P0-5 twice each; Claude wrote those three. The 7B model cannot load (needs 3.1 GB free RAM). P0-2 failed with "fetch failed" until the client switched to streaming.
+- **Rule:** Qwen gets only tiny, non-security, single-file tickets with a test table. Everything else goes to Claude. Savings are a few thousand tokens per ticket, so this is for free background work, not a big cost lever.
+- **New tools:** `tools/qwen/night.mjs` (unattended queue, never commits), `tools/qwen/status.mjs` (live page with paid vs Qwen tokens and measured speed), streaming in `qwen.mjs`. Details: `docs/OPENCODE-GUIDELINES.md` section 11.
+- **What the design missed (so it is not repeated):** (1) the guard and its tests only covered the switch being off, so they failed the moment the owner turned it on; tests now run every switch-gated command in both states. (2) RAM was never checked before choosing the 7B model. (3) Server drops and slow generation were not designed for (now: streaming, retry in the queue). (4) The pilot was planned as a cost saving without measuring tokens; measurement is now built in. Rule for next time: before building a tool, list its on/off states, resource limits and failure modes, and test each.
+- **Applied in:** `.claude/hooks/guard.mjs` (`JV2_ALLOW_FILE` override for tests, `night` and `status` gated), `guard.test.mjs` (64/64), `tools/qwen/`.
+
 ## D-026 · 2026-11-27 · Zero-interaction Qwen needs the owner's `ollama` switch; guard gap closed
 - **Decided by:** owner wants no interaction ("handle Qwen end to end"); orchestrator found the gap
 - **What:** The guard only looked for the words `ollama` or `:11434` in a command, so `node tools/qwen/run-all.mjs` and `qwen.mjs run` would have reached Ollama without the owner's switch. They now sit behind the same `ollama` switch in `.claude/jv2-allow.json` (`packet`, `apply` and `retry` stay allowed because they never contact Ollama). 63/63 guard tests pass.

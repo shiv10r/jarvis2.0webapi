@@ -117,3 +117,17 @@ OpenCode is paused, so Qwen is used as a plain model that the owner runs in thei
 5. **Hand over.** Tell Claude "P0-4 done". Claude reviews the file against the ticket and the checklist in section 7, commits it on the ticket's branch, and updates the scoreboard. After a second failed attempt the ticket moves to Claude.
 
 Qwen only ever sees one ticket and its tests, never the repo. A 3B model may fail the longer tickets (P0-2, P0-3, P0-5); that is expected and is exactly what the pilot measures. The helper lives in `jarvisv2.0/tools/qwen/` (not in either git repo).
+
+## 11. Using Qwen day to day (after the P0 pilot)
+
+The owner switch (`ollama: true`) lets Claude run Qwen directly. No asking, no owner steps.
+
+**Use Qwen for:** one pure function in one file, a test table already written, under about 60 lines, nothing security-related. Example: P0-4 passed on the first try in 74 s.
+**Do not use Qwen for:** security-gated code (auth, redaction, voice commands, approvals), anything over one file, anything that needs a design choice. In the pilot Qwen 3B failed P0-1, P0-3 and P0-5 twice each.
+
+How work runs:
+1. **Interactive:** Claude runs `node tools/qwen/qwen.mjs run <ticket> qwen-assistant:3b` in the background and reviews the result.
+2. **Unattended queue:** `node tools/qwen/night.mjs P0-6 P0-7 ...` runs tickets one after another (two attempts each, waits and retries if the server drops) and writes `tools/qwen/night-report.txt`. It never commits or pushes. Claude reviews the files next session and commits the passing ones. Needs the laptop awake and "Qwen Chat - Start" running; each small ticket takes 1 to 3 minutes.
+3. **Live view:** `node tools/qwen/status.mjs` serves `http://127.0.0.1:8090`: model in memory, per-ticket state, token counts (paid vs Qwen) and measured speed (`tools/qwen/metrics.jsonl`).
+
+Limits learnt in the pilot: the 7B model does not load (needs 3.1 GB of free RAM); use the 3B. The server can drop for a minute after a failed load; the queue waits and retries. Review always catches extra behaviour (P0-4: it rejected non-integer percentiles). Savings are small, a few thousand tokens per ticket, so queue only tickets that are tiny and fully specified.

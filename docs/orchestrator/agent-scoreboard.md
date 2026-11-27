@@ -4,11 +4,11 @@ Updated after every delegated ticket (see `docs/OPENCODE-GUIDELINES.md` section 
 
 | Ticket | Tier | Agent / model | Tries | Result | What review had to fix | Notes |
 |---|---|---|---|---|---|---|
-| P0-1 sentences | T-QW | not run yet | 0 | assigned | | Qwen-sized; runs on OpenCode until Ollama is allowed |
-| P0-2 speakable | T-OC | not run yet | 0 | assigned | | |
-| P0-3 voice commands | T-OC | not run yet | 0 | assigned | | security gate |
-| P0-4 stats | T-QW | not run yet | 0 | assigned | | Qwen-sized; runs on OpenCode until Ollama is allowed |
-| P0-5 redact | T-OC | not run yet | 0 | assigned | | security gate (privacy) |
+| P0-1 sentences | T-QW | Qwen 3B (local) | 2 | FAIL twice (2 of 14 pass) | Claude wrote it (14 pass) | Failed both tries; moved up a tier |
+| P0-2 speakable | T-QW | Qwen 3B (local) | 2 | FAIL twice (1 of 21 pass; first runs also hit a repeat-loop abort) | Claude wrote it (21 pass) | Fixed the runner: streaming, repeat limit counts as a failed try |
+| P0-3 voice commands | T-QW | Qwen 3B (local) | 2 | FAIL twice (40 of 44 pass) | Claude wrote it (44 pass) | security gate; security review before merge |
+| P0-4 stats | T-QW | Qwen 3B (local) | 1 | PASS (11 of 11), 74 s | one line fixed: it rejected non-integer p (99.9), not in the ticket | Extra behaviour caught by review |
+| P0-5 redact | T-QW | Qwen 3B (local) | 2 | FAIL twice (8 of 16 pass) | Claude wrote it (16 pass) | security gate (privacy); security review before merge |
 
 ## Routing update (27 Nov)
 
