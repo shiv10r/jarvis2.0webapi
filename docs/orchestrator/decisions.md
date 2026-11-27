@@ -2,6 +2,12 @@
 
 Newest first. Format and rules: [README.md](README.md).
 
+## D-012 · 2026-11-27 · Existing repos via own clone and branches; server neural voice is the product default
+- **Decided by:** orchestrator (proposal), owner to confirm #19 and #27
+- **What:** Jarvis works on existing projects through its own clone in the sandbox, `jarvis/<task>` branches from a per-project base branch, commit per step, push and PR only after a tap, never merges. The product voice is a server-streamed neural voice (Azure default) with fast acknowledgements, SSML pauses and barge-in; browser voice is fallback only.
+- **Why:** Owner asked how Jarvis works on existing repos and said the voice must sound like a real human. Browser voices can't guarantee that on every device. The design page still uses browser voices because it cannot call a voice service; open it in Edge for neural voices.
+- **Applied in:** `docs/PLAN.md` §3, `docs/open-decisions.md` #27, `plan/design-voice.html`.
+
 ## D-011 · 2026-11-27 · Layered delete policy and a PR-only self-improvement loop
 - **Decided by:** orchestrator (proposal), owner to pick #25 and #26
 - **What:** Deletes are gated by how hard they are to undo: sandbox files need a tap; bulk deletes add a spoken count; whole workspace or host files need the desktop PIN plus a second confirm and go to trash or the Recycle Bin; git history, branches, cloud and protected branches are never deleted. Voice alone never deletes. Self-improvement turns failures into evals and opens PRs; it can never edit permissions, tiers, guards or eval thresholds.

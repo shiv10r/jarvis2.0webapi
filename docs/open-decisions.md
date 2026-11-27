@@ -60,4 +60,5 @@ Details in [PLAN.md](PLAN.md) §3 "Modes and access".
 | 23 | Owner mode (T3) | Desktop PIN, one action, 5-minute expiry; or never allow T3 | Desktop PIN, one action, 5 minutes | open |
 | 24 | Public Demo mode for recruiters | Yes (mock data, no runner); no | Yes | open |
 | 25 | Delete policy | **Strict:** Jarvis never deletes; it lists what to delete and you do it by hand. **Layered:** by risk, as in PLAN.md §3 "Deleting things". **Simple:** one manual tap for any delete in Code, Build and Owner | Layered | open |
+| 27 | Existing projects | Jarvis works on its own clone and `jarvis/<task>` branches, PRs to your base branch; or edits your folder directly | Own clone + branches + PRs; never your working folder | open |
 | 26 | Self-improvement loop | Weekly review that opens PRs with prompt, tool and eval changes; off | On, weekly, PRs only, never touches permissions | open |

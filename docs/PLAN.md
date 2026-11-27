@@ -102,6 +102,30 @@ Signed out or unpaired devices only get Demo. A T3 grant covers one action on on
 8. **Answer:** a short spoken summary (1–2 sentences) plus full detail on screen. TTS starts on the first sentence, so audio begins before the reply is finished.
 9. **Undo and stop:** every T1 step has a git snapshot; "undo that" reverts it. "Jarvis, stop" or talking over Jarvis cancels the run and the speech.
 
+### Working on existing projects and git repos (proposal, open decision #27)
+
+Jarvis never edits your own working folder. It always works on its own copy inside the sandbox, on its own branch.
+
+1. **Add a project** (desktop, once): pick a GitHub repo (Jarvis clones it into the runner workspace) or a local folder (the runner creates a separate clone of it in the jail). Your original folder is never written to.
+2. **Onboarding scan (T0):** detect the stack, build and test commands, README and docs; index the code for "Ask my projects" (code-aware chunks); show a project card. You confirm the commands once; they are saved in the workspace, not in your repo.
+3. **Every task gets a branch:** `jarvis/<task-slug>`, cut from the latest base branch you choose per project (for example `devlop01`). Jarvis fetches first. It never commits to `main` or the base branch.
+4. **Work:** edit, build and test in the sandbox; one commit per step (that is the undo snapshot); the Changes tab shows the diff.
+5. **Ship (T2):** "push it" pushes the branch after your tap; "open a PR" opens a PR to the base branch with a summary and test results. Merging is always yours.
+6. **Stay in sync:** if the base branch moved, Jarvis rebases its own branch in the sandbox and re-runs tests; on a conflict it stops, shows both sides, and proposes a fix for you to accept.
+7. **Linked repos:** projects can be grouped (for example webapp + webapi); a task that touches both uses the same branch name in each.
+8. **Secrets:** `.env` and key files are not copied into the sandbox or the index; a secret scan runs before every commit. The GitHub token (fine-grained, only the repos you add) is held by the runner outside the sandbox and used only for the push step.
+9. **Big repos:** the index updates from `git diff` after each fetch, not a full re-index.
+
+### Voice that sounds like a real person (replaces "browser voice" as the product default)
+
+The browser voice is only a fallback. The product streams a neural voice from the server so every device sounds the same and human:
+
+- **Engine:** Azure neural voice by default (Indian English, for example Neerja or Prabhat; Hindi Swara or Madhur), ElevenLabs as an optional premium voice, Kokoro on the runner as the free local option (#19).
+- **Feels live:** a short acknowledgement ("On it.", "Sure.") within about 300 ms, then the first sentence plays while the rest is still being written.
+- **Sounds human:** SSML for natural pauses, emphasis and a conversational speaking style where the voice supports it; numbers and code are spoken the way a person would ("three tests", not "3 tests"); never reads code, paths or logs aloud.
+- **Listens like a person:** barge-in stops speech within about 200 ms; it waits for you to finish (end-of-speech detection) instead of cutting you off.
+- **Quality check:** a voice eval set (recorded prompts) checks latency and that spoken replies stay 1–2 sentences.
+
 ### What Jarvis can access
 
 | System | Access | Notes |
