@@ -2,6 +2,13 @@
 
 Newest first. Format and rules: [README.md](README.md).
 
+## D-019 · 2026-11-27 · v1 and v2 are separate projects in separate sessions
+- **Decided by:** owner
+- **What:** v1 (refactor) and v2 (new build) are developed independently, each in its own Claude Code session with its own plan, rules and log. Neither plan depends on or links to the other's work. Either may *read* the other only to learn when stuck; neither ever writes to the other. The v1 plan was made standalone (PR #273). The guard's v1 plan-doc exception (D-016) is removed, so this workspace is read-only on v1 again (57/57 tests).
+- **Why:** Owner: "v1 and v2 development in silos, no dependency on each other; refer only if stuck, to learn."
+- **Applied in:** `.claude/hooks/guard.mjs`, `guard.test.mjs`, v1 `docs/IMPROVEMENT-PLAN.md`, `plan/design-voice.html`.
+- **Note:** D-016 and D-017 mention v1 PR #273 as history only; v2 work never waits on it.
+
 ## D-018 · 2026-11-27 · Owner-only merges everywhere; v1 plan revised; v2 timeline v5 (waves and lanes)
 - **Decided by:** owner (merge rule, asked for reviews) + orchestrator (timeline proposal)
 - **What:** (1) New CLAUDE.md rule 4: no PR merges in any repo without the reviewer pass, green CI and the owner saying "merge" for that PR. The guard blocks `gh pr merge --admin/--auto`, `gh pr review --approve` and branch-protection API writes (57/57 tests). (2) v1 plan revised on PR #273: build already runs ten verify scripts (corrected), no new web packages (reuse `node:test` and `puppeteer-core`), xUnit needs approval, RLS finding corrected (no policies already means deny-all for public roles), plus real-device checks, staging first and owner-only merge. (3) v2 timeline v5: W0–W4 waves, up to 8 parallel lanes against mocks, voice and sandbox spikes in W1, the MVP becomes Code mode on an existing repo (Sat ~10:00), S4/S5/S6 run as parallel W3 tracks, explicit week-2 deferrals.
