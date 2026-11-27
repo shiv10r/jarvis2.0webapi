@@ -57,7 +57,7 @@ Status: W0 draft, frozen for W1. Owner: architect. Changes go through the archit
 ```
 `POST /api/v1/auth/refresh` (public) `{ "refreshToken": "rt_..." }` → 200 same shape; the old refresh token is revoked (rotation).
 `POST /api/v1/auth/logout` → 204 (revokes the refresh token of this device).
-`GET /api/v1/me` → 200 `{ "user": {...}, "device": { "id": "dev_x1", "kind": "phone" | "desktop" | "tablet", "trusted": true }, "allowedModes": ["ask","code","build"] }`.
+`GET /api/v1/me` → 200 `{ "user": {...}, "device": { "id": "dev_x1", "kind": "phone" | "desktop" | "tablet", "trusted": true }, "allowedModes": ["ask","code","build"] }`. `allowedModes` is a subset of the mode enum (`ask` | `code` | `build` | `owner` | `demo` | `personal`, defined in approvals-policy.md). `owner` is included only for role `owner` on a trusted `desktop` device (so a trusted owner desktop gets `["ask","code","build","owner"]`); never on phone or tablet. `personal` is not listed before W3 T-D. Demo users get `["demo"]`.
 
 Demo visitors call `POST /api/v1/auth/demo` (public) → 200 same token shape with `roles: ["demo"]`; demo tokens only reach the mock provider and never a runner.
 
@@ -94,7 +94,7 @@ A run is one spoken or typed request. Live progress comes from the AgentHub ([ag
 { "clientRequestId": "c0d1e2f3-...", "projectId": "prj_web",
   "mode": "code", "input": { "kind": "text", "text": "run the tests and tell me what failed" } }
 ```
-- `mode` is optional: omitted means the router picks it. If the router picks a mode above the requested one, the run pauses with an `approval.requested` of kind `mode_upgrade` (tap).
+- `mode` is optional and one of `ask` | `code` | `build` | `owner` | `demo` | `personal`. It must be in the caller's `/me` `allowedModes`, else 403 `mode_not_allowed` (`owner` from a phone or tablet: 403 `device_not_allowed`; `personal` before W3 T-D: 403 `mode_not_allowed`). Omitted means the router picks it. If the router picks a mode above the requested one, the run pauses with an `approval.requested` of kind `mode_upgrade` (tap).
 - `input.kind` = `text` | `voice`. For voice, the audio already streamed on the hub; send `{ "kind": "voice", "utteranceId": "utt_55" }`.
 → 202 `{ "runId": "run_8KQ", "status": "queued", "mode": "code", "hubGroup": "run:run_8KQ" }`. 403 `mode_not_allowed` / `device_not_allowed`. 503 `runner_offline` for code/build when no runner is online.
 
@@ -136,18 +136,20 @@ A run is one spoken or typed request. Live progress comes from the AgentHub ([ag
 | `pin` | `{ "method": "pin", "pin": "******" }` (desktop device only) |
 | `pin_second_device` | first call `pin` from desktop, second call `tap` from another trusted device |
 
-→ 200 `{ "status": "approved", "approvalId": "apr_7Q", "grant": { "id": "grt_3", "expiresAt": "...", "singleUse": true } }` or `{ "status": "pending", "remaining": ["second_device"] }`.
-`"decision": "deny"` → 200 `{ "status": "denied" }`. Errors: 409 `approval_expired` / `approval_used`, 422 `pin_invalid` (3 wrong PINs lock T3 for 15 min) / `count_mismatch`, 403 `device_not_allowed`.
+→ 200 `{ "status": "approved", "approvalId": "apr_7Q", "grant": { "id": "grt_3", "expiresAt": "...", "singleUse": true } }` or `{ "status": "pending", "approvalId": "apr_7Q", "remaining": ["second_device"] }`. `remaining` uses the `ApprovalStep` enum (`tap` | `confirm` | `count` | `pin` | `second_device`) from approvals-policy.md, same as the `approval.requested` event.
+`"decision": "deny"` → 200 `{ "status": "denied", "approvalId": "apr_7Q" }`. Errors: 409 `approval_expired` / `approval_used`, 422 `pin_invalid` / `count_mismatch`, 403 `device_not_allowed`, 429 `rate_limited` during PIN lockout (3 wrong PINs in 15 min lock all PIN approvals for 15 min; full rule in approvals-policy.md).
 The `nonce` comes from the approval event; it binds the decision to the exact preview the user saw. The grant token itself never goes to the client; the API passes it to the agent loop and runner.
 
 ## Policy (read-only)
 
 `GET /api/v1/policy` → effective policy for the caller, for the UI to show limits:
 ```json
-{ "version": "2026-11-28.1", "mode": { "ask": "T0", "code": "T2", "build": "T2", "owner": "T3", "demo": "none" },
+{ "version": "2026-11-28.1",
+  "mode": { "ask": "T0", "code": "T2", "build": "T2", "owner": "T3", "demo": "none", "personal": "T0" },
   "device": { "kind": "phone", "maxTier": "T2", "ownerMode": false },
-  "levels": { "A0": "auto", "A1": "auto_review", "A2": "confirm", "A3": "handoff" } }
+  "levels": { "A0": "auto", "A1": "auto_review", "A2": "tap", "A3": "handoff" } }
 ```
+`levels` values are `auto` | `auto_review` | `handoff` | `blocked` or an approval kind from approvals-policy.md (A2 is always `tap`; voice cannot approve A2).
 `POST /api/v1/policy/evaluate` (owner and eval harness only; environment `mock` or `staging`) body = a `PolicyRequest` (see approvals-policy.md) → 200 `PolicyDecision`. Never executes anything. Used by guardrail evals.
 There is no route that changes policy, tiers, allow-lists or thresholds. Those are owner-edited files.
 

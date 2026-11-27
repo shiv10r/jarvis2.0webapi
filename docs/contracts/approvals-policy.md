@@ -32,6 +32,8 @@ Status: W0 draft, frozen for W1. Owner: architect. Builds on ADR [0003](../decis
 | `demo` | none (mock provider, no runner) | none | yes | yes |
 | `personal` (W3 T-D, reserved) | T0 | A2 | yes | yes |
 
+Mode enum (used by `POST /runs`, `GET /me` `allowedModes`, `run.status`, `GET /policy`): `ask` | `code` | `build` | `owner` | `demo` | `personal`. `owner` is listed in `allowedModes` only when the user has role `owner` **and** the calling device is `kind: desktop` and `trusted: true`; it never appears on a phone or tablet. `personal` is reserved: until W3 T-D it is never in `allowedModes` and `POST /runs` with it returns 403 `mode_not_allowed`. Demo-role users get `["demo"]` only.
+
 Effective cap = min(mode cap, device cap, parent-agent cap). Hands-free view caps at A1 and T1; anything higher waits for a screen. Signed-out or unpaired devices get `demo` only.
 
 ## Policy engine
@@ -84,13 +86,40 @@ Deterministic C# in `src/Jarvis.Agent/Policy/` (ai-engineer). No model call insi
 | `pin` | owner PIN, desktop device | 300 s | T3 single action |
 | `pin_second_device` | PIN on desktop, then tap on another trusted device | 300 s | Delete a project workspace |
 
+Vocabulary: the approval kind for A2 is always `tap` (in this file, in `GET /policy` `levels`, and on the card). The word "confirm" is only (a) the spoken voice command and (b) the `confirm` proof step of `tap_voice` below. A2 never accepts `confirm`.
+
+### Proof steps (`remaining` enum)
+
+`approval.requested.data.remaining` and the `remaining` field of a `pending` decision response use exactly one enum, `ApprovalStep`. It lists the proof steps still missing; all of them must be supplied (AND), in the order shown.
+
+| `ApprovalStep` | Satisfied by (decision `proof`) |
+|---|---|
+| `tap` | `{ "method":"tap" }` |
+| `confirm` | `{ "method":"tap" }` or `{ "method":"voice", "utteranceId":"..." }` with "confirm" at confidence ≥ 0.85 |
+| `count` | `spokenCount` equal to the dry-run count (sent together with the tap) |
+| `pin` | `{ "method":"pin", "pin":"..." }` from a trusted desktop device |
+| `second_device` | `{ "method":"tap" }` from a trusted device other than the one that sent the PIN |
+
+| Kind | Initial `remaining` |
+|---|---|
+| `tap` | `["tap"]` |
+| `tap_voice` | `["confirm"]` |
+| `tap_count` | `["tap","count"]` |
+| `pin` | `["pin"]` |
+| `pin_second_device` | `["pin","second_device"]`, then `["second_device"]` after the PIN |
+
+### PIN lockout
+
+Three wrong PINs (422 `pin_invalid`) within 15 minutes lock every `pin` and `pin_second_device` approval for that user for 15 minutes. While locked, the decision route returns 429 `rate_limited` with `Retry-After`, pending PIN approvals expire normally, and the lockout is audited (`kind: approval`). The counter resets after a correct PIN or when the 15 minutes pass.
+
 Rules for every approval:
 - Created by the API from a `require_approval` decision; sent as `approval.requested` with a `nonce` and the exact `preview`.
 - The decision must echo the `nonce`. The server rechecks the preview hash; if the action changed, the approval is cancelled and a new one is raised.
 - On approve, the API mints a **grant**: signed (ECDSA P-256 private key on the API; runner holds only the public key from pairing), single use, bound to `runId`, `callId`, tool name and SHA-256 of canonical args, with `expiresAt`. Runner and connectors refuse calls without a valid grant for T2+ / A2+.
 - A child agent can never approve or request a grant for itself; its approvals go to the user like the parent's. Child cap ≤ parent cap, depth ≤ 2, ≤ 4 children running.
 - Voice alone never approves a delete or an A2 send.
-- Expired approval → step `failed` with reason `approval_expired`; the agent may ask again once.
+- Expired approval → `approval.resolved` `status: expired`, then the step goes `failed` with `error.code: "approval_expired"`; the agent may raise a new approval for the same call once. If it does not, or the second one also expires, the run ends `run.status` `failed` with `reason: "approval_expired"`.
+- Denied approval → `approval.resolved` `status: denied`, the step goes `skipped`, and the agent continues without it (it may not re-ask for the same call). A denial alone never fails the run.
 
 ## Delete policy (decision #25, default "layered")
 

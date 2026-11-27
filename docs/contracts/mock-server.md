@@ -12,7 +12,7 @@ Status: W0 draft. Owner: architect. Goal: every W1 lane builds against the same 
 | Mock runner | `src/Jarvis.Runner/Mock/` | backend-dev #2 (L3) | Answers RunnerHub `execute` from `fixtures/runner/` so the API can be tested without a sandbox |
 | Web fixture client | `jarvisv2.0webapp/src/lib/realtime/fixtureClient.ts` | frontend-dev (L4) | Same interface as the SignalR client; replays the same scenario files in the browser for unit tests and Demo mode |
 
-The real API (`src/Jarvis.Api`) also runs with `JARVIS_ENV=mock`: it then registers only the mock provider and mock runner, and `GET /health` reports `"environment":"mock"`. The standalone mock server exists so the web lanes can start before the real API compiles.
+The real API (`src/Jarvis.Api`) also runs with `JARVIS_ENV=mock`: it then registers only the mock provider and mock runner, and `GET /api/v1/health` reports `"environment":"mock"`. The standalone mock server exists so the web lanes can start before the real API compiles.
 
 ## Fixture layout
 
@@ -43,8 +43,11 @@ Fixtures are JSON data (exempt from the 300-line rule). The web repo gets a copy
     { "afterMs": 0,   "event": { "type": "run.status", "data": { "status": "routing", "mode": "code", "projectId": "prj_web", "reason": null } } },
     { "afterMs": 150, "event": { "type": "voice.state", "data": { "state": "thinking", "approvalId": null } } },
     { "afterMs": 300, "event": { "type": "plan.proposed", "data": { "$ref": "parts/plan-tests-push.json" } } },
-    { "afterMs": 900, "event": { "type": "runner.output", "data": { "callId": "tc_41", "stream": "stdout", "chunkIndex": 0, "text": "> vitest run\n" } } },
-    { "afterMs": 200, "event": { "type": "approval.requested", "data": { "$ref": "parts/approval-push.json" } } },
+    { "afterMs": 100, "event": { "type": "plan.step.updated", "data": { "stepId": "stp_1", "status": "running", "startedAt": "$now", "endedAt": null, "snapshot": null, "error": null } } },
+    { "afterMs": 900, "event": { "type": "runner.output", "data": { "callId": "tc_41", "stream": "stdout", "chunkIndex": 0, "text": "> vitest run\n", "secretsMasked": 0 } } },
+    { "afterMs": 200, "event": { "type": "plan.step.updated", "data": { "stepId": "stp_3", "status": "waiting_approval", "startedAt": "$now", "endedAt": null, "snapshot": null, "error": null } } },
+    { "afterMs": 0,   "event": { "type": "approval.requested", "data": { "$ref": "parts/approval-push.json" } } },
+    { "afterMs": 0,   "event": { "type": "voice.state", "data": { "state": "needs_confirm", "approvalId": "apr_7Q" } } },
     { "waitFor": "approval.decision", "approvalId": "apr_7Q",
       "onApprove": "continue", "onDeny": "branch:denied", "onTimeoutMs": 120000, "onTimeout": "branch:expired" },
     { "afterMs": 100, "event": { "type": "approval.resolved", "data": { "approvalId": "apr_7Q", "status": "approved", "method": "$decision.method", "deviceId": "$decision.deviceId" } } },
@@ -52,17 +55,27 @@ Fixtures are JSON data (exempt from the 300-line rule). The web repo gets a copy
     { "afterMs": 0,   "event": { "type": "run.status", "data": { "status": "succeeded", "mode": "code", "projectId": "prj_web", "reason": null } } }
   ],
   "branches": {
-    "denied":  [ { "afterMs": 0, "event": { "type": "run.status", "data": { "status": "succeeded", "mode": "code", "projectId": "prj_web", "reason": null } } } ],
-    "expired": [ { "afterMs": 0, "event": { "type": "approval.resolved", "data": { "approvalId": "apr_7Q", "status": "expired", "method": null, "deviceId": null } } } ]
+    "denied": [
+      { "afterMs": 0,   "event": { "type": "approval.resolved", "data": { "approvalId": "apr_7Q", "status": "denied", "method": "$decision.method", "deviceId": "$decision.deviceId" } } },
+      { "afterMs": 0,   "event": { "type": "plan.step.updated", "data": { "stepId": "stp_3", "status": "skipped", "startedAt": null, "endedAt": "$now", "snapshot": null, "error": null } } },
+      { "afterMs": 300, "event": { "type": "reply.final", "data": { "messageId": "msg_2", "spoken": "Not pushed. One test failed.", "markdown": "...", "citations": [] } } },
+      { "afterMs": 0,   "event": { "type": "run.status", "data": { "status": "succeeded", "mode": "code", "projectId": "prj_web", "reason": null } } } ],
+    "expired": [
+      { "afterMs": 0,   "event": { "type": "approval.resolved", "data": { "approvalId": "apr_7Q", "status": "expired", "method": null, "deviceId": null } } },
+      { "afterMs": 0,   "event": { "type": "plan.step.updated", "data": { "stepId": "stp_3", "status": "failed", "startedAt": "$now", "endedAt": "$now", "snapshot": null, "error": { "code": "approval_expired", "message": "Approval expired before a decision." } } } },
+      { "afterMs": 0,   "event": { "type": "run.status", "data": { "status": "failed", "mode": "code", "projectId": "prj_web", "reason": "approval_expired" } } } ]
   }
 }
 ```
+
+Event order on a decision is fixed: `approval.resolved` first, then `plan.step.updated`, then any `reply.*`, then `run.status`. Every event `data` in a fixture carries every field its type defines in agent-events.md (use `null`, never omit); the contract check fails otherwise.
 
 Rules:
 - The player fills `v`, `runId`, `seq` (1, 2, 3 ...) and `ts`; fixtures never hard-code them.
 - `$ref` paths are relative to `fixtures/scenarios/`; shared parts live in `fixtures/scenarios/parts/`.
 - `waitFor` steps pause until the matching client action: `approval.decision` (REST or hub `Decide`), `stop`, `utterance.end`. `Stop` at any point jumps to a built-in `cancelled` ending (`run.status cancelled`, `voice.state idle`).
-- `$decision.*` copies fields from the client's decision body.
+- `$decision.*` copies fields from the client's decision (`method` = the proof method, `deviceId` = the `X-Device-Id` header). `$now` is replaced with the player's current ISO 8601 UTC time.
+- The expired branch models the "no re-ask" path (the agent may re-ask once in a real run; see approvals-policy.md).
 
 ## Choosing a scenario
 
@@ -94,7 +107,7 @@ Voice on the mock server: `StartUtterance` / `SendAudioChunk` / `EndUtterance` a
 | `runner-offline` | 503 `runner_offline`, `runner.status online:false` |
 | `provider-failover` | `usage.failover: true`, then success |
 | `reconnect-replay` | client drops at seq 6, `JoinRun(afterSeq: 6)` gets 7+ |
-| `cold-start` | `/health` slow for 3 s, then ok |
+| `cold-start` | `GET /api/v1/health` slow for 3 s, then ok |
 
 ## Mock model provider
 
