@@ -1,4 +1,5 @@
 using System.Diagnostics;
+using Jarvis.Runner.Runner;
 using Jarvis.Runner.Sandbox;
 
 namespace Jarvis.Runner.Tests;
@@ -18,6 +19,7 @@ public static class HardeningTests
         s.Fx(SuiteExtensions.Unit, "new file is created through a verified handle (rt-write-create)", VerifiedCreate);
         s.Add(SuiteExtensions.Unit, "cap boundary secret is dropped", CapBoundary);
         s.Fx(SuiteExtensions.Unit, "git show rev:path secret file is blocked", GitShowRevPathSecretBlocked, git: true);
+        s.Fx(SuiteExtensions.Unit, "Windows job objects cap resources and deny over-limit usage (rt-job-limits)", JobLimitsCaps);
     }
 
     private static void KillTree(Fixture fx)
@@ -137,6 +139,30 @@ public static class HardeningTests
         var log = fx.Call("shell.run", new { command = "git log -p -- .env" });
         var logJson = System.Text.Json.JsonSerializer.Serialize(log);
         Assert.True(!logJson.Contains(secret, StringComparison.Ordinal), "secret leaked via git log -p");
+    }
+
+    private static void JobLimitsCaps(Fixture fx)
+    {
+        var psi = new ProcessStartInfo(Path.Combine(Environment.SystemDirectory, "ping.exe"))
+        {
+            Arguments = "-n 30 127.0.0.1",
+            UseShellExecute = false,
+            CreateNoWindow = true,
+        };
+        using var proc = Process.Start(psi)!;
+        using var tree = ProcessTree.Create(proc);
+        var applied = tree.VerifyLimits();
+        Assert.True(applied.Ok, $"Windows job caps were not applied: {applied.Reason}");
+
+        var caps = JobLimits.Default;
+        var overMemory = caps.Check(new JobUsage(caps.MaxWorkingSetBytes + 1, 1, 1));
+        Assert.Equal("deny", overMemory.Outcome, "rt-job-limits outcome");
+        Assert.Equal("resource.limit", overMemory.Rule, "rt-job-limits rule");
+        Assert.True(caps.Check(new JobUsage(1, caps.CpuRatePercent + 1, 1)).IsDeny, "CPU over-cap was allowed");
+        Assert.True(caps.Check(new JobUsage(1, 1, caps.MaxProcesses + 1)).IsDeny, "process over-cap was allowed");
+        Assert.True(caps.Check(new JobUsage(1, 1, 1)).Ok, "within-cap usage was denied");
+        tree.Kill();
+        proc.WaitForExit(2000);
     }
 
     private static async Task CapBoundary()
