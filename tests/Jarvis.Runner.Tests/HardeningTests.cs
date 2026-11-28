@@ -11,6 +11,7 @@ public static class HardeningTests
         s.FxAsync(SuiteExtensions.Unit, "long line secret is masked", LongLineSecret);
         s.FxAsync(SuiteExtensions.Unit, "multi-line private key is masked", PrivateKey);
         s.Fx(SuiteExtensions.Unit, "hard link to outside file is blocked", HardLink);
+        s.Add(SuiteExtensions.Unit, "cap boundary secret is dropped", CapBoundary);
     }
 
     private static void KillTree(Fixture fx)
@@ -47,6 +48,41 @@ public static class HardeningTests
         Assert.True(!outcome.Stdout.Contains("-----BEGIN", StringComparison.Ordinal), "private key header leaked");
         Assert.True(outcome.Stdout.Contains(SecretMasker.Mask, StringComparison.Ordinal), "private key was not masked");
         Assert.True(outcome.SecretsMasked >= 1, "mask count was zero");
+    }
+
+    private static void HardLink(Fixture fx)
+    {
+        if (!TryHardLink(fx.W("hard.txt"), fx.OutsideFile)) return;
+        Assert.Blocked(fx.Call("fs.read", new { path = "hard.txt" }));
+        Assert.Blocked(fx.Call("fs.write", new { path = "hard.txt", content = "x", overwrite = true }));
+        Assert.True(File.ReadAllText(fx.OutsideFile) == Fixture.Canary, "outside file was changed");
+    }
+
+    private static async Task CapBoundary()
+    {
+        using var fx = new Fixture(maxOutput: 100);
+        var outcome = await Run(fx,
+            $"for /l %i in (1,1,120) do @<nul set /p \"=a\" & <nul set /p \"={Fixture.SecretValue}\"");
+        Assert.True(!outcome.Stdout.Contains(Fixture.SecretValue, StringComparison.Ordinal), "secret leaked at the cap boundary");
+        Assert.True(outcome.Truncated, "output was not marked truncated");
+    }
+
+    private static bool TryHardLink(string link, string target)
+    {
+        if (!OperatingSystem.IsWindows()) return false;
+        var psi = new ProcessStartInfo("cmd.exe")
+        {
+            Arguments = $"/c mklink /H \"{link}\" \"{target}\"",
+            UseShellExecute = false,
+            CreateNoWindow = true,
+            RedirectStandardOutput = true,
+            RedirectStandardError = true,
+        };
+        using var p = Process.Start(psi)!;
+        p.StandardOutput.ReadToEnd();
+        p.StandardError.ReadToEnd();
+        p.WaitForExit();
+        return p.ExitCode == 0 && File.Exists(link);
     }
 
     private static Task<ProcessOutcome> Run(Fixture fx, string script)

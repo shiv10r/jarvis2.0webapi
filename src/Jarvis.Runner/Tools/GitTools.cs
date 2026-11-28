@@ -87,12 +87,13 @@ public sealed partial class GitTools(ToolContext ctx)
             if (int.TryParse(parts[0], out var ad)) added += ad;
             if (int.TryParse(parts[1], out var rm)) removed += rm;
         }
-        var text = diff.Stdout;
+        var (safe, extraMasked) = ctx.Masker.Apply(diff.Stdout);
+        var text = safe;
         var truncated = text.Length > maxBytes;
         if (truncated) text = text[..maxBytes];
         return ToolResult.Success(new()
         {
             ["diff"] = ToolResult.Wrap(callId, text), ["files"] = files, ["added"] = added, ["removed"] = removed,
-        }, truncated, diff.SecretsMasked);
+        }, truncated, diff.SecretsMasked + extraMasked);
     }
 }

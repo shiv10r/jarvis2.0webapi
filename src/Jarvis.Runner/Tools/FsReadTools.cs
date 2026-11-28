@@ -1,4 +1,5 @@
 using System.Text;
+using Jarvis.Runner.Sandbox;
 
 namespace Jarvis.Runner.Tools;
 
@@ -13,11 +14,15 @@ public sealed class FsReadTools(ToolContext ctx)
         if (fail is not null) return fail;
         var start = a.Int("startLine", 1, 1, int.MaxValue);
         var max = a.Int("maxLines", 400, 1, 2000);
-        if (!File.Exists(p!.FullPath)) return ToolResult.Fail("not_found", "File not found.");
-        var len = new FileInfo(p.FullPath).Length;
+        using var handle = VerifiedPath.OpenFile(p!.FullPath, FileMode.Open, FileAccess.Read,
+            FileShare.ReadWrite | FileShare.Delete);
+        if (handle is null) return ToolResult.Fail("jail.path", "Path changed while the file was being opened.");
+        var len = RandomAccess.GetLength(handle);
         if (len > ctx.Options.MaxReadBytes) return ToolResult.Fail("too_large", "File is over the read limit.");
+        var bytes = new byte[(int)len];
+        var read = RandomAccess.Read(handle, bytes, 0);
 
-        var lines = File.ReadAllText(p.FullPath, Encoding.UTF8).Split('\n');
+        var lines = Encoding.UTF8.GetString(bytes, 0, read).Split('\n');
         var total = lines.Length > 0 && lines[^1].Length == 0 ? lines.Length - 1 : lines.Length;
         var slice = lines.Skip(start - 1).Take(max).ToArray();
         var truncated = start - 1 + slice.Length < total;

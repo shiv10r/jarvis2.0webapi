@@ -30,9 +30,9 @@ public static class EnvScrubber
             env[k] = home;
         foreach (var k in new[] { "TEMP", "TMP", "TMPDIR" }) env[k] = tmp;
 
-        // Read-only package cache so offline builds work; the cache holds no credentials.
-        var nuget = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), ".nuget", "packages");
-        if (Directory.Exists(nuget)) env["NUGET_PACKAGES"] = nuget;
+        var nuget = Path.Combine(o.ScratchRoot, "nuget");
+        Directory.CreateDirectory(nuget);
+        env["NUGET_PACKAGES"] = nuget;
 
         env["CI"] = "1";
         env["NO_COLOR"] = "1";

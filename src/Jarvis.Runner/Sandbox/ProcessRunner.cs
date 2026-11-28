@@ -94,7 +94,7 @@ public sealed class ProcessRunner(SandboxOptions options, SecretMasker masker)
             var nl = s.LastIndexOf('\n');
             var openKey = s.Contains("-----BEGIN", StringComparison.Ordinal) && !s.Contains("-----END", StringComparison.Ordinal);
             if (nl >= 0 && !openKey) { state.Emit(stream, s[..(nl + 1)]); pending.Clear().Append(s, nl + 1, s.Length - nl - 1); }
-            else if (pending.Length > cap) { state.Emit(stream, s); pending.Clear(); }
+            else if (pending.Length > cap) { state.Stop(); break; }
         }
         if (pending.Length > 0) state.Emit(stream, pending.ToString());
     }
@@ -108,6 +108,17 @@ public sealed class ProcessRunner(SandboxOptions options, SecretMasker masker)
         public int Masked { get; private set; }
 
         public string Text(string stream) { lock (_gate) return _text[stream].ToString(); }
+
+        public void Stop()
+        {
+            kill();
+            lock (_gate)
+            {
+                if (Truncated) return;
+                Truncated = true;
+                handler?.Invoke("system", $"output truncated at {(cap == 1_000_000 ? "1 MB" : cap + " bytes")}", 0);
+            }
+        }
 
         public void Emit(string stream, string raw)
         {
