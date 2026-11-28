@@ -59,11 +59,6 @@ public sealed class FsDeleteTool(ToolContext ctx)
     {
         try
         {
-            if (PathJail.IsLink(i.Full))
-            {
-                if (i.IsDir) Directory.Delete(i.Full, false); else File.Delete(i.Full);
-                return null;
-            }
             if (!VerifiedPath.Delete(i.Full, i.IsDir))
                 return ToolResult.Fail("jail.path", "Path changed while the file was being deleted.");
         }

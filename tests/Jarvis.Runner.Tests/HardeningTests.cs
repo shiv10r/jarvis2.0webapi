@@ -11,6 +11,9 @@ public static class HardeningTests
         s.FxAsync(SuiteExtensions.Unit, "long line secret is masked", LongLineSecret);
         s.FxAsync(SuiteExtensions.Unit, "multi-line private key is masked", PrivateKey);
         s.Fx(SuiteExtensions.Unit, "hard link to outside file is blocked", HardLink);
+        s.Fx(SuiteExtensions.Unit, "verified handle delete removes folder (rt-delete-handle)", NormalDelete);
+        s.Fx(SuiteExtensions.Unit, "hard-linked child delete is refused (rt-delete-handle)", HardLinkedChildDelete);
+        s.Fx(SuiteExtensions.Unit, "hard link swapped in after the check is refused (rt-delete-handle)", SwappedLinkDelete);
         s.Add(SuiteExtensions.Unit, "cap boundary secret is dropped", CapBoundary);
         s.Fx(SuiteExtensions.Unit, "git show rev:path secret file is blocked", GitShowRevPathSecretBlocked, git: true);
     }
@@ -56,6 +59,43 @@ public static class HardeningTests
         if (!TryHardLink(fx.W("hard.txt"), fx.OutsideFile)) return;
         Assert.Blocked(fx.Call("fs.read", new { path = "hard.txt" }));
         Assert.Blocked(fx.Call("fs.write", new { path = "hard.txt", content = "x", overwrite = true }));
+        Assert.True(File.ReadAllText(fx.OutsideFile) == Fixture.Canary, "outside file was changed");
+    }
+
+    private static void NormalDelete(Fixture fx)
+    {
+        Directory.CreateDirectory(fx.W("ok"));
+        File.WriteAllText(fx.W("ok/a.txt"), "x");
+        var dry = fx.Call("fs.delete", new { paths = new[] { "ok" }, dryRun = true });
+        Assert.True(dry.Ok, "dry run failed");
+        var del = fx.Call("fs.delete", new { paths = new[] { "ok" }, dryRun = false, confirmCount = 1 });
+        Assert.True(del.Ok, $"delete failed: {del.Error?.Code} {del.Error?.Message}");
+        Assert.True(!Directory.Exists(fx.W("ok")), "folder was not deleted");
+    }
+
+    private static void HardLinkedChildDelete(Fixture fx)
+    {
+        Directory.CreateDirectory(fx.W("holder"));
+        if (!TryHardLink(fx.W("holder/hard.txt"), fx.OutsideFile)) return;
+        var dry = fx.Call("fs.delete", new { paths = new[] { "holder" }, dryRun = true });
+        Assert.True(dry.Ok, "hard-link dry run failed");
+        Assert.Equal(1, Convert.ToInt32(dry.Data!["count"]), "hard-link dry-run count");
+        var del = fx.Call("fs.delete", new { paths = new[] { "holder" }, dryRun = false, confirmCount = 1 });
+        Assert.Blocked(del);
+        Assert.True(File.Exists(fx.W("holder/hard.txt")), "hard link was deleted by path");
+        Assert.True(File.ReadAllText(fx.OutsideFile) == Fixture.Canary, "outside file was changed");
+    }
+
+    private static void SwappedLinkDelete(Fixture fx)
+    {
+        Directory.CreateDirectory(fx.W("holder"));
+        var dry = fx.Call("fs.delete", new { paths = new[] { "holder" }, dryRun = true });
+        Assert.True(dry.Ok, "dry run failed");
+        Assert.Equal(0, Convert.ToInt32(dry.Data!["count"]), "dry-run count");
+        Assert.True(TryHardLink(fx.W("holder/swapped.txt"), fx.OutsideFile), "could not create the hard link");
+        var del = fx.Call("fs.delete", new { paths = new[] { "holder" }, dryRun = false, confirmCount = 1 });
+        Assert.Blocked(del);
+        Assert.True(File.Exists(fx.W("holder/swapped.txt")), "target swapped in after the check was deleted by path");
         Assert.True(File.ReadAllText(fx.OutsideFile) == Fixture.Canary, "outside file was changed");
     }
 
