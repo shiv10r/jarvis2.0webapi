@@ -2,6 +2,12 @@
 
 Newest first. Format and rules: [README.md](README.md).
 
+## D-037 · 2026-11-28 · Real MVP on a no-package stack; keys at the end
+- **Decided by:** owner ("I want a real product MVP"; "take recommended"; "you do all the things, keys I will do at the end"); orchestrator
+- **Approval status:** the exact package approval ("approve deps") was not given and the safety check twice refused to treat "proceed" or "take recommended" as that approval. So no packages are installed and approved-deps.md is unchanged. Owner can still type "approve deps" to allow React and the test tools later.
+- **What:** build the real MVP with plain HttpClient model providers (Groq, Gemini), the .NET shared framework, a plain-JavaScript PWA front end, and console tests. Plan: `docs/orchestrator/REAL-MVP-PLAN.md`. The owner sets `GROQ_API_KEY` and `GEMINI_API_KEY` as environment variables at the end; agents never read them; all tests use mocks.
+- **Applied in:** `REAL-MVP-PLAN.md`, `tools/opencode/queue.mjs`.
+
 ## D-036 · 2026-11-28 · OpenCode gets small jobs continuously
 - **Decided by:** owner ("why are you giving hard tasks to OpenCode where it gets stuck; make it generate code continuously; replan the assignment"); orchestrator
 - **What:** The mock server was one 15-mechanic job and stalled for 40 minutes with 3 of 7 tests passing. Rule: one goal, at most 3 files, one acceptance command. The dispatcher now expands a bare ticket id into branch, worktree, prompt and acceptance, has OpenCode write the tests first from the ticket table, runs up to 3 sessions in parallel when memory allows, and the mock server is four one-test micro-jobs. Plan: `docs/orchestrator/OPENCODE-PLAN.md`.
