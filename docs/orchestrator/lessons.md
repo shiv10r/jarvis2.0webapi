@@ -2,6 +2,8 @@
 
 Read before every wave (CLAUDE.md rule 11). Newest first. Format: what happened → the rule that prevents it.
 
+- **2026-11-28, usage limit hit by parallel agents:** I ran 5 and then 6 agents at once; the 5-hour usage window ran out and all of them died mid-work (their uncommitted work survived in worktrees). -> Max 3 agents, only for large independent work; do small work inline; push bulk to OpenCode (free); review with the free check script first (CLAUDE.md rule 13). Resume dead agents only when the work cannot go to OpenCode.
+- **2026-11-28, free tier is the best builder:** OpenCode works and costs nothing while Qwen 3B failed 4 of 5. -> Route non-sensitive tickets to OpenCode with a strict ticket diet; keep sensitive code, contracts, tests and packages with Claude.
 - **2026-11-28, free hosting has small quotas:** many small PRs would burn Vercel, Render and CI minutes. -> One big PR per repo per milestone; feature branches never deploy (CLAUDE.md rule 12).
 - **2026-11-28, tests passed but code was unsafe:** my own redaction code passed 16/16 tests yet had a ReDoS (17 to 23 s on 100k characters) and leaked cards followed by a CVV. The security-reviewer found it, after I had already pushed. -> Security-gated code goes through security-reviewer BEFORE it is committed, and every function that handles user text is tried with 100k-character input and with its secret next to other digits or text.
 - **2026-11-28, scripted edits corrupted a file:** a node -e string replace lost regex backslashes and broke redact.ts. -> Edit code only with the Edit or Write tools, never with sed or node -e replacements on regexes.

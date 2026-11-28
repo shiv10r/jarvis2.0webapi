@@ -2,6 +2,17 @@
 
 Newest first. Format and rules: [README.md](README.md).
 
+## D-033 · 2026-11-28 · OpenCode is the default builder; token budget; sensitive work stays with Claude
+- **Decided by:** owner ("OpenCode is working free of cost, Qwen failed; write the rules and paths so it does not make mistakes; do not run unnecessary agents, it kills the tokens; sensitive info controlled by you; keep updating your memory"); orchestrator
+- **What:** (1) OpenCode builds every non-sensitive ticket; Qwen only one tiny pure function; Claude writes contracts, acceptance tests and all sensitive code (policy, runner, auth, approvals, redaction, secrets, packages) and reviews. (2) New free review gate `tools/opencode/oc.mjs` (`prompt` and `check`): builds the builder prompt with allowed and forbidden paths and rejects files outside the ticket, forbidden paths, edited tests, files over 300 lines, `!important`, manifest changes and secret-looking text. Tested on a clean and a bad change. (3) Agent budget: max 3 agents at once, none for work a script can do. (4) All five parallel agents died on the 5-hour limit; their saved work is in the worktrees (runner 49/49 escape suite uncommitted with 3 open high findings; routes uncommitted; policy engine uncommitted; contract-gaps edits uncommitted; mock server not started).
+- **Not done:** no OpenCode output has been reviewed yet because none was visible to me; the owner points me to the branch or worktree.
+- **Applied in:** `CLAUDE.md` rule 13, `docs/OPENCODE-GUIDELINES.md` section 12, `docs/WORKFLOW.md`, `docs/orchestrator/lessons.md`, `tools/opencode/oc.mjs`.
+
+## D-032 · 2026-11-28 · Runner escape suite runs; security gate still open
+- **Decided by:** orchestrator (resume of unblocked W1 work)
+- **What:** The lite runner worktree had an uncommitted console test suite with no entry point. Added one and fixed the Windows junction fixture; the escape suite now runs 49/49 green. Applied first-round hardening for command-argument rewrite (`..` and attached option values denied, child receives resolved paths), npm lifecycle scripts, list/cwd path classes, secret path segments, and long paths. Independent security review found three remaining high items: handle-based real-path recheck on write/delete (TOCTOU), killing descendants when the parent exits early, and secrets split across output chunks. Per D-030 the runner stays uncommitted and is **not** marked security-reviewed until those are fixed or the owner accepts them as documented lite-sandbox limitations for the owner-only MVP. Details and question in `.worktrees/jarvis2.0webapi-w1-l3-runner/REPORT.md`.
+- **Applied in:** `jarvis2.0webapi-w1-l3-runner` worktree (uncommitted).
+
 ## D-031 · 2026-11-28 · Few, big PRs because of free hosting limits
 - **Decided by:** owner ("Vercel and Render free tiers have limited runs; increase the changes per PR; update the rules")
 - **What:** Feature branches stay one per task but are merged locally into the wave branch and are not PRs. One large PR per repo per milestone (MVP, each W3 track, W4). Hosting must not build feature branches: devops configures Vercel `ignoreCommand`, Netlify `ignore`, Render branch filter and `autoDeploy` off, and CI skips docs-only changes. Run build, tests and limits locally before the PR. The 300-line rule still applies per file. Replaces the one-PR-per-lane note in the W1 ticket README. Merge still needs the owner saying "merge" for the PR number.
