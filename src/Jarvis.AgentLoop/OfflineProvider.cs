@@ -1,0 +1,63 @@
+using System.Runtime.CompilerServices;
+using System.Text.Json;
+using System.Text.RegularExpressions;
+using Jarvis.Providers;
+
+namespace Jarvis.AgentLoop;
+
+/// <summary>
+/// The brain used when no model key is configured. It is deterministic and does no network calls: it turns a few plain requests
+/// ("list files", "read README.md", "search for TODO") into real tool calls and then summarises the tool output, so the whole
+/// product (loop, policy, tools, events, screens) works end to end without a key. A real provider replaces it when keys exist.
+/// </summary>
+public sealed partial class OfflineProvider : ILlmProvider
+{
+    public string Name => "offline";
+
+    [GeneratedRegex(@"\bread\s+(?:the\s+file\s+)?([\w./\\-]+)", RegexOptions.IgnoreCase)] private static partial Regex ReadRx();
+    [GeneratedRegex(@"\b(?:search|find|grep)\s+(?:for\s+)?[""']?([^""']+?)[""']?\s*$", RegexOptions.IgnoreCase)] private static partial Regex SearchRx();
+
+    public const string Help =
+        "I'm running without a model key, so I can only do simple things: list the files, read a file, or search the workspace. " +
+        "Try \"list files\", \"read README.md\" or \"search for TODO\". Set GROQ_API_KEY or GEMINI_API_KEY to talk to a real model.";
+
+    public async IAsyncEnumerable<ProviderChunk> StreamAsync(ProviderRequest request, [EnumeratorCancellation] CancellationToken ct)
+    {
+        await Task.Yield();
+        var last = request.Messages[^1];
+        if (last.Role == "tool")
+        {
+            foreach (var piece in Chunks("Here is what I found:\n" + Trim(Unwrap(last.Content), 1500))) { ct.ThrowIfCancellationRequested(); yield return piece; }
+        }
+        else
+        {
+            var text = request.Messages.LastOrDefault(m => m.Role == "user")?.Content ?? "";
+            var call = Decide(text);
+            if (call is not null) yield return new ProviderChunk(ChunkKind.ToolCalls, ToolCalls: [call]);
+            else foreach (var piece in Chunks(Help)) yield return piece;
+        }
+        yield return new ProviderChunk(ChunkKind.Done, Usage: new UsageRecord("offline", "offline", request.PromptId, 0, 0, 0m, 0, 0, false));
+    }
+
+    private static ToolCall? Decide(string text)
+    {
+        var read = ReadRx().Match(text);
+        if (read.Success) return Call("fs.read", new { path = read.Groups[1].Value });
+        var search = SearchRx().Match(text);
+        if (search.Success) return Call("fs.search", new { query = search.Groups[1].Value.Trim() });
+        var t = text.ToLowerInvariant();
+        if (t.Contains("list") || t.Contains("files") || t.Contains("what's in") || t.Contains("what is in")) return Call("fs.list", new { path = "." });
+        return null;
+    }
+
+    private static ToolCall Call(string name, object args) => new(name, JsonSerializer.SerializeToElement(args));
+    private static IEnumerable<ProviderChunk> Chunks(string s) { for (var i = 0; i < s.Length; i += 40) yield return new ProviderChunk(ChunkKind.TextDelta, Text: s.Substring(i, Math.Min(40, s.Length - i))); }
+    private static string Trim(string s, int n) => s.Length <= n ? s : s[..n] + "...";
+
+    private static string Unwrap(string wrapped)
+    {
+        var open = wrapped.IndexOf('>');
+        var close = wrapped.LastIndexOf("</tool_output>", StringComparison.Ordinal);
+        return open >= 0 && close > open ? wrapped[(open + 1)..close].Trim() : wrapped;
+    }
+}

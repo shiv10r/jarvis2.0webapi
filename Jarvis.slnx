@@ -1,0 +1,13 @@
+<Solution>
+  <Folder Name="/src/">
+    <Project Path="src/Jarvis.AgentLoop/Jarvis.AgentLoop.csproj" />
+    <Project Path="src/Jarvis.Api/Jarvis.Api.csproj" />
+    <Project Path="src/Jarvis.Contracts/Jarvis.Contracts.csproj" />
+    <Project Path="src/Jarvis.Providers/Jarvis.Providers.csproj" />
+  </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/Jarvis.AgentLoop.Tests/Jarvis.AgentLoop.Tests.csproj" />
+    <Project Path="tests/Jarvis.Api.Tests/Jarvis.Api.Tests.csproj" />
+    <Project Path="tests/Jarvis.Providers.Tests/Jarvis.Providers.Tests.csproj" />
+  </Folder>
+</Solution>
