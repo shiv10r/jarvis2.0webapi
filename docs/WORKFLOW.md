@@ -47,3 +47,13 @@ Everything else continues without asking: Qwen runs, retries, two-strike hand-ov
 ## 4. The state file
 
 `docs/orchestrator/pipeline-state.md` holds: wave, current step, what each stream and the Qwen queue is doing, and open gates. The orchestrator updates it at the end of every step and reads it first in every session. `/status` prints it.
+
+## 5. Acceptance verification
+
+- The orchestrator re-runs every acceptance command itself after a builder reports PASS. A reported PASS in `OPENCODE-LOG.txt` is not evidence.
+- Gates must build both the named solution/project and the exact test project before running tests with `--no-build`. A test project outside the solution otherwise runs from a stale DLL.
+- Direct console runs with `--no-build` never prove a fresh change; build first, then run.
+- For git-based runner jobs the build target is the existing project in that worktree, not `Jarvis.sln` when that file is absent.
+- Before manual state edits, create `tools/opencode/STOP` and wait for in-flight workers to finish; the dispatcher keeps state in memory and will overwrite edits.
+- For sensitive jobs, inspect untracked source with `git clean -nd -- src`, remove unexpected files, and commit only the reviewed diff.
+- Every correction or failed check is recorded in `docs/orchestrator/lessons.md`, the missing rule is added here or to `CLAUDE.md`, and the change is logged in `docs/orchestrator/decisions.md`.

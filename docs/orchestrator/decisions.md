@@ -2,6 +2,12 @@
 
 Newest first. Format and rules: [README.md](README.md).
 
+## D-029 · 2026-11-28 · Recovery of failed OpenCode jobs
+- **Decided by:** owner ("proceed with pending changes, complete development activity"); orchestrator
+- **What:** Added `docs/orchestrator/lessons.md` and a verification section in `docs/WORKFLOW.md`. Fixed `tools/opencode/dotnet-gate.mjs` to build both the solution/project and the exact test project, and to match test names instead of failure text. Created `tools/opencode/STOP` before editing dispatcher state manually. Fixed `rt-git-secrets` to build `src/Jarvis.Runner/Jarvis.Runner.csproj` rather than the absent `Jarvis.sln`. Expanded that job's allowed files to include `ShellTools.cs` because shell git invocation also leaked secrets.
+- **Rules:** never accept a builder's reported PASS without a fresh build and gate run; never use `--no-build` as proof after edits; never edit dispatcher state while workers are in flight; remove untracked source from sensitive worktrees before committing; commit only the reviewed diff.
+- **Applied in:** `docs/orchestrator/lessons.md`, `docs/WORKFLOW.md`, `docs/orchestrator/decisions.md`, `tools/opencode/queue.mjs`, `tools/opencode/dotnet-gate.mjs`, `tools/opencode/STOP`.
+
 ## D-028 · 2026-11-28 · Pipeline mode and Qwen's task list
 - **Decided by:** owner ("plan the tasks Qwen can do, or you decide"; "a planned flow like n8n so you don't stop after each task"); orchestrator chose the task list
 - **What:** Work follows `docs/WORKFLOW.md`: ten steps per wave, each with "done when" and "next". The orchestrator moves on by itself and pauses only at six gates (open decisions, unapproved packages, merge/deploy, unresolved security findings, paid tokens or outside-world actions, owner blockers). Progress lives in `docs/orchestrator/pipeline-state.md` so a new session resumes at the same step. `/start` and `/status` read it.
