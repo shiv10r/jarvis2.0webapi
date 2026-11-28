@@ -119,6 +119,7 @@ await T("cancellation propagates", async () =>
 });
 
 failed += await Jarvis.AgentLoop.Tests.ToolTests.Run();
+failed += await Jarvis.AgentLoop.Tests.GrantTests.Run();
 
 Console.WriteLine($"\n{(failed == 0 ? "all passed" : failed + " failed")}");
 return failed == 0 ? 0 : 1;
