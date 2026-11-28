@@ -5,6 +5,10 @@ public static class RunStatus
 {
     public const string Queued = "queued", Routing = "routing", Planning = "planning", Running = "running",
         WaitingApproval = "waiting_approval", Succeeded = "succeeded", Failed = "failed", Cancelled = "cancelled";
+
+    public static readonly string[] All = [Queued, Routing, Planning, Running, WaitingApproval, Succeeded, Failed, Cancelled];
+
+    public static bool IsTerminal(string s) => s is Succeeded or Failed or Cancelled;
 }
 
 public static class EventTypes

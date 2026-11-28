@@ -37,12 +37,34 @@ public sealed class RunStore
         lock (e.Gate)
         {
             var d = e.Detail;
-            var terminal = status is RunStatus.Succeeded or RunStatus.Failed or RunStatus.Cancelled;
+            if (RunStatus.IsTerminal(d.Status)) return null; // ended runs never change again
+            var terminal = RunStatus.IsTerminal(status);
             e.Detail = d with { Status = status, EndedAt = terminal ? DateTimeOffset.UtcNow : null };
             var env = EventEnvelope.Create(EventTypes.RunStatus, id, e.Events.Count + 1,
                 new RunStatusData(status, d.Mode, d.ProjectId, reason));
             e.Events.Add(env);
             return env;
+        }
+    }
+
+    /// <summary>All runs, newest first, optionally filtered.</summary>
+    public IReadOnlyList<RunDetail> List(string? projectId, string? status)
+    {
+        var all = _runs.Values.Select(e => { lock (e.Gate) return e.Detail; });
+        if (projectId is not null) all = all.Where(r => r.ProjectId == projectId);
+        if (status is not null) all = all.Where(r => r.Status == status);
+        return all.OrderByDescending(r => r.CreatedAt).ThenBy(r => r.Id, StringComparer.Ordinal).ToList();
+    }
+
+    /// <summary>Adds or replaces a step by id (the agent loop and undo use this).</summary>
+    public bool UpsertStep(string id, StepUpdatedData step)
+    {
+        if (!_runs.TryGetValue(id, out var e)) return false;
+        lock (e.Gate)
+        {
+            var steps = e.Detail.Steps.Where(x => x.StepId != step.StepId).Append(step).ToList();
+            e.Detail = e.Detail with { Steps = steps };
+            return true;
         }
     }
 
