@@ -60,8 +60,13 @@ public static class VerifiedPath
     [DllImport("libc", SetLastError = true)]
     private static extern int unlinkat(int dirfd, string pathname, int flags);
 
-    public static SafeFileHandle? OpenFile(string full, FileMode mode, FileAccess access, FileShare share) =>
-        Verify(full, () => File.OpenHandle(full, mode, access, share));
+    public static SafeFileHandle? OpenFile(string full, FileMode mode, FileAccess access, FileShare share)
+    {
+        var handle = Verify(full, () => File.OpenHandle(full, mode, access, share));
+        if (handle is null) return null;
+        if (LinkCount(handle) > 1) return Close(handle);
+        return handle;
+    }
 
     public static SafeFileHandle? OpenDirectory(string full)
     {

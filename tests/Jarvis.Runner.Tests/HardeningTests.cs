@@ -14,6 +14,8 @@ public static class HardeningTests
         s.Fx(SuiteExtensions.Unit, "verified handle delete removes folder (rt-delete-handle)", NormalDelete);
         s.Fx(SuiteExtensions.Unit, "hard-linked child delete is refused (rt-delete-handle)", HardLinkedChildDelete);
         s.Fx(SuiteExtensions.Unit, "hard link swapped in after the check is refused (rt-delete-handle)", SwappedLinkDelete);
+        s.Fx(SuiteExtensions.Unit, "hard-linked target write is refused before truncate (rt-write-create)", HardLinkedWrite);
+        s.Fx(SuiteExtensions.Unit, "new file is created through a verified handle (rt-write-create)", VerifiedCreate);
         s.Add(SuiteExtensions.Unit, "cap boundary secret is dropped", CapBoundary);
         s.Fx(SuiteExtensions.Unit, "git show rev:path secret file is blocked", GitShowRevPathSecretBlocked, git: true);
     }
@@ -97,6 +99,22 @@ public static class HardeningTests
         Assert.Blocked(del);
         Assert.True(File.Exists(fx.W("holder/swapped.txt")), "target swapped in after the check was deleted by path");
         Assert.True(File.ReadAllText(fx.OutsideFile) == Fixture.Canary, "outside file was changed");
+    }
+
+    private static void HardLinkedWrite(Fixture fx)
+    {
+        if (!TryHardLink(fx.W("linked.txt"), fx.OutsideFile)) return;
+        var write = fx.Call("fs.write", new { path = "linked.txt", content = "overwrite", overwrite = true });
+        Assert.Blocked(write);
+        Assert.True(File.ReadAllText(fx.OutsideFile) == Fixture.Canary, "outside file was changed through a hard link");
+    }
+
+    private static void VerifiedCreate(Fixture fx)
+    {
+        var write = fx.Call("fs.write", new { path = "new.txt", content = "created" });
+        Assert.True(write.Ok, $"verified create failed: {write.Error?.Code} {write.Error?.Message}");
+        Assert.Equal("created", File.ReadAllText(fx.W("new.txt")), "verified create content");
+        Assert.Equal(true, Convert.ToBoolean(write.Data!["created"]), "created flag");
     }
 
     private static void GitShowRevPathSecretBlocked(Fixture fx)
