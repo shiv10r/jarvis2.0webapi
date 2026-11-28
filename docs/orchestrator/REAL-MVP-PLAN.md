@@ -31,3 +31,24 @@ You open the web app on your phone or laptop, type or speak a task, a real model
 
 ## Honest limits
 No Docker sandbox yet, so code execution always needs confirmation. Free-tier model limits apply. Live calls only after the owner sets the keys and says so.
+
+## Parallel lanes, join points and takeover (so nobody waits)
+
+Two lanes run at the same time. At fixed join points Claude takes the finished OpenCode output and builds on it; if a job is late, Claude takes it over.
+
+| Lane | Claude (critical path, sensitive) | OpenCode (bulk, small jobs) |
+|---|---|---|
+| A. Model and agent | Agent loop (done, 11/11), then tool registry with the policy adapter | Groq, Gemini, provider registry |
+| B. Safety | Real token and device validation, ECDSA single-use grants, policy engine finish, re-review of route fixes | Route fixes: PIN method, atomic decide, lockout, idempotency |
+| C. API | Wire the agent loop into the runs endpoint and SignalR events | Remaining plain routes, tests |
+| D. Web | Browser test of the demo, then switch it from mock to real | Demo client pieces, PWA manifest and service worker |
+
+**Join points (integration branches, local merges only):**
+1. **J1, providers in:** when pv-registry is done, bring the provider branch into the agent-loop branch; run one scripted end-to-end test through the real registry on mocks.
+2. **J2, demo client in:** when dm-smoke is done, merge the dm-* branches into `feature/jv-w1-demo-mvp`, run the smoke test and the browser check.
+3. **J3, real API:** `feature/jv-w1-real-api` = skeleton + fixed routes + providers + agent loop + my auth and grants; the runs endpoint calls the loop.
+4. **J4, web to real:** point the web client at the real API with the mock still selectable; one real scenario end to end (owner keys set).
+
+**While waiting, Claude always has a lane item:** in order A (tool registry), B (auth and grants), C (API wiring). No idle waiting.
+
+**Takeover rule:** if an OpenCode job has not finished within two 12-minute rounds, or is `needs-claude`, Claude takes it over right away, finishes it inline, and marks the job closed so the dispatcher skips it. The takeover is recorded in the token ledger so the free/paid split stays honest. Claude never waits for a stalled job.
