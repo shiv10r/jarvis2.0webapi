@@ -2,6 +2,7 @@
 
 Read before every wave (CLAUDE.md rule 11). Newest first. Format: what happened → the rule that prevents it.
 
+- **2026-11-28, the free builder has a CLI and I did not use it:** I waited for the owner to start OpenCode by hand and ran paid agents instead. `opencode run` works headless. -> Before asking the owner to do a manual step or launching a paid agent, check whether a free tool can be driven from the shell (`which`, `--help`).
 - **2026-11-28, a jail is not a sandbox:** the runner passed 49/49 of its own escape tests yet could run any script with network access. -> Do not call something a sandbox unless code it runs is isolated by the OS; confirm before running agent-written code (T2); re-review a builder's claimed fixes independently.
 - **2026-11-28, usage limit hit by parallel agents:** I ran 5 and then 6 agents at once; the 5-hour usage window ran out and all of them died mid-work (their uncommitted work survived in worktrees). -> Max 3 agents, only for large independent work; do small work inline; push bulk to OpenCode (free); review with the free check script first (CLAUDE.md rule 13). Resume dead agents only when the work cannot go to OpenCode.
 - **2026-11-28, free tier is the best builder:** OpenCode works and costs nothing while Qwen 3B failed 4 of 5. -> Route non-sensitive tickets to OpenCode with a strict ticket diet; keep sensitive code, contracts, tests and packages with Claude.
