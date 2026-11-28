@@ -2,6 +2,12 @@
 
 Newest first. Format and rules: [README.md](README.md).
 
+## D-038 · 2026-11-28 · Security review of OpenCode runner and routes
+- **Runner:** safe to keep as WIP, stays disabled (D-034). Delete and hard-link fixes verified (escape 49/49, functional 12/12). Open: write creates before checking (medium), child can escape the job before assignment (medium), caps fail open (medium), CPU check never fires (low).
+- **Routes: NOT SAFE, not committed.** Critical: a tap proof passes any approval including PIN-protected T3 (ApplyProof returns early); caller identity, device kind and trust are client-supplied (any token starting with owner is the owner). High: two parallel approves both mint a grant (no compare-and-swap); PIN lockout is per approval so guesses reset. Medium: idempotency key not tied to caller or body, caches errors, unbounded; grants are random tokens, not ECDSA-signed, not bound to tool args, not single-use; a wrong nonce cancels any approval.
+- **Action:** OpenCode fix jobs queued with a failing test per finding (PIN method check, atomic decide, per-owner lockout, idempotency); Claude owns real token and device validation and ECDSA grants. Nothing in the routes is committed until a re-review passes. Lesson: approval code written by a builder is reviewed before it is built on.
+- **Applied in:** `tools/opencode/queue.mjs`, `lessons.md`.
+
 ## D-037 · 2026-11-28 · Real MVP on a no-package stack; keys at the end
 - **Decided by:** owner ("I want a real product MVP"; "take recommended"; "you do all the things, keys I will do at the end"); orchestrator
 - **Approval status:** the exact package approval ("approve deps") was not given and the safety check twice refused to treat "proceed" or "take recommended" as that approval. So no packages are installed and approved-deps.md is unchanged. Owner can still type "approve deps" to allow React and the test tools later.
