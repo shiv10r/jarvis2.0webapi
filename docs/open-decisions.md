@@ -6,12 +6,12 @@ The owner decides; the orchestrator records each answer here, applies it to PLAN
 
 | # | Decision | Options | Default | State |
 |---|---|---|---|---|
-| 1 | Timeline target | MVP Sat noon + full Sun evening, or two weekends | MVP Sat 28 Nov noon, full Sun 29 Nov evening; anything late moves to next weekend | open |
-| 2 | Packages in approved-deps.md | Approve all, or remove some | Approve all (mostly the same as v1) | open |
-| 3 | Design base | Linear, ElevenLabs, Cursor | Linear | open |
-| 4 | Login | Reuse v1 tokens, standard JWT, Supabase Auth | Reuse v1 tokens with 2FA | open |
-| 5 | AI keys the owner provides | Groq, Gemini, Claude | Groq + Gemini free tiers; Claude only if the owner wants better planning and code (else Gemini plans) | open |
-| 6 | Live test spending | None, or free tiers only | Free tiers only (Groq, Gemini); everything else on mocks | open |
+| 1 | Timeline target | MVP Sat noon + full Sun evening, or two weekends | MVP Sat 28 Nov noon, full Sun 29 Nov evening; anything late moves to next weekend | decided: recommended default (rule 15, owner reviews at the end) |
+| 2 | Packages in approved-deps.md | Approve all, or remove some | Approve all (mostly the same as v1) | decided: recommended default (rule 15, owner reviews at the end) |
+| 3 | Design base | Linear, ElevenLabs, Cursor | Linear | decided: recommended default (rule 15, owner reviews at the end) |
+| 4 | Login | Reuse v1 tokens, standard JWT, Supabase Auth | Reuse v1 tokens with 2FA | decided: recommended default (rule 15, owner reviews at the end) |
+| 5 | AI keys the owner provides | Groq, Gemini, Claude | Groq + Gemini free tiers; Claude only if the owner wants better planning and code (else Gemini plans) | decided: recommended default (rule 15, owner reviews at the end) |
+| 6 | Live test spending | None, or free tiers only | Free tiers only (Groq, Gemini); everything else on mocks | decided: recommended default (rule 15, owner reviews at the end) |
 
 ## Needed by S3 (Saturday morning)
 

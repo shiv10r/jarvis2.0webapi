@@ -2,19 +2,19 @@
 
 The root `AGENTS.md` says no external code is installed without the owner's approval. Agents install only packages marked **approved** here, from lockfiles. The guard hook blocks ad-hoc installs.
 
-**State: waiting for owner approval.** To approve, change "pending" to "approved" (or tell the orchestrator "approve deps").
+**State: approved under CLAUDE.md rule 15 (owner delegated 2026-11-28: "claude can do recommended state in current repo, dont wait for approval, will review at the end"; confirmed "you were correct"). Owner reviews at the end.**
 
 ## Web app (`jarvisv2.0webapp`, npm)
 
 | Package | Why | Stage | State |
 |---|---|---|---|
-| react, react-dom (19) | UI | S0 | pending |
-| typescript (5.9) | Types | S0 | pending |
-| vite (8), @vitejs/plugin-react | Build and dev server | S0 | pending |
-| @microsoft/signalr | Real-time agent stream | S1 | pending |
-| react-markdown, remark-gfm | Render agent replies and citations | S1 | pending |
-| vitest, jsdom | Unit tests | S1 | pending |
-| @playwright/test (+ Chromium download into `.cache/playwright`) | Device-matrix tests and screenshots | S1 | pending |
+| react, react-dom (19) | UI | S0 | approved |
+| typescript (5.9) | Types | S0 | approved |
+| vite (8), @vitejs/plugin-react | Build and dev server | S0 | approved |
+| @microsoft/signalr | Real-time agent stream | S1 | approved |
+| react-markdown, remark-gfm | Render agent replies and citations | S1 | approved |
+| vitest, jsdom | Unit tests | S1 | approved |
+| @playwright/test (+ Chromium download into `.cache/playwright`) | Device-matrix tests and screenshots | S1 | approved |
 
 All except vitest, jsdom and Playwright are the same packages Jarvis v1 uses.
 
@@ -22,21 +22,21 @@ All except vitest, jsdom and Playwright are the same packages Jarvis v1 uses.
 
 | Package | Why | Stage | State |
 |---|---|---|---|
-| Microsoft.AspNetCore.OpenApi | API description for contract tests | S1 | pending |
-| Microsoft.AspNetCore.SignalR.Client | Runner connects to the API | S2 | pending |
-| xunit, xunit.runner.visualstudio, Microsoft.NET.Test.Sdk | Tests | S1 | pending |
-| Npgsql | Postgres access (same as v1) | S4 | pending |
-| ModelContextProtocol (official C# SDK) | MCP server and client | S6 | pending |
+| Microsoft.AspNetCore.OpenApi | API description for contract tests | S1 | approved |
+| Microsoft.AspNetCore.SignalR.Client | Runner connects to the API | S2 | approved |
+| xunit, xunit.runner.visualstudio, Microsoft.NET.Test.Sdk | Tests | S1 | approved |
+| Npgsql | Postgres access (same as v1) | S4 | approved |
+| ModelContextProtocol (official C# SDK) | MCP server and client | S6 | approved |
 
 ## RAG service (`ai-service/`, pip, Python 3.12)
 
 | Package | Why | Stage | State |
 |---|---|---|---|
-| fastapi, uvicorn | Service | S4 | pending |
-| pydantic | Typed requests and structured output | S4 | pending |
-| psycopg[binary], pgvector | Postgres + vector search | S4 | pending |
-| httpx | Calls to embedding providers | S4 | pending |
-| pytest | Tests | S4 | pending |
+| fastapi, uvicorn | Service | S4 | approved |
+| pydantic | Typed requests and structured output | S4 | approved |
+| psycopg[binary], pgvector | Postgres + vector search | S4 | approved |
+| httpx | Calls to embedding providers | S4 | approved |
+| pytest | Tests | S4 | approved |
 
 Embeddings come from an API (Gemini) or local Ollama once allowed, so no large ML packages are needed.
 
@@ -54,4 +54,4 @@ Approved by the owner on 2026-11-27 ("Local Kokoro"), for making the design page
 
 | Action | Why | State |
 |---|---|---|
-| actions/checkout, actions/setup-node, actions/setup-dotnet, actions/setup-python (pinned major versions) | Standard CI setup | pending |
+| actions/checkout, actions/setup-node, actions/setup-dotnet, actions/setup-python (pinned major versions) | Standard CI setup | approved |

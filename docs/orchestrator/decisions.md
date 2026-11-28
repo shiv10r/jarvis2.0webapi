@@ -2,6 +2,11 @@
 
 Newest first. Format and rules: [README.md](README.md).
 
+## D-039 · 2026-11-28 · Rules 14 and 15: parallel lanes and delegated decisions
+- **Decided by:** owner ("claude can do recommended state in current repo, dont wait for approval, will review at the end"; "you were correct"; "you and OpenCode should work in parallel, not wait for approval or hand-over of tasks; review all tasks at repo level")
+- **What:** CLAUDE.md rule 14 (Claude and OpenCode never wait for each other; join points; takeover after two rounds; queue kept full; repo-level re-plan about every 2 hours) and rule 15 (recommended defaults applied without waiting, packages already on the list may be installed; merge, deploy, secrets, switches, unlisted packages and v1 never delegated). Applied now: all 21 packages in approved-deps.md approved, decisions 1-6 set to their recommended defaults. **Owner end review list:** decisions 1-6, the package list, and every rule-15 choice logged from here on.
+- **Applied in:** `CLAUDE.md`, `docs/approved-deps.md`, `docs/open-decisions.md`.
+
 ## D-038 · 2026-11-28 · Security review of OpenCode runner and routes
 - **Runner:** safe to keep as WIP, stays disabled (D-034). Delete and hard-link fixes verified (escape 49/49, functional 12/12). Open: write creates before checking (medium), child can escape the job before assignment (medium), caps fail open (medium), CPU check never fires (low).
 - **Routes: NOT SAFE, not committed.** Critical: a tap proof passes any approval including PIN-protected T3 (ApplyProof returns early); caller identity, device kind and trust are client-supplied (any token starting with owner is the owner). High: two parallel approves both mint a grant (no compare-and-swap); PIN lockout is per approval so guesses reset. Medium: idempotency key not tied to caller or body, caches errors, unbounded; grants are random tokens, not ECDSA-signed, not bound to tool args, not single-use; a wrong nonce cancels any approval.
