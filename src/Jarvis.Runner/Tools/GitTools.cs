@@ -69,7 +69,10 @@ public sealed partial class GitTools(ToolContext ctx)
             if (extra.Length > 0) args.Add(extra);
             if (staged) args.Add("--cached");
             args.Add(against);
-            if (rel is not null && rel != ".") { args.Add("--"); args.Add(rel); }
+            args.Add("--");
+            if (rel is not null && rel != ".") args.Add(rel);
+            else args.Add(".");
+            args.AddRange(CommandPolicy.GitSecretExclusions);
             return args;
         }
 

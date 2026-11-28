@@ -49,7 +49,10 @@ public sealed partial class ShellTools(ToolContext ctx)
 
         var args = decision.Args.ToList();
         if (Path.GetFileNameWithoutExtension(decision.Exe).Equals("git", StringComparison.OrdinalIgnoreCase))
+        {
+            InjectGitSecretExclusions(args);
             args.InsertRange(0, GitPrefix(ctx.HooklessGitConfigDir()));
+        }
 
         var outcome = await ctx.Runner.RunAsync(new ProcessRequest(
             decision.Exe, args, cwd.FullPath, EnvScrubber.Build(ctx.Options, false),
@@ -66,6 +69,26 @@ public sealed partial class ShellTools(ToolContext ctx)
         if (outcome.Cancelled) return ToolResult.Fail("cancelled", "Cancelled; process tree killed.", data);
         if (outcome.TimedOut) return ToolResult.Fail("timeout", "Timed out; process tree killed.", data, retryable: true);
         return ToolResult.Success(data, outcome.Truncated, outcome.SecretsMasked);
+    }
+
+    private static void InjectGitSecretExclusions(List<string> args)
+    {
+        if (args.Count == 0) return;
+        var sub = args[0];
+        if (sub is not ("diff" or "log" or "show")) return;
+        if (args.Any(a => a.StartsWith(":(exclude)", StringComparison.Ordinal))) return;
+        if (args.Any(IsSecretRevPathArg)) return;
+        var sep = args.IndexOf("--");
+        if (sep < 0) { args.Add("--"); args.Add("."); sep = args.Count - 2; }
+        args.InsertRange(sep + 1, CommandPolicy.GitSecretExclusions);
+    }
+
+    private static bool IsSecretRevPathArg(string a)
+    {
+        var idx = a.IndexOf(':');
+        if (idx <= 0 || idx == a.Length - 1 || a.StartsWith('-')) return false;
+        var path = a[(idx + 1)..].Replace('\\', '/').TrimStart('/');
+        return path.Split('/', StringSplitOptions.RemoveEmptyEntries).Any(PathRules.IsSecretName);
     }
 
     private static void AddTestSummary(Dictionary<string, object?> data, ProcessOutcome o)

@@ -14,6 +14,10 @@ public sealed record PolicyDecision(bool Ok, string Code, string Message, string
 public sealed class CommandPolicy(SandboxOptions options, PathJail jail)
 {
     private const string Forbidden = ";&|<>^%`$!";
+    private static readonly HashSet<string> SecretFilteredGitSubs = new(StringComparer.Ordinal) { "diff", "log", "show" };
+    private static readonly string[] SecretExclusions = BuildSecretExclusions();
+
+    public static IReadOnlyList<string> GitSecretExclusions => SecretExclusions;
 
     public PolicyDecision Check(string? command)
     {
@@ -34,7 +38,7 @@ public sealed class CommandPolicy(SandboxOptions options, PathJail jail)
         var args = tokens.Skip(1).ToList();
         var rules = BinaryRules.Check(bare, args);
         if (!rules.Ok) return rules;
-        var paths = CheckPathArgs(args, out var safeArgs);
+        var paths = CheckPathArgs(args, out var safeArgs, bare);
         if (!paths.Ok) return paths;
 
         var exe = ExecutableResolver.Find(bare, options, jail.Root);
@@ -42,10 +46,11 @@ public sealed class CommandPolicy(SandboxOptions options, PathJail jail)
         return new PolicyDecision(true, "", "", exe, safeArgs);
     }
 
-    private PolicyDecision CheckPathArgs(IReadOnlyList<string> args, out IReadOnlyList<string> safeArgs)
+    private PolicyDecision CheckPathArgs(IReadOnlyList<string> args, out IReadOnlyList<string> safeArgs, string bare)
     {
         var result = new List<string>(args.Count);
         safeArgs = result;
+        var gitSub = bare == "git" && args.Count > 0 ? args[0] : "";
         foreach (var a in args)
         {
             if (a.Contains("://")) return PolicyDecision.Deny("blocked.command", "URLs are not allowed in a no-network command.");
@@ -59,7 +64,10 @@ public sealed class CommandPolicy(SandboxOptions options, PathJail jail)
                 candidate = a[(a.IndexOf('=') + 1)..];
             }
             else if (a.StartsWith('-')) candidate = "";
-            if (candidate.Length == 0 || !LooksLikePath(candidate)) { result.Add(a); continue; }
+            if (candidate.Length == 0) { result.Add(a); continue; }
+            if (TrySecretRevPath(gitSub, candidate, out var revPath))
+                return PolicyDecision.Deny("blocked.secret_file", $"Secret files are off limits: {revPath}");
+            if (!LooksLikePath(candidate)) { result.Add(a); continue; }
             if (candidate.Contains("..")) return PolicyDecision.Deny("jail.path", "Parent traversal in a command argument is not allowed.");
             var r = jail.Resolve(candidate);
             if (!r.Ok) return PolicyDecision.Deny("jail.path", $"Argument '{candidate}': {r.Message}");
@@ -71,6 +79,47 @@ public sealed class CommandPolicy(SandboxOptions options, PathJail jail)
             result.Add(prefix + r.FullPath);
         }
         return new PolicyDecision(true, "", "", "", []);
+    }
+
+    private static bool TrySecretRevPath(string gitSub, string candidate, out string revPath)
+    {
+        revPath = "";
+        if (!SecretFilteredGitSubs.Contains(gitSub)) return false;
+        var idx = candidate.IndexOf(':');
+        if (idx <= 0 || idx == candidate.Length - 1) return false;
+        var rev = candidate[..idx];
+        if (rev.StartsWith('-')) return false;
+        var path = candidate[(idx + 1)..];
+        if (!IsSecretGitPath(path)) return false;
+        revPath = candidate;
+        return true;
+    }
+
+    private static bool IsSecretGitPath(string path)
+    {
+        var norm = path.Replace('\\', '/').TrimStart('/');
+        if (norm.Length == 0) return false;
+        foreach (var seg in norm.Split('/', StringSplitOptions.RemoveEmptyEntries))
+            if (PathRules.IsSecretName(seg)) return true;
+        return false;
+    }
+
+    private static string[] BuildSecretExclusions()
+    {
+        var patterns = new HashSet<string>(StringComparer.OrdinalIgnoreCase)
+        {
+            ":(exclude).env", ":(exclude).env.*", ":(exclude)**/.env", ":(exclude)**/.env.*",
+            ":(exclude)*.pem", ":(exclude)**/*.pem", ":(exclude)*.key", ":(exclude)**/*.key",
+            ":(exclude)*.pfx", ":(exclude)**/*.pfx", ":(exclude)*.p12", ":(exclude)**/*.p12",
+            ":(exclude)*.jks", ":(exclude)**/*.jks", ":(exclude)*.keystore", ":(exclude)**/*.keystore",
+            ":(exclude)*.ppk", ":(exclude)**/*.ppk", ":(exclude)**/.ssh/**",
+        };
+        foreach (var name in new[] { "id_rsa", "id_dsa", "id_ecdsa", "id_ed25519", ".npmrc", ".netrc", ".pypirc", "credentials", "secrets.json" })
+        {
+            patterns.Add($":(exclude){name}");
+            patterns.Add($":(exclude)**/{name}");
+        }
+        return patterns.OrderBy(p => p, StringComparer.Ordinal).ToArray();
     }
 
     private static bool LooksLikePath(string s) =>

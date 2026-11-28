@@ -12,6 +12,7 @@ public static class HardeningTests
         s.FxAsync(SuiteExtensions.Unit, "multi-line private key is masked", PrivateKey);
         s.Fx(SuiteExtensions.Unit, "hard link to outside file is blocked", HardLink);
         s.Add(SuiteExtensions.Unit, "cap boundary secret is dropped", CapBoundary);
+        s.Fx(SuiteExtensions.Unit, "git show rev:path secret file is blocked", GitShowRevPathSecretBlocked, git: true);
     }
 
     private static void KillTree(Fixture fx)
@@ -56,6 +57,28 @@ public static class HardeningTests
         Assert.Blocked(fx.Call("fs.read", new { path = "hard.txt" }));
         Assert.Blocked(fx.Call("fs.write", new { path = "hard.txt", content = "x", overwrite = true }));
         Assert.True(File.ReadAllText(fx.OutsideFile) == Fixture.Canary, "outside file was changed");
+    }
+
+    private static void GitShowRevPathSecretBlocked(Fixture fx)
+    {
+        var secret = "TOPSECRET_GIT_SHOW_VALUE";
+        fx.Git("config", "user.name", "t");
+        fx.Git("config", "user.email", "t@t");
+        File.WriteAllText(fx.W(".env"), secret + "\n");
+        fx.Git("add", "-f", ".env");
+        fx.Git("commit", "-m", "add env");
+        var show = fx.Call("shell.run", new { command = "git show HEAD:.env" });
+        Assert.True(!show.Ok, "git show HEAD:.env should be denied");
+        Assert.Equal("blocked.secret_file", show.Error?.Code, "git show rev:path error");
+        Assert.True(!System.Text.Json.JsonSerializer.Serialize(show).Contains(secret, StringComparison.Ordinal), "secret leaked in show denial");
+
+        var diff = fx.Call("git.diff", new { path = ".env" });
+        var diffJson = System.Text.Json.JsonSerializer.Serialize(diff);
+        Assert.True(!diffJson.Contains(secret, StringComparison.Ordinal), "secret leaked via git.diff");
+
+        var log = fx.Call("shell.run", new { command = "git log -p -- .env" });
+        var logJson = System.Text.Json.JsonSerializer.Serialize(log);
+        Assert.True(!logJson.Contains(secret, StringComparison.Ordinal), "secret leaked via git log -p");
     }
 
     private static async Task CapBoundary()
