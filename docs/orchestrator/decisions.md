@@ -2,6 +2,12 @@
 
 Newest first. Format and rules: [README.md](README.md).
 
+## D-035 · 2026-11-28 · OpenCode dispatcher: parallel sessions that are checked and re-prompted automatically
+- **Decided by:** owner ("leverage OpenCode at max, multiple sessions, check the next command when it stops; I told Sonnet this and it did not work; audit and update"); orchestrator
+- **Audit (why it did not work):** the rules existed only as text; OpenCode runs were launched detached from bash and died (uv_spawn error, an OpenCode server error) or were killed when the Claude session ended; nothing checked a stopped session, so the owner had to type "commit".
+- **What:** `tools/opencode/dispatch.mjs` + `queue.json` + `run-dispatcher.bat`: headless `opencode run --format json`, 2 in parallel, session id kept so fixes go back into the same session, gate = scope check + acceptance command, auto commit and push of non-sensitive feature branches, `awaiting-claude-review` for sensitive jobs, `needs-claude` after 3 rounds, resumable state on disk. Handoff for the next model: `docs/orchestrator/HANDOFF.md`.
+- **Applied in:** `tools/opencode/`, `docs/OPENCODE-GUIDELINES.md` section 13, `docs/orchestrator/HANDOFF.md`, `lessons.md`.
+
 ## D-034 · 2026-11-28 · The lite runner is NOT a sandbox; agent-written code needs confirmation
 - **Decided by:** orchestrator, after an independent security re-review (security-reviewer, 85k tokens) of the runner that OpenCode hardened
 - **Finding (CRITICAL):** the allowed binaries (node, npm, dotnet, python, pytest) run any code the agent writes, with the owner's rights and real network access. `fs.write evil.js` then `shell.run node evil.js` are both T1 (automatic), so injected content can read `~/.ssh` or the v1 repo and send it out. The 49/49 escape suite does not cover this; path jailing cannot stop code that runs.

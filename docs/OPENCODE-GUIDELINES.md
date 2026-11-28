@@ -152,3 +152,7 @@ Why this exists: OpenCode costs nothing, Qwen 3B failed 4 of 5 pilot tickets and
 **Never run agents to babysit OpenCode.** The check script is the gate. Claude subagents are for big parallel work only (CLAUDE.md rule 13).
 
 **Claude launches OpenCode itself (no owner step, no Claude agent tokens).** OpenCode 1.18 has a headless mode. From the orchestrator: `cd <worktree> && opencode run --dir "$PWD" --title <name> "Read OPENCODE-PROMPT.txt and follow it exactly."` run in the background, one worktree at a time (memory). Afterwards `node tools/opencode/oc.mjs check <ticket.md> <worktree> <base>` is the gate. Use `opencode run --continue` to send a fix list back to the same session. OpenCode is not covered by the Claude guard hook, so the prompt's forbidden list and the check script are the only controls: never give it a sensitive ticket, and run the check before reading anything else.
+
+## 13. The dispatcher (use OpenCode at 100%, no owner steps)
+
+`node tools/opencode/dispatch.mjs` (or `tools/opencode/run-dispatcher.bat`) runs every job in `tools/opencode/queue.json`, 2 OpenCode sessions in parallel, checks each one the moment it stops (scope check, acceptance command), commits and pushes passing non-sensitive work, sends failures back into the same session for up to 3 rounds, and parks sensitive work for Claude. Status in `tools/opencode/status.txt`. Full loop and next steps: `docs/orchestrator/HANDOFF.md`.
