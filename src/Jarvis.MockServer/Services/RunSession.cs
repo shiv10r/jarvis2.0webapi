@@ -18,6 +18,8 @@ public sealed class RunSession
     private bool _started;
     private bool _stopped;
     private bool _stopEmitted;
+    private string? _waitingApprovalId;
+    private readonly HashSet<string> _resolved = [];
 
     public RunSession(string runId, ScenarioFile scenario, IHubContext<Hubs.AgentHub> hub, double speed)
     {
@@ -41,6 +43,8 @@ public sealed class RunSession
 
     public IReadOnlyList<EventEnvelope> EventsAfter(int afterSeq)
     {
+        _hub.Clients.Group("run:" + RunId).SendAsync("__ready").GetAwaiter().GetResult();
+        Start();
         lock (_gate) return _events.Where(e => e.Seq > afterSeq).ToList();
     }
 
@@ -72,11 +76,14 @@ public sealed class RunSession
 
     private TimelineStep? FindWaitingStep(string approvalId)
     {
+        string? waiting;
+        lock (_gate) waiting = _waitingApprovalId;
+        if (waiting is null || waiting != approvalId) return null;
         foreach (var s in _scenario.Timeline)
-            if (s.WaitFor == "approval.decision" && s.ApprovalId == approvalId) return s;
+            if (s.WaitFor == "approval.decision" && s.ApprovalId == waiting) return s;
         foreach (var b in _scenario.Branches.Values)
             foreach (var s in b)
-                if (s.WaitFor == "approval.decision" && s.ApprovalId == approvalId) return s;
+                if (s.WaitFor == "approval.decision" && s.ApprovalId == waiting) return s;
         return null;
     }
 
@@ -138,23 +145,27 @@ public sealed class RunSession
         catch (Exception ex) { Console.Error.WriteLine($"[mockserver] run {RunId}: {ex}"); }
     }
 
-    private async Task PlayStepsAsync(List<TimelineStep> steps, Dictionary<string, string?> decision)
+    private async Task PlayStepsAsync(List<TimelineStep> steps, Dictionary<string, string?> decision, bool ignoreStop = false)
     {
         foreach (var step in steps)
         {
-            if (IsStopped) return;
+            if (IsStopped && !ignoreStop) return;
             if (step.WaitFor is not null)
             {
                 var branch = await HandleWaitAsync(step, decision);
-                if (branch == "__stop__" || IsStopped) return;
+                if (branch == "__stop__" || (IsStopped && !ignoreStop)) return;
                 if (branch is not null && _scenario.Branches.TryGetValue(branch, out var bsteps))
-                { await PlayStepsAsync(bsteps, decision); return; }
+                { await PlayStepsAsync(bsteps, decision, ignoreStop); return; }
                 continue;
             }
             if (step.ClientDrop is not null) continue;
             if (step.Event is null) continue;
+            if (step.Event.Type == "approval.resolved" && IsResolved(step.Event.Data)) continue;
             await DelayAsync(step.AfterMs ?? 0);
-            if (IsStopped) { await EmitStopAsync(decision); return; }
+            if (IsStopped && !ignoreStop) { await EmitStopAsync(decision); return; }
+            if (step.Event.Type == "approval.requested" && step.Event.Data.ValueKind == JsonValueKind.Object
+                && step.Event.Data.TryGetProperty("approvalId", out var requestedId) && requestedId.ValueKind == JsonValueKind.String)
+                lock (_gate) _waitingApprovalId = requestedId.GetString();
             await EmitAsync(step.Event.Type, step.Event.Data, decision);
         }
     }
@@ -172,27 +183,42 @@ public sealed class RunSession
             if (done == _stop.Task || IsStopped)
             {
                 var br = BranchName(step.OnStop, "cancelled") ?? "cancelled";
-                if (_scenario.Branches.TryGetValue(br, out var bsteps)) await PlayStepsAsync(bsteps, decision);
+                if (_scenario.Branches.TryGetValue(br, out var bsteps)) await PlayStepsAsync(bsteps, decision, true);
                 return "__stop__";
             }
             return BranchName(step.OnTimeout, null);
         }
         if (step.WaitFor == "approval.decision")
         {
-            while (true)
+            lock (_gate) _waitingApprovalId = step.ApprovalId;
+            try
             {
-                var readTask = _decisions.Reader.ReadAsync().AsTask();
-                var done = await Task.WhenAny(readTask, Task.Delay(Scale(step.OnTimeoutMs ?? 120000)), _stop.Task);
-                if (done == _stop.Task || IsStopped) { await EmitStopAsync(decision); return "__stop__"; }
-                if (done != readTask) return BranchName(step.OnTimeout, "expired") ?? "expired";
-                var input = await readTask;
-                if (input.ApprovalId == "__stop__") { await EmitStopAsync(decision); return "__stop__"; }
-                if (input.ApprovalId != step.ApprovalId) continue;
-                decision["method"] = input.Decision?.Method ?? input.Kind;
-                decision["deviceId"] = input.Decision?.DeviceId ?? "dev_ph1";
-                if (input.Kind == "deny") return BranchName(step.OnDeny, "denied");
-                return BranchName(step.OnApprove, null);
+                while (true)
+                {
+                    var readTask = _decisions.Reader.ReadAsync().AsTask();
+                    var done = await Task.WhenAny(readTask, Task.Delay(Scale(step.OnTimeoutMs ?? 120000)), _stop.Task);
+                    if (done == _stop.Task || IsStopped) { await EmitStopAsync(decision); return "__stop__"; }
+                    if (done != readTask) return BranchName(step.OnTimeout, "expired") ?? "expired";
+                    var input = await readTask;
+                    if (input.ApprovalId == "__stop__") { await EmitStopAsync(decision); return "__stop__"; }
+                    if (input.ApprovalId != step.ApprovalId) continue;
+                    decision["method"] = input.Decision?.Method ?? input.Kind;
+                    decision["deviceId"] = input.Decision?.DeviceId ?? "dev_ph1";
+                    var status = input.Kind == "deny" ? "denied" : "approved";
+                    lock (_gate) { _resolved.Add(step.ApprovalId ?? ""); _waitingApprovalId = null; }
+                    var resolved = JsonSerializer.SerializeToElement(new
+                    {
+                        approvalId = step.ApprovalId,
+                        status,
+                        method = decision["method"],
+                        deviceId = decision["deviceId"],
+                    });
+                    await EmitAsync("approval.resolved", resolved, decision);
+                    if (input.Kind == "deny") return BranchName(step.OnDeny, "denied");
+                    return BranchName(step.OnApprove, null);
+                }
             }
+            finally { lock (_gate) _waitingApprovalId = null; }
         }
         await DelayAsync(step.OnTimeoutMs ?? 100);
         return null;
@@ -207,9 +233,16 @@ public sealed class RunSession
     private async Task EmitStopAsync(Dictionary<string, string?> decision)
     {
         lock (_gate) { if (_stopEmitted) return; _stopEmitted = true; }
-        if (_scenario.Branches.TryGetValue("cancelled", out var b)) { await PlayStepsAsync(b, decision); return; }
+        if (_scenario.Branches.TryGetValue("cancelled", out var b)) { await PlayStepsAsync(b, decision, true); return; }
         await EmitAsync("run.status", JsonSerializer.Deserialize<JsonElement>("{\"status\":\"cancelled\",\"mode\":\"code\",\"projectId\":\"prj_web\",\"reason\":\"button\"}"), decision);
         await EmitAsync("voice.state", JsonSerializer.Deserialize<JsonElement>("{\"state\":\"idle\",\"approvalId\":null}"), decision);
+    }
+
+    private bool IsResolved(JsonElement data)
+    {
+        if (data.ValueKind != JsonValueKind.Object || !data.TryGetProperty("approvalId", out var id) || id.ValueKind != JsonValueKind.String)
+            return false;
+        lock (_gate) return _resolved.Contains(id.GetString() ?? "");
     }
 
     private async Task EmitAsync(string type, JsonElement data, Dictionary<string, string?> decision)
@@ -221,7 +254,7 @@ public sealed class RunSession
     }
 
     private Task DelayAsync(int ms) => Speed == 0 || ms <= 0 ? Task.CompletedTask : Task.Delay((int)Math.Max(1, ms / Speed));
-    private int Scale(int ms) => Speed == 0 ? 1 : (int)Math.Max(1, ms / Speed);
+    private int Scale(int ms) => Speed == 0 ? Math.Min(ms, 2000) : (int)Math.Max(1, ms / Speed);
 
     private sealed record DecisionInput(string ApprovalId, string Kind, string? DeviceId, ParsedDecision? Decision);
     private sealed record ParsedDecision(string Kind, string Method, string DeviceId, string? DeviceKind);

@@ -26,7 +26,6 @@ public sealed class ScenarioRunner
         runId = EnsureUnique(runId);
         var session = new RunSession(runId, scenario, _hub, speed);
         _runs[runId] = session;
-        session.Start();
         var body = BuildResponseBody(scenario, runId);
         return (scenario, session, body);
     }
