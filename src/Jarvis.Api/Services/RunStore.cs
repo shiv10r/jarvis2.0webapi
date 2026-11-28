@@ -9,6 +9,7 @@ public sealed class RunStore
     private sealed class Entry(RunDetail detail)
     {
         public RunDetail Detail = detail;
+        public bool Cancelled;
         public readonly List<EventEnvelope> Events = [];
         public readonly object Gate = new();
     }
@@ -37,7 +38,7 @@ public sealed class RunStore
         lock (e.Gate)
         {
             var d = e.Detail;
-            if (RunStatus.IsTerminal(d.Status)) return null; // ended runs never change again
+            if (e.Cancelled || RunStatus.IsTerminal(d.Status)) return null; // ended runs never change again
             var terminal = RunStatus.IsTerminal(status);
             e.Detail = d with { Status = status, EndedAt = terminal ? DateTimeOffset.UtcNow : null };
             var env = EventEnvelope.Create(EventTypes.RunStatus, id, e.Events.Count + 1,
@@ -78,6 +79,20 @@ public sealed class RunStore
     {
         if (!_runs.TryGetValue(id, out var e)) return 0;
         lock (e.Gate) return e.Events.Count;
+    }
+
+    public bool Cancel(string id)
+    {
+        if (!_runs.TryGetValue(id, out var e)) return false;
+        lock (e.Gate)
+        {
+            if (e.Cancelled || RunStatus.IsTerminal(e.Detail.Status)) return false;
+            e.Cancelled = true;
+            e.Detail = e.Detail with { Status = RunStatus.Cancelled, EndedAt = DateTimeOffset.UtcNow };
+            e.Events.Add(EventEnvelope.Create(EventTypes.RunStatus, id, e.Events.Count + 1,
+                new RunStatusData(RunStatus.Cancelled, e.Detail.Mode, e.Detail.ProjectId, "stop")));
+            return true;
+        }
     }
 
     private static string Truncate(string s, int n) => s.Length <= n ? s : s[..n];

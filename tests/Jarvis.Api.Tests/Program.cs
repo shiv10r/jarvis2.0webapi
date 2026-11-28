@@ -1,4 +1,4 @@
-﻿using System.Net.Http.Json;
+using System.Net.Http.Json;
 using System.Net.WebSockets;
 using System.Text;
 using System.Text.Json;
@@ -19,6 +19,24 @@ var tests = new (string Name, Func<HttpClient, string, Task> Run)[]
     ("hub JoinRun replays run.status events", HubTests.JoinRunReplaysAndStreams),
 };
 
+var routeTests = new (string Name, Func<HttpClient, string, IServiceProvider, Task> Run)[]
+{
+    ("me stub returns owner and phone device caps", (h, u, _) => MeTests.MeStub(h, u)),
+    ("me requires token outside mock", (h, u, _) => MeTests.MeRequiresTokenOutsideMock(h, u)),
+    ("projects create list patch and error codes", ProjectTests.Projects),
+    ("runs enforce caps and offline runners", RunRouteTests.CapsAndOffline),
+    ("runs list supports filters and cursor", (h, u, _) => RunRouteTests.RunsListWithCursor(h, u)),
+    ("runner pairing list revoke and 400", (h, u, _) => RunnerTests.PairListRevoke(h, u)),
+    ("pairing lockout returns 429 with Retry-After", (h, u, _) => RunnerTests.PairingLockout(h, u)),
+    ("approvals tap decision returns grant without token", ApprovalTests.TapDecision),
+    ("approval errors cover 409 422 and 404", ApprovalTests.ApprovalErrors),
+    ("approval PIN errors cover 403 422 and 429", (h, u, _) => ApprovalTests.PinErrors(h, u)),
+    ("policy is read-only and evaluate is deterministic", (h, u, _) => PolicyTests.PolicyReadAndEvaluate(h, u)),
+    ("audit filters and cursor with append-only routes", AuditTests.AuditFiltersAndCursor),
+    ("stop is idempotent and rejects ended runs", (h, u, _) => RunControlTests.StopRun(h, u)),
+    ("undo handles snapshots and conflicts", RunControlTests.UndoRun),
+};
+
 var app = JarvisApp.Build(["--urls", "http://127.0.0.1:0"]);
 await app.StartAsync();
 var baseUrl = app.Urls.First();
@@ -29,6 +47,12 @@ foreach (var (name, run) in tests)
     try { await run(http, baseUrl); Console.WriteLine($"PASS {name}"); }
     catch (Exception ex) { failed++; Console.WriteLine($"FAIL {name}: {ex.Message}"); }
 }
+foreach (var (name, run) in routeTests)
+{
+    try { await run(http, baseUrl, app.Services); Console.WriteLine($"PASS {name}"); }
+    catch (Exception ex) { failed++; Console.WriteLine($"FAIL {name}: {ex.Message}"); }
+}
 await app.StopAsync();
-Console.WriteLine($"{tests.Length - failed}/{tests.Length} passed");
+var total = tests.Length + routeTests.Length;
+Console.WriteLine($"{total - failed}/{total} passed");
 return failed == 0 ? 0 : 1;

@@ -1,6 +1,7 @@
-﻿<Project Sdk="Microsoft.NET.Sdk">
+<Project Sdk="Microsoft.NET.Sdk">
 
   <ItemGroup>
+    <FrameworkReference Include="Microsoft.AspNetCore.App" />
     <ProjectReference Include="..\..\src\Jarvis.Api\Jarvis.Api.csproj" />
     <ProjectReference Include="..\..\src\Jarvis.Contracts\Jarvis.Contracts.csproj" />
   </ItemGroup>
