@@ -1,18 +1,20 @@
 # Pipeline state
 
-Read first in every session; updated at the end of every step. Flow: `WORKFLOW.md`, `HANDOFF.md`, `OPENCODE-PLAN.md`. Lessons: `lessons.md`. Updated 2026-11-28 14:40 IST.
+Read first in every session. Flow: WORKFLOW.md, HANDOFF.md, OPENCODE-PLAN.md, REAL-MVP-PLAN.md. Updated 2026-11-28 15:20 IST.
 
-## Done (verified by Claude, on own feature branches, nothing merged, no PRs)
-- Web helpers built by OpenCode and verified: stripAnsi (L5-6), dry-run summary (L5-14), formatBytes/Duration (L5-15, 14 tests), run reducer (L5-11, 12 tests), backend wake (L4-6, 5 tests), fixtures-sync (L6-10), gallery index (L6-14). All pushed.
-- Mock server: 7/7 tests, pushed (`feature/jv-w1-l6-mockserver`). Fixtures 15 scenarios, API skeleton 7/7, mock provider 27/27, contracts + tools contract, 109 tickets, CI both repos, design preview, 5 P0 functions.
-- Safety check 2026-11-28: `main` and `devlop01` untouched in both repos; guard, owner switch and settings unchanged; OpenCode config has default permissions only.
+## Running now
+- Real API on http://localhost:5080 (workspace .cache/demo-workspace) and web app on http://localhost:5173 (from worktree jarvisv2.0webapp-w1-web-features). Check: `node scripts/e2e-real.mjs` in that worktree (10/10).
+- OpenCode dispatcher (tools/opencode): plan steps (L5-8), transcript (L5-9), terminal panel (L5-5), then changes panel, stop/undo, hands-free, Groq, Gemini, provider registry, four route security fixes. Takeover rule applies.
 
-## Needs Claude review before anything counts
-- Runner (`feature/jv-w1-l3-runner`, 4 local commits ahead, not pushed): OpenCode committed delete-by-handle, write-handle check and job limits. Still NOT a sandbox (D-034); git-secrets finding failed its job (needs-claude). Security-reviewer pass required.
-- REST routes (`feature/jv-w1-l1-routes`, committed locally): approvals, PIN and device files need a personal review.
-- Policy engine (uncommitted folder in `.worktrees/jarvis2.0webapi-w1-l2-policy`), contract gaps (2 files uncommitted).
+## Done and verified (own branches, nothing merged, no PRs)
+- agent loop, tools, grants: feature/jv-w1-agent-loop (31 tests); real API: feature/jv-w1-real-api (16 tests); web scaffold: feature/jv-w1-web-scaffold; web app: feature/jv-w1-web-features (39 tests + e2e 10/10).
+- earlier: skeleton, providers (27), fixtures, mock server (7/7), contracts, tools contract, 109 tickets, CI, design, helpers by OpenCode.
 
-## Pending
-- W1: about 92 of 109 tickets. About 45 are React or web-package work blocked on "approve deps"; about 50 are security-gated (Claude); the rest are small OpenCode jobs.
-- Owner gates: "approve deps" (decisions 1-6, packages), ownership gaps, policy.json owner-only, ECDSA, fonts and mode colours, hosting accounts.
-- Dispatcher: stopped by STOP file; restart with `tools/opencode/run-dispatcher.bat` after queueing more small jobs.
+## Next (Claude lane, in order)
+1. Join J1/J3: merge providers registry (OpenCode) into real-api; real Groq and Gemini selected by env var names; owner sets keys at the end.
+2. Personal-token login and device checks; re-review the route fixes; signed grants wired into approvals.
+3. T1/T2 write and run tools behind the approval card (runner stays not-a-sandbox).
+4. PWA manifest and service worker; hosting config (build only protected branches).
+
+## Owner end-review list (rule 15)
+Decisions 1-6 defaults; the 21 approved packages; missing @types packages for typecheck; keys (GROQ_API_KEY, GEMINI_API_KEY) as env vars; ownership gaps; policy.json owner-only; ECDSA; fonts and mode colours; hosting accounts; merge and deploy.

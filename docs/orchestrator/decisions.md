@@ -2,6 +2,14 @@
 
 Newest first. Format and rules: [README.md](README.md).
 
+## D-040 · 2026-11-28 · First real end-to-end run (rules 14-15 applied)
+- **Decided by:** orchestrator under CLAUDE.md rules 14 and 15 (owner: work in parallel, recommended defaults, review at the end)
+- **Built (Claude lane):** agent loop with policy gate and approvals (21 tests); read-only tools in a path-jailed workspace; ECDSA single-use grants (31 tests in total on `feature/jv-w1-agent-loop`); real API `feature/jv-w1-real-api` (loop wired to POST /runs and the live hub, offline brain, approval broker, CORS for the web origin only, 16 tests); React 19 + Vite 8 scaffold from the approved list (`feature/jv-w1-web-scaffold`); web app against the real API (`feature/jv-w1-web-features`, 39 tests, e2e script 10/10).
+- **Packages:** all 21 on the approved list are approved under rule 15 and installed by lockfile; the npm cache is inside the repo. **Gap for the owner end review:** `@types/react`, `@types/react-dom` and `@types/node` are NOT on the list, so `tsc` typecheck is not wired (Vite and Vitest run without it). CI requires a typecheck script once package.json exists.
+- **OpenCode:** 5 pure helpers + fixtures-sync + gallery + mock server fixes delivered. Several React jobs produced nothing in 17 minutes and were taken over (theme hook, captions, mode pills). Plain-JavaScript demo jobs were dropped when the React scaffold landed.
+- **Honest limits:** no model key yet (offline brain answers list, read and search); T1 and above tools do not exist yet; login and device checks are not built, so the approval decision only needs the nonce; the runner is still not a sandbox.
+- **Applied in:** the branches above.
+
 ## D-039 · 2026-11-28 · Rules 14 and 15: parallel lanes and delegated decisions
 - **Decided by:** owner ("claude can do recommended state in current repo, dont wait for approval, will review at the end"; "you were correct"; "you and OpenCode should work in parallel, not wait for approval or hand-over of tasks; review all tasks at repo level")
 - **What:** CLAUDE.md rule 14 (Claude and OpenCode never wait for each other; join points; takeover after two rounds; queue kept full; repo-level re-plan about every 2 hours) and rule 15 (recommended defaults applied without waiting, packages already on the list may be installed; merge, deploy, secrets, switches, unlisted packages and v1 never delegated). Applied now: all 21 packages in approved-deps.md approved, decisions 1-6 set to their recommended defaults. **Owner end review list:** decisions 1-6, the package list, and every rule-15 choice logged from here on.
