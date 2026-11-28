@@ -2,6 +2,11 @@
 
 Newest first. Format and rules: [README.md](README.md).
 
+## D-036 · 2026-11-28 · OpenCode gets small jobs continuously
+- **Decided by:** owner ("why are you giving hard tasks to OpenCode where it gets stuck; make it generate code continuously; replan the assignment"); orchestrator
+- **What:** The mock server was one 15-mechanic job and stalled for 40 minutes with 3 of 7 tests passing. Rule: one goal, at most 3 files, one acceptance command. The dispatcher now expands a bare ticket id into branch, worktree, prompt and acceptance, has OpenCode write the tests first from the ticket table, runs up to 3 sessions in parallel when memory allows, and the mock server is four one-test micro-jobs. Plan: `docs/orchestrator/OPENCODE-PLAN.md`.
+- **Applied in:** `tools/opencode/{dispatch,oc,dotnet-gate,queue}.mjs`, `docs/orchestrator/OPENCODE-PLAN.md`, `lessons.md`.
+
 ## D-035 · 2026-11-28 · OpenCode dispatcher: parallel sessions that are checked and re-prompted automatically
 - **Decided by:** owner ("leverage OpenCode at max, multiple sessions, check the next command when it stops; I told Sonnet this and it did not work; audit and update"); orchestrator
 - **Audit (why it did not work):** the rules existed only as text; OpenCode runs were launched detached from bash and died (uv_spawn error, an OpenCode server error) or were killed when the Claude session ended; nothing checked a stopped session, so the owner had to type "commit".
