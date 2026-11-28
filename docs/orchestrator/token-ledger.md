@@ -18,7 +18,8 @@ Purpose: show how much the free builders (OpenCode, local Qwen) really save agai
 | CI fixes | devops | 36,347 |
 | CI workflows | devops | 35,772 |
 | Security review P0-3/P0-5 | security-reviewer | 36,308 |
-| **Subtotal (12 finished agents)** | | **866,758** |
+| Security re-review of the runner | security-reviewer | 85,105 |
+| **Subtotal (13 finished agents)** | | **951,863** |
 | Not counted (died on the 5-hour limit, tokens unreported) | policy, runner, routes, mock server, contract gaps | unknown, large |
 | Not counted | this orchestrator session (planning, review, coordination) | unknown, the largest share |
 
@@ -30,7 +31,7 @@ Purpose: show how much the free builders (OpenCode, local Qwen) really save agai
 | Qwen 3B | P0-1, P0-2, P0-3, P0-5: failed twice each, Claude rewrote | 0 saved; Claude paid for review plus rewrite | negative |
 | Qwen 3B | router eval phrases: 26 of 63 kept | free | small |
 | Qwen 3B | demo data (in progress) | free | small |
-| OpenCode (Big Pickle) | runner security fixes: handle-based path recheck, descendant kill, split-secret masking; suite 49/49 plus 3/3 (verified by Claude) | not measurable (no usage report) | **real**: a Sonnet fix round of this size is roughly 40k to 80k tokens (estimate) |
+| OpenCode (Big Pickle) | runner hardening: suite 49/49 plus 3/3, but the independent review found only 1 of 3 claimed fixes complete and a critical design gap | not measurable | **mixed**: useful drafting, but its claim of done was wrong; Claude paid 85k tokens to find that out. Net saving unclear |
 
 ## Who does what (share of the work)
 
