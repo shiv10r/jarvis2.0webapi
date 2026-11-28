@@ -21,6 +21,9 @@ public static class JarvisApp
             o.PayloadSerializerOptions.DictionaryKeyPolicy = Json.Options.DictionaryKeyPolicy;
         });
         builder.Services.AddProblemDetails();
+        // The web app runs on 5173 in development; only that origin may call the API from a browser.
+        builder.Services.AddCors(o => o.AddDefaultPolicy(p =>
+            p.WithOrigins("http://localhost:5173", "http://127.0.0.1:5173").AllowAnyHeader().AllowAnyMethod().AllowCredentials()));
         builder.Services.AddSingleton<RunStore>();
         builder.Services.AddSingleton<ApprovalBroker>();
         builder.Services.AddSingleton(new Jarvis.AgentLoop.Tools.Workspace(Workspace(builder.Configuration)));
@@ -32,6 +35,7 @@ public static class JarvisApp
 
         var app = builder.Build();
         app.UseExceptionHandler();
+        app.UseCors();
         app.MapHealthEndpoints();
         app.MapRunEndpoints();
         app.MapHub<AgentHub>("/hubs/agent");
