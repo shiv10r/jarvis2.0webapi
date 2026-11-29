@@ -30,9 +30,21 @@ public static class JarvisApp
         builder.Services.AddSingleton<PairingStore>();
         builder.Services.AddSingleton<ApprovalStore>();
         builder.Services.AddSingleton<PolicyService>();
+        builder.Services.AddCors(o => o.AddDefaultPolicy(p =>
+            p.WithOrigins("http://localhost:5173", "http://127.0.0.1:5173").AllowAnyHeader().AllowAnyMethod().AllowCredentials())); // the web dev origin only
+        builder.Services.AddSingleton(new Jarvis.AgentLoop.Tools.Workspace(WorkspaceRoot(builder.Configuration)));
+        builder.Services.AddSingleton<System.Net.Http.HttpClient>(_ => new System.Net.Http.HttpClient { Timeout = TimeSpan.FromSeconds(60) });
+        // Groq and Gemini are used only when their key variables exist (names GROQ_API_KEY and GEMINI_API_KEY; values are read when a request is made, never stored or logged).
+        // With no key the offline brain answers, so a fresh checkout works end to end without any key.
+        builder.Services.AddSingleton<Jarvis.Providers.ILlmProvider>(sp => Jarvis.Providers.Live.ProviderRegistry.Build(
+            name => builder.Configuration[name], sp.GetRequiredService<System.Net.Http.HttpClient>(), new Jarvis.AgentLoop.OfflineProvider()));
+        builder.Services.AddSingleton<AgentRunDriver>();
+        // Jarvis:Driver=stub keeps the status-only walk (contract tests); the default is the real agent loop.
+        builder.Services.AddSingleton<IRunDriver>(sp => builder.Configuration["Jarvis:Driver"] == "stub" ? sp.GetRequiredService<RunStubDriver>() : sp.GetRequiredService<AgentRunDriver>());
 
         var app = builder.Build();
         app.UseExceptionHandler();
+        app.UseCors();
         app.UseIdempotency();
         app.MapHealthEndpoints();
         app.MapMeEndpoints();
@@ -138,4 +150,11 @@ public static class JarvisApp
 
     private static bool IsMutation(string method) =>
         HttpMethods.IsPost(method) || HttpMethods.IsPatch(method) || HttpMethods.IsDelete(method);
+
+    private static string WorkspaceRoot(IConfiguration c)
+    {
+        var root = c["Jarvis:WorkspaceRoot"] ?? Path.Combine(AppContext.BaseDirectory, "workspace");
+        Directory.CreateDirectory(root);
+        return root;
+    }
 }

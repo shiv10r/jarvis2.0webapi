@@ -20,6 +20,7 @@ public sealed class ApprovalStore
         public object Gate { get; } = new();
         public ApprovalRecord Record = record;
         public string? FirstDeviceId;
+        public readonly TaskCompletionSource<string> Done = new(TaskCreationOptions.RunContinuationsAsynchronously);
     }
 
     private sealed class PinState
@@ -60,6 +61,31 @@ public sealed class ApprovalStore
             expiresAt ?? _now().AddMinutes(2), ["any_trusted"], [], "pending");
         _items[record.Id] = new Entry(record);
         return record;
+    }
+
+    /// <summary>Opens a real approval for an agent action (random nonce, tap kind, expires after ttl). The decision arrives through the secured REST route.</summary>
+    public ApprovalRecord Create(string runId, string callId, string tier, string title, string spoken, IReadOnlyDictionary<string, object?> preview, TimeSpan ttl)
+    {
+        var nonce = Convert.ToHexString(RandomNumberGenerator.GetBytes(16)).ToLowerInvariant();
+        var record = new ApprovalRecord(Ids.New("apr"), runId, callId, callId, nonce, "tap", tier, null, title, spoken, preview, null,
+            _now() + ttl, ["any_trusted"], [], "pending");
+        _items[record.Id] = new Entry(record);
+        return record;
+    }
+
+    /// <summary>Completes with the final status (approved, denied, expired or cancelled). An approval nobody answers in time becomes expired.</summary>
+    public async Task<string> WaitAsync(string id, CancellationToken ct)
+    {
+        if (!_items.TryGetValue(id, out var e)) return "cancelled";
+        var ttl = e.Record.ExpiresAt - _now();
+        using var timeout = CancellationTokenSource.CreateLinkedTokenSource(ct);
+        timeout.CancelAfter(ttl > TimeSpan.Zero ? ttl : TimeSpan.Zero);
+        try { return await e.Done.Task.WaitAsync(timeout.Token); }
+        catch (OperationCanceledException)
+        {
+            if (TryBeginDecision(id)) FinishDecision(id, ct.IsCancellationRequested ? "cancelled" : "expired");
+            return await e.Done.Task; // FinishDecision completed it (or another decision won the race)
+        }
     }
 
     public ApprovalRecord? Get(string id) => Snapshot(id);
@@ -103,7 +129,9 @@ public sealed class ApprovalStore
         if (!_items.TryGetValue(id, out var e)) return;
         lock (e.Gate)
         {
-            if (e.Record.Status == "deciding") e.Record = e.Record with { Status = status };
+            if (e.Record.Status != "deciding") return;
+            e.Record = e.Record with { Status = status };
+            if (status is not ("pending" or "deciding")) e.Done.TrySetResult(status);
         }
     }
 

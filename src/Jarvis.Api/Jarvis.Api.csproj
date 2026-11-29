@@ -3,9 +3,9 @@
   <ItemGroup>
     <ProjectReference Include="..\Jarvis.Contracts\Jarvis.Contracts.csproj" />
     <ProjectReference Include="..\Jarvis.Data\Jarvis.Data.csproj" />
+    <ProjectReference Include="..\Jarvis.Providers\Jarvis.Providers.csproj" />
+    <ProjectReference Include="..\Jarvis.Providers.Live\Jarvis.Providers.Live.csproj" />
+    <ProjectReference Include="..\Jarvis.AgentLoop\Jarvis.AgentLoop.csproj" />
   </ItemGroup>
-
-  <PropertyGroup>
-  </PropertyGroup>
 
 </Project>

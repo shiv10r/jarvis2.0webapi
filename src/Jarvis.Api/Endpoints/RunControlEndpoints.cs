@@ -16,7 +16,7 @@ public static class RunControlEndpoints
     }
 
     private static IResult Stop(HttpContext ctx, string id, StopRunRequest? body, IConfiguration config,
-        RunStore runs, AuditStore audit)
+        RunStore runs, AuditStore audit, IRunDriver driver)
     {
         var caller = Caller.From(ctx, config);
         if (caller is null) return Problems.Unauthenticated(ctx);
@@ -28,6 +28,7 @@ public static class RunControlEndpoints
         if (RunStatus.IsTerminal(run.Status))
             return Problems.Conflict(ctx, "run_not_active", "Run has already ended");
         if (!runs.Cancel(id)) return Problems.Conflict(ctx, "run_not_active", "Run has already ended");
+        driver.Stop(id); // cancels the agent loop if one is running
         audit.Add(AuditStore.Entry("stop", new AuditActor("user", caller.UserId), "stopped run: " + reason, id));
         return Results.Json(new StopRunResponse("cancelling"), Json.Options, statusCode: 202);
     }

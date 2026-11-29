@@ -81,6 +81,18 @@ public sealed class RunStore
         lock (e.Gate) return e.Events.Count;
     }
 
+    /// <summary>Appends any event to the run (seq assigned under lock) and returns the envelope.</summary>
+    public EventEnvelope? Append(string id, string type, object data)
+    {
+        if (!_runs.TryGetValue(id, out var e)) return null;
+        lock (e.Gate)
+        {
+            var env = EventEnvelope.Create(type, id, e.Events.Count + 1, data);
+            e.Events.Add(env);
+            return env;
+        }
+    }
+
     public bool Cancel(string id)
     {
         if (!_runs.TryGetValue(id, out var e)) return false;

@@ -44,7 +44,7 @@ var routeTests = new (string Name, Func<HttpClient, string, IServiceProvider, Ta
     ("undo handles snapshots and conflicts", RunControlTests.UndoRun),
 };
 
-var app = JarvisApp.Build(["--urls", "http://127.0.0.1:0"]);
+var app = JarvisApp.Build(["--urls", "http://127.0.0.1:0", "--Jarvis:Driver=stub"]);
 await app.StartAsync();
 var baseUrl = app.Urls.First();
 using var http = new HttpClient { BaseAddress = new Uri(baseUrl) };
@@ -60,6 +60,7 @@ foreach (var (name, run) in routeTests)
     catch (Exception ex) { failed++; Console.WriteLine($"FAIL {name}: {ex.Message}"); }
 }
 await app.StopAsync();
+failed += await AgentRunTests.RunAll();
 var total = tests.Length + routeTests.Length;
 Console.WriteLine($"{total - failed}/{total} passed");
 return failed == 0 ? 0 : 1;

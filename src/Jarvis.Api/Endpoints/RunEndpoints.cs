@@ -17,7 +17,7 @@ public static class RunEndpoints
     }
 
     private static IResult Create(HttpContext ctx, CreateRunRequest? body, IConfiguration config, RunStore store,
-        RunStubDriver driver, ProjectStore projects, RunnerStore runners)
+        IRunDriver driver, ProjectStore projects, RunnerStore runners)
     {
         var caller = Caller.From(ctx, config);
         if (caller is null) return Problems.Unauthenticated(ctx);
@@ -35,7 +35,7 @@ public static class RunEndpoints
             !runners.IsOnline(project.RunnerId))
             return Problems.Make(ctx, 503, "runner_offline", "No runner is online");
         var run = store.Create(body);
-        driver.Start(run.Id);
+        driver.Start(run.Id, body.Input?.Text);
         return Results.Json(new CreateRunResponse(run.Id, RunStatus.Queued, mode, "run:" + run.Id),
             Json.Options, statusCode: 202);
     }
