@@ -43,6 +43,13 @@ public sealed class ProcessRunner(SandboxOptions options, SecretMasker masker)
         }
 
         using var tree = ProcessTree.Create(proc);
+        // Fail closed: a process that could not be put under the resource caps is stopped at once instead of running without them.
+        var applied = tree.VerifyLimits();
+        if (applied.Outcome == "deny")
+        {
+            tree.Kill();
+            return new ProcessOutcome(-1, false, false, false, 0, "", $"{applied.Rule}: {applied.Reason}");
+        }
         var state = new OutputState(options.MaxOutputBytes, masker, r.OnOutput, tree.Kill);
         try
         {
