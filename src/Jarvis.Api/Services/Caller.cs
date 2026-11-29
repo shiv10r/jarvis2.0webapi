@@ -25,6 +25,8 @@ public sealed record Caller(string UserId, string DisplayName, IReadOnlyList<str
         var environment = config["Jarvis:Environment"] ?? "mock";
         var header = ctx.Request.Headers.Authorization.ToString();
         var token = header.StartsWith("Bearer ", StringComparison.OrdinalIgnoreCase) ? header[7..].Trim() : "";
+        // A browser WebSocket cannot set headers, so SignalR sends the token as ?access_token=. Accepted on the hub path only.
+        if (token.Length == 0 && ctx.Request.Path.StartsWithSegments("/hubs")) token = ctx.Request.Query["access_token"].ToString().Trim();
         var deviceId = ctx.Request.Headers["X-Device-Id"].ToString();
         if (string.IsNullOrWhiteSpace(deviceId) || deviceId.Length > 64) deviceId = environment == "mock" ? "dev_mock" : "dev_unknown";
 

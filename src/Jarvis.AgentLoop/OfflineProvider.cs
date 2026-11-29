@@ -14,8 +14,17 @@ public sealed partial class OfflineProvider : ILlmProvider
 {
     public string Name => "offline";
 
-    [GeneratedRegex(@"\bread\s+(?:the\s+file\s+)?([\w./\\-]+)", RegexOptions.IgnoreCase)] private static partial Regex ReadRx();
-    [GeneratedRegex(@"\b(?:search|find|grep)\s+(?:for\s+)?[""']?([^""']+?)[""']?\s*$", RegexOptions.IgnoreCase)] private static partial Regex SearchRx();
+    // Non-backtracking engine plus a short time limit: no input, however it is built, can make these patterns burn CPU (security review D-044).
+    private const RegexOptions Opts = RegexOptions.IgnoreCase | RegexOptions.CultureInvariant | RegexOptions.NonBacktracking;
+    private static readonly TimeSpan Limit = TimeSpan.FromMilliseconds(250);
+    private static readonly Regex ReadRx = new(@"\bread\s+(?:the\s+file\s+)?([\w./\\-]+)", Opts, Limit);
+    private static readonly Regex SearchRx = new(@"\b(?:search|find|grep)\s+(?:for\s+)?[""']?([^""']+?)[""']?\s*$", Opts, Limit);
+    private static readonly Regex WriteRx = new(@"\bwrite\s+(?:the\s+file\s+)?([\w./\\-]+)\s*[:=]\s*(.+)$", Opts | RegexOptions.Singleline, Limit);
+
+    private static Match Safe(Regex rx, string text)
+    {
+        try { return rx.Match(text); } catch (RegexMatchTimeoutException) { return Match.Empty; }
+    }
 
     public const string Help =
         "I'm running without a model key, so I can only do simple things: list the files, read a file, or search the workspace. " +
@@ -39,15 +48,14 @@ public sealed partial class OfflineProvider : ILlmProvider
         yield return new ProviderChunk(ChunkKind.Done, Usage: new UsageRecord("offline", "offline", request.PromptId, 0, 0, 0m, 0, 0, false));
     }
 
-    [GeneratedRegex(@"\bwrite\s+(?:the\s+file\s+)?([\w./\\-]+)\s*[:=]\s*(.+)$", RegexOptions.IgnoreCase | RegexOptions.Singleline)] private static partial Regex WriteRx();
-
     private static ToolCall? Decide(string text)
     {
-        var write = WriteRx().Match(text);
+        if (text.Length > 4000) return null; // belt and braces: the API caps the request text as well
+        var write = Safe(WriteRx, text);
         if (write.Success) return Call("fs.write", new { path = write.Groups[1].Value, content = write.Groups[2].Value.Trim() });
-        var read = ReadRx().Match(text);
+        var read = Safe(ReadRx, text);
         if (read.Success) return Call("fs.read", new { path = read.Groups[1].Value });
-        var search = SearchRx().Match(text);
+        var search = Safe(SearchRx, text);
         if (search.Success) return Call("fs.search", new { query = search.Groups[1].Value.Trim() });
         var t = text.ToLowerInvariant();
         if (t.Contains("list") || t.Contains("files") || t.Contains("what's in") || t.Contains("what is in")) return Call("fs.list", new { path = "." });

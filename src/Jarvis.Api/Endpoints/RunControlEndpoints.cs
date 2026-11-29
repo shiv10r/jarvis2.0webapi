@@ -24,7 +24,7 @@ public static class RunControlEndpoints
         if (!Reasons.Contains(reason, StringComparer.Ordinal))
             return Problems.Validation(ctx, "reason", "reason must be voice, button or barge_in");
         var run = runs.Get(id);
-        if (run is null) return Problems.NotFound(ctx);
+        if (run is null || !runs.CanSee(id, caller.UserId, caller.IsOwner)) return Problems.NotFound(ctx);
         if (RunStatus.IsTerminal(run.Status))
             return Problems.Conflict(ctx, "run_not_active", "Run has already ended");
         if (!runs.Cancel(id)) return Problems.Conflict(ctx, "run_not_active", "Run has already ended");

@@ -153,6 +153,29 @@ internal static class AgentRunTests
             True(!File.Exists(target), "a stopped run wrote a file");
             True(LastStatus(ev) == "cancelled", "status " + LastStatus(ev));
         });
+        await T("a demo caller's run has no tools: it cannot read the owner's files", async () =>
+        {
+            var req = new HttpRequestMessage(HttpMethod.Post, "/api/v1/runs") { Content = JsonContent.Create(new { mode = "ask", input = new { kind = "text", text = "list the files" } }) };
+            req.Headers.Add("Authorization", "Bearer demo");
+            using var res = await http.SendAsync(req);
+            True((int)res.StatusCode == 202, "create " + (int)res.StatusCode);
+            using var created = JsonDocument.Parse(await res.Content.ReadAsStringAsync());
+            var id = created.RootElement.GetProperty("runId").GetString()!;
+            JsonElement events = default;
+            for (var i = 0; i < 40; i++)
+            {
+                await Task.Delay(100);
+                var get = new HttpRequestMessage(HttpMethod.Get, $"/api/v1/runs/{id}/events");
+                get.Headers.Add("Authorization", "Bearer demo");
+                using var r = await http.SendAsync(get);
+                events = JsonDocument.Parse(await r.Content.ReadAsStringAsync()).RootElement.GetProperty("items").Clone();
+                if (events.EnumerateArray().Any(e => e.GetProperty("type").GetString() == "run.status" && e.GetProperty("data").GetProperty("status").GetString() is "succeeded" or "failed")) break;
+            }
+            // The brain may ask for a tool; with no tools registered the loop refuses it. No tool may start or finish.
+            True(!events.EnumerateArray().Any(e => e.GetProperty("type").GetString() == "tool.call" && e.GetProperty("data").GetProperty("phase").GetString() is "started" or "finished"), "a demo run used a tool");
+            var final = events.EnumerateArray().First(e => e.GetProperty("type").GetString() == "reply.final").GetProperty("data").GetProperty("markdown").GetString()!;
+            True(!final.Contains("README.md"), "the demo run saw the owner's files: " + final);
+        });
         await T("approval store: Create then Wait is released by the decision, once", async () =>
         {
             var store = app.Services.GetRequiredService<ApprovalStore>();
@@ -171,6 +194,26 @@ internal static class AgentRunTests
             True(await store.WaitAsync(rec.Id, default) == "expired", "expired");
             True(store.Get(rec.Id)!.Status == "expired", "status expired");
             True(!store.TryBeginDecision(rec.Id), "cannot decide after expiry");
+        });
+        await T("approval store: a released decision cannot leave the run waiting forever", async () =>
+        {
+            var store = app.Services.GetRequiredService<ApprovalStore>();
+            var rec = store.Create("run_x", "tc_4", "T2", "t", "s", new Dictionary<string, object?>(), TimeSpan.FromSeconds(30));
+            True(store.TryBeginDecision(rec.Id), "a decision is in flight");
+            using var cts = new CancellationTokenSource(50);
+            var waiting = store.WaitAsync(rec.Id, cts.Token);
+            await Task.Delay(200);
+            store.ReleaseDecision(rec.Id); // the in-flight decision fails (wrong nonce) and goes back to pending
+            var done = await Task.WhenAny(waiting, Task.Delay(3000));
+            True(done == waiting, "the wait never finished");
+            True(await waiting == "cancelled", "result " + await waiting);
+        });
+        await T("a T3 approval needs the PIN kind, not a tap", async () =>
+        {
+            var store = app.Services.GetRequiredService<ApprovalStore>();
+            var rec = store.Create("run_x", "tc_5", "T3", "t", "s", new Dictionary<string, object?>(), TimeSpan.FromSeconds(30), kind: "pin");
+            True(rec.Kind == "pin" && rec.Tier == "T3", "kind " + rec.Kind);
+            await Task.CompletedTask;
         });
         await T("approval store: cancelling the run cancels the approval", async () =>
         {

@@ -42,7 +42,9 @@ public sealed partial class AgentRunDriver(RunStore store, IHubContext<AgentHub>
     private async Task RunAsync(string runId, string text, CancellationTokenSource cts)
     {
         var messageId = Ids.New("msg");
-        var loop = new AgentLoop.AgentLoop(provider, ReadOnlyTools.Create(workspace).Concat(WriteTools.Create(workspace)).ToList(), DefaultPolicy.Decide,
+        // A demo caller gets no tools at all: it must never read or write the owner's workspace.
+        IReadOnlyList<IAgentTool> tools = store.IsDemoRun(runId) ? [] : ReadOnlyTools.Create(workspace).Concat(WriteTools.Create(workspace)).ToList();
+        var loop = new AgentLoop.AgentLoop(provider, tools, DefaultPolicy.Decide,
             (ask, ct) => AskHumanAsync(runId, ask, ct), e => Handle(runId, messageId, e));
         try { await loop.RunAsync(text, cts.Token); }
         catch (OperationCanceledException)
@@ -99,7 +101,8 @@ public sealed partial class AgentRunDriver(RunStore store, IHubContext<AgentHub>
     private async Task<bool> AskHumanAsync(string runId, ApprovalNeeded ask, CancellationToken ct)
     {
         var rec = approvals.Create(runId, ask.CallId, ask.Tier, $"Allow {ask.Name}?", $"Jarvis wants to run {ask.Name}. Allow it?",
-            new Dictionary<string, object?> { ["tool"] = ask.Name, ["args"] = ask.ArgsJson }, TimeSpan.FromSeconds(120));
+            new Dictionary<string, object?> { ["tool"] = ask.Name, ["args"] = ask.ArgsJson }, TimeSpan.FromSeconds(120),
+            kind: ask.Tier == "T3" ? "pin" : "tap"); // the highest tier always needs the PIN, never just a tap
         Send(runId, "approval.requested", new ApprovalRequestedData(rec.Id, rec.CallId, rec.StepId, rec.Nonce, rec.Kind, rec.Tier, rec.Level,
             rec.Title, rec.Spoken, rec.Preview, rec.DryRun, rec.ExpiresAt, rec.AllowedDevices, rec.Remaining));
         Send(runId, "voice.state", new VoiceStateData("needs_confirm", rec.Id));

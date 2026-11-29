@@ -64,10 +64,10 @@ public sealed class ApprovalStore
     }
 
     /// <summary>Opens a real approval for an agent action (random nonce, tap kind, expires after ttl). The decision arrives through the secured REST route.</summary>
-    public ApprovalRecord Create(string runId, string callId, string tier, string title, string spoken, IReadOnlyDictionary<string, object?> preview, TimeSpan ttl)
+    public ApprovalRecord Create(string runId, string callId, string tier, string title, string spoken, IReadOnlyDictionary<string, object?> preview, TimeSpan ttl, string kind = "tap")
     {
         var nonce = Convert.ToHexString(RandomNumberGenerator.GetBytes(16)).ToLowerInvariant();
-        var record = new ApprovalRecord(Ids.New("apr"), runId, callId, callId, nonce, "tap", tier, null, title, spoken, preview, null,
+        var record = new ApprovalRecord(Ids.New("apr"), runId, callId, callId, nonce, kind, tier, null, title, spoken, preview, null,
             _now() + ttl, ["any_trusted"], [], "pending");
         _items[record.Id] = new Entry(record);
         return record;
@@ -83,8 +83,21 @@ public sealed class ApprovalStore
         try { return await e.Done.Task.WaitAsync(timeout.Token); }
         catch (OperationCanceledException)
         {
-            if (TryBeginDecision(id)) FinishDecision(id, ct.IsCancellationRequested ? "cancelled" : "expired");
-            return await e.Done.Task; // FinishDecision completed it (or another decision won the race)
+            var reason = ct.IsCancellationRequested ? "cancelled" : "expired";
+            // A decision may be in flight ("deciding") and later released (wrong nonce). Keep trying to end the approval; never wait forever.
+            var deadline = _now().AddSeconds(5);
+            while (!e.Done.Task.IsCompleted)
+            {
+                if (TryBeginDecision(id)) { FinishDecision(id, reason); break; }
+                if (_now() >= deadline)
+                {
+                    lock (e.Gate) e.Record = e.Record with { Status = reason };
+                    e.Done.TrySetResult(reason);
+                    break;
+                }
+                await Task.Delay(25, CancellationToken.None);
+            }
+            return await e.Done.Task;
         }
     }
 

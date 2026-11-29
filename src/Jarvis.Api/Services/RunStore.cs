@@ -16,6 +16,15 @@ public sealed class RunStore
 
     private readonly ConcurrentDictionary<string, Entry> _runs = new();
 
+    private readonly ConcurrentDictionary<string, (string UserId, bool Demo)> _owners = new();
+
+    /// <summary>Records who started the run. A run nobody recorded (system runs) is visible to the owner role only.</summary>
+    public void SetOwner(string runId, string userId, bool demo) => _owners[runId] = (userId, demo);
+    public bool IsDemoRun(string runId) => _owners.TryGetValue(runId, out var o) && o.Demo;
+
+    /// <summary>The owner role can see every run; anyone else only the runs they started.</summary>
+    public bool CanSee(string runId, string userId, bool isOwnerRole) => isOwnerRole || (_owners.TryGetValue(runId, out var o) && o.UserId == userId);
+
     public RunDetail Create(CreateRunRequest req)
     {
         var id = Ids.NewRun();
