@@ -19,7 +19,7 @@ public sealed partial class OfflineProvider : ILlmProvider
 
     public const string Help =
         "I'm running without a model key, so I can only do simple things: list the files, read a file, or search the workspace. " +
-        "Try \"list files\", \"read README.md\" or \"search for TODO\". Set GROQ_API_KEY or GEMINI_API_KEY to talk to a real model.";
+        "Try \"list files\", \"read README.md\", \"search for TODO\" or \"write notes.txt: some text\" (that one asks you first). Set GROQ_API_KEY or GEMINI_API_KEY to talk to a real model.";
 
     public async IAsyncEnumerable<ProviderChunk> StreamAsync(ProviderRequest request, [EnumeratorCancellation] CancellationToken ct)
     {
@@ -39,8 +39,12 @@ public sealed partial class OfflineProvider : ILlmProvider
         yield return new ProviderChunk(ChunkKind.Done, Usage: new UsageRecord("offline", "offline", request.PromptId, 0, 0, 0m, 0, 0, false));
     }
 
+    [GeneratedRegex(@"\bwrite\s+(?:the\s+file\s+)?([\w./\\-]+)\s*[:=]\s*(.+)$", RegexOptions.IgnoreCase | RegexOptions.Singleline)] private static partial Regex WriteRx();
+
     private static ToolCall? Decide(string text)
     {
+        var write = WriteRx().Match(text);
+        if (write.Success) return Call("fs.write", new { path = write.Groups[1].Value, content = write.Groups[2].Value.Trim() });
         var read = ReadRx().Match(text);
         if (read.Success) return Call("fs.read", new { path = read.Groups[1].Value });
         var search = SearchRx().Match(text);

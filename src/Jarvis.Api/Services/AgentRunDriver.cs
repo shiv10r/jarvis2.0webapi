@@ -23,6 +23,7 @@ public interface IRunDriver
 public sealed partial class AgentRunDriver(RunStore store, IHubContext<AgentHub> hub, ILlmProvider provider, Workspace workspace, ApprovalStore approvals, AuditStore audit) : IRunDriver
 {
     private readonly ConcurrentDictionary<string, CancellationTokenSource> _running = new();
+    private readonly ConcurrentDictionary<string, ConcurrentDictionary<int, bool>> _pushed = new(); // event numbers already delivered to clients, per run
 
     public void Start(string runId, string? text)
     {
@@ -41,11 +42,15 @@ public sealed partial class AgentRunDriver(RunStore store, IHubContext<AgentHub>
     private async Task RunAsync(string runId, string text, CancellationTokenSource cts)
     {
         var messageId = Ids.New("msg");
-        var loop = new AgentLoop.AgentLoop(provider, ReadOnlyTools.Create(workspace), DefaultPolicy.Decide,
+        var loop = new AgentLoop.AgentLoop(provider, ReadOnlyTools.Create(workspace).Concat(WriteTools.Create(workspace)).ToList(), DefaultPolicy.Decide,
             (ask, ct) => AskHumanAsync(runId, ask, ct), e => Handle(runId, messageId, e));
         try { await loop.RunAsync(text, cts.Token); }
         catch (OperationCanceledException)
         {
+            // The stop route records "cancelled" in the store but cannot push it; deliver everything the client has not seen yet.
+            var seen = _pushed.GetOrAdd(runId, _ => new());
+            foreach (var env in store.EventsAfter(runId, 0).Where(e => !seen.ContainsKey(e.Seq)))
+                Push(runId, env);
             Send(runId, "voice.state", new VoiceStateData("idle", null));
             Status(runId, "cancelled", "stop"); // a no-op when the stop route already recorded it
         }
@@ -54,7 +59,7 @@ public sealed partial class AgentRunDriver(RunStore store, IHubContext<AgentHub>
             Send(runId, "error", new ErrorData("internal_error", e.GetType().Name, false));
             Status(runId, "failed", "internal_error");
         }
-        finally { _running.TryRemove(runId, out _); cts.Dispose(); }
+        finally { _running.TryRemove(runId, out _); _pushed.TryRemove(runId, out _); cts.Dispose(); }
     }
 
     private void Handle(string runId, string messageId, LoopEvent e)
@@ -110,7 +115,13 @@ public sealed partial class AgentRunDriver(RunStore store, IHubContext<AgentHub>
     private void Send(string runId, string type, object data)
     {
         var env = store.Append(runId, type, data);
-        if (env is not null) hub.Clients.Group(AgentHub.Group(runId)).SendAsync("event", env).GetAwaiter().GetResult();
+        if (env is not null) Push(runId, env);
+    }
+
+    private void Push(string runId, EventEnvelope env)
+    {
+        hub.Clients.Group(AgentHub.Group(runId)).SendAsync("event", env).GetAwaiter().GetResult();
+        _pushed.GetOrAdd(runId, _ => new())[env.Seq] = true;
     }
 
     private void Status(string runId, string status, string? reason)
@@ -118,6 +129,6 @@ public sealed partial class AgentRunDriver(RunStore store, IHubContext<AgentHub>
         var current = store.Get(runId)?.Status;
         if (current is null || RunStatus.IsTerminal(current)) return; // the stop route may already have ended the run
         var env = store.AppendStatus(runId, status, reason);
-        if (env is not null) hub.Clients.Group(AgentHub.Group(runId)).SendAsync("event", env).GetAwaiter().GetResult();
+        if (env is not null) Push(runId, env);
     }
 }

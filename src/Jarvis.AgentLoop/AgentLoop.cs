@@ -33,6 +33,7 @@ public sealed class AgentLoop(
 
         for (var step = 1; step <= _o.MaxSteps; step++)
         {
+            ct.ThrowIfCancellationRequested(); // a stopped run must not take another model step
             var text = new StringBuilder();
             var calls = new List<ToolCall>();
             try

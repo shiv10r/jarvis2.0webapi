@@ -78,6 +78,81 @@ internal static class AgentRunTests
             var ev = await Run(http, baseUrl, "list files");
             True(ev.Select(e => e.Seq).SequenceEqual(Enumerable.Range(1, ev.Count)), "seq " + string.Join(",", ev.Select(e => e.Seq)));
         });
+        await T("write: asks for approval, and approving through the secured route writes the file", async () =>
+        {
+            var target = Path.Combine(ws, "approved.txt");
+            var asked = 0;
+            var ev = await Run(http, baseUrl, "write approved.txt: hello from jarvis", async e =>
+            {
+                if (e.Type != "approval.requested") return;
+                asked++;
+                True(!File.Exists(target), "the file must not exist before the approval");
+                var res = await http.PostAsJsonAsync("/api/v1/approvals/" + e.Data.GetProperty("approvalId").GetString() + "/decision",
+                    new { decision = "approve", nonce = e.Data.GetProperty("nonce").GetString(), proof = new { method = "tap" } });
+                True((int)res.StatusCode == 200, "decision status " + (int)res.StatusCode);
+            });
+            True(asked == 1, "asked " + asked);
+            True(File.Exists(target) && File.ReadAllText(target) == "hello from jarvis", "file content");
+            True(ev.Any(e => e.Type == "approval.resolved" && e.Data.GetProperty("status").GetString() == "approved"), "resolved approved");
+            True(ev.Any(e => e.Type == "tool.call" && e.Data.GetProperty("phase").GetString() == "finished" && e.Data.GetProperty("ok").GetBoolean()), "tool finished ok");
+            True(LastStatus(ev) == "succeeded", "run status");
+        });
+        await T("write: denying leaves no file and the run still finishes", async () =>
+        {
+            var target = Path.Combine(ws, "denied.txt");
+            var ev = await Run(http, baseUrl, "write denied.txt: nope", async e =>
+            {
+                if (e.Type != "approval.requested") return;
+                await http.PostAsJsonAsync("/api/v1/approvals/" + e.Data.GetProperty("approvalId").GetString() + "/decision",
+                    new { decision = "deny", nonce = e.Data.GetProperty("nonce").GetString() });
+            });
+            True(!File.Exists(target), "a denied write created a file");
+            True(ev.Any(e => e.Type == "approval.resolved" && e.Data.GetProperty("status").GetString() == "denied"), "resolved denied");
+            True(ev.Any(e => e.Type == "tool.call" && e.Data.GetProperty("phase").GetString() == "denied"), "tool denied event");
+            True(!ev.Any(e => e.Type == "tool.call" && e.Data.GetProperty("phase").GetString() == "started"), "the tool must never start after a denial");
+        });
+        await T("write: a wrong nonce does not approve the write", async () =>
+        {
+            var target = Path.Combine(ws, "forged.txt");
+            var ev = await Run(http, baseUrl, "write forged.txt: sneaky", async e =>
+            {
+                if (e.Type != "approval.requested") return;
+                var id = e.Data.GetProperty("approvalId").GetString();
+                var bad = await http.PostAsJsonAsync("/api/v1/approvals/" + id + "/decision", new { decision = "approve", nonce = "not-the-nonce", proof = new { method = "tap" } });
+                True((int)bad.StatusCode == 409, "wrong nonce status " + (int)bad.StatusCode);
+                True(!File.Exists(target), "a wrong nonce wrote the file");
+                await http.PostAsJsonAsync("/api/v1/approvals/" + id + "/decision", new { decision = "deny", nonce = e.Data.GetProperty("nonce").GetString() });
+            });
+            True(!File.Exists(target), "file must not exist");
+        });
+        await T("write: a path outside the workspace is refused even if the human approves", async () =>
+        {
+            var rel = Path.GetRelativePath(ws, outside + ".new").Replace('\\', '/');
+            var ev = await Run(http, baseUrl, "write " + rel + ": escaped", async e =>
+            {
+                if (e.Type != "approval.requested") return;
+                await http.PostAsJsonAsync("/api/v1/approvals/" + e.Data.GetProperty("approvalId").GetString() + "/decision",
+                    new { decision = "approve", nonce = e.Data.GetProperty("nonce").GetString(), proof = new { method = "tap" } });
+            });
+            True(!File.Exists(outside + ".new"), "the jail did not hold after approval");
+            True(ev.Any(e => e.Type == "tool.call" && e.Data.TryGetProperty("ok", out var ok) && ok.ValueKind == JsonValueKind.False), "tool reported failure");
+        });
+        await T("stop cancels a run that is waiting for approval", async () =>
+        {
+            var target = Path.Combine(ws, "stopped.txt");
+            var ev = await Run(http, baseUrl, "write stopped.txt: never", async e =>
+            {
+                if (e.Type != "approval.requested") return;
+                var runId = http.DefaultRequestHeaders.Contains("x") ? "" : "";
+                _ = runId;
+                var list = await http.GetFromJsonAsync<JsonElement>("/api/v1/runs");
+                var id = list.GetProperty("items").EnumerateArray().First(r => r.GetProperty("status").GetString() is "running").GetProperty("id").GetString();
+                var stop = await http.PostAsJsonAsync("/api/v1/runs/" + id + "/stop", new { reason = "button" });
+                True((int)stop.StatusCode == 202, "stop status " + (int)stop.StatusCode);
+            });
+            True(!File.Exists(target), "a stopped run wrote a file");
+            True(LastStatus(ev) == "cancelled", "status " + LastStatus(ev));
+        });
         await T("approval store: Create then Wait is released by the decision, once", async () =>
         {
             var store = app.Services.GetRequiredService<ApprovalStore>();
@@ -114,7 +189,7 @@ internal static class AgentRunTests
     private static List<string> Types(List<Ev> ev) => ev.Select(e => e.Type).ToList();
     private static string LastStatus(List<Ev> ev) => ev.Last(e => e.Type == "run.status").Data.GetProperty("status").GetString()!;
 
-    private static async Task<List<Ev>> Run(HttpClient http, string baseUrl, string text)
+    private static async Task<List<Ev>> Run(HttpClient http, string baseUrl, string text, Func<Ev, Task>? onEvent = null)
     {
         var res = await http.PostAsJsonAsync("/api/v1/runs", new { mode = "ask", input = new { kind = "text", text } });
         if ((int)res.StatusCode != 202) throw new Exception("create failed " + (int)res.StatusCode);
@@ -143,7 +218,9 @@ internal static class AgentRunTests
                 if (root.TryGetProperty("type", out var t) && t.GetInt32() == 1 && root.GetProperty("target").GetString() == "event")
                 {
                     var env = root.GetProperty("arguments")[0];
-                    events.Add(new Ev(env.GetProperty("type").GetString()!, env.GetProperty("seq").GetInt32(), env.GetProperty("data").Clone()));
+                    var ev = new Ev(env.GetProperty("type").GetString()!, env.GetProperty("seq").GetInt32(), env.GetProperty("data").Clone());
+                    events.Add(ev);
+                    if (onEvent is not null) await onEvent(ev);
                 }
             }
         }
