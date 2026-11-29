@@ -20,3 +20,13 @@ Jarvis acts on voice input that can be misheard and reads tool output and docume
 
 ## Consequences
 More approval taps on T2 work. Grants must be verified on the runner, so the runner gets the public verification key at pairing (never the private key or user tokens); the API tracks used grant IDs and the runner keeps a short used-ID list to refuse replays. Red-team fixtures and table tests become required for any policy change, and the security-reviewer gates this folder.
+
+## Changed
+
+2026-11-28, contract review fixes (no change to the decision itself):
+
+- One `ApprovalStep` enum for `remaining`: `tap` | `confirm` | `count` | `pin` | `second_device`, with the initial value per approval kind (approvals-policy.md).
+- A2 vocabulary is `tap` everywhere, including `GET /policy` `levels`; "confirm" is only the voice command and the `tap_voice` step.
+- Expired approval: step `failed` with `error.code: approval_expired`; one re-ask allowed; otherwise run `failed` with `reason: approval_expired` (added to the run reason list). Denied approval: step `skipped`, run continues; `approval.resolved` is always emitted first.
+- PIN lockout (3 wrong PINs, 15 min, 429 while locked) written into approvals-policy.md.
+- Full mode enum stated for `POST /runs` and `/me`; `owner` only for role owner on a trusted desktop; `personal` reserved until W3 T-D.

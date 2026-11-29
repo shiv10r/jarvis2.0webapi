@@ -46,7 +46,7 @@ Starting a run, undo and feedback stay on REST (`api-routes.md`).
 { "v":1, "type":"run.status", "runId":"run_8KQ", "seq":1, "ts":"...",
   "data": { "status":"routing", "mode":"code", "projectId":"prj_web", "reason":null } }
 ```
-`status` values as in api-routes `RunSummary`. Terminal: `succeeded`, `failed` (`reason`: `budget_exceeded` | `step_limit` | `runner_offline` | `provider_unavailable` | `policy_denied` | `internal`), `cancelled` (`reason`: `voice` | `button` | `barge_in`).
+`status` values as in api-routes `RunSummary`. `mode` uses the mode enum in [approvals-policy.md](approvals-policy.md). Terminal: `succeeded`, `failed` (`reason`: `budget_exceeded` | `step_limit` | `runner_offline` | `provider_unavailable` | `policy_denied` | `approval_expired` | `internal`), `cancelled` (`reason`: `voice` | `button` | `barge_in`). `approval_expired` is used only when an approval expired and the agent did not, or could not, re-ask (rule in approvals-policy.md); a denied approval never fails the run. `reason` is `null` for every non-terminal status and for `succeeded`.
 
 ### transcript.partial / transcript.final
 ```json
@@ -89,7 +89,7 @@ Schema-validated plan (guardrail layer 2). Shown before anything runs.
   "data": { "stepId":"stp_1", "status":"running", "startedAt":"...", "endedAt":null,
             "snapshot":null, "error":null } }
 ```
-`status`: `pending` | `running` | `waiting_approval` | `succeeded` | `failed` | `skipped` | `undone`. On a T1 success `snapshot` is `{ "kind":"git", "ref":"a1b2c3d" }` (the undo point).
+All six `data` fields are always present (`null` when not set). `status`: `pending` | `running` | `waiting_approval` | `succeeded` | `failed` | `skipped` | `undone`. On a T1 success `snapshot` is `{ "kind":"git", "ref":"a1b2c3d" }` (the undo point). On `failed`, `error` is `{ "code":"approval_expired", "message":"Approval expired before a decision." }`; `code` is `approval_expired` | `tool_failed` | `policy_denied` | `timeout` | `runner_offline` | `internal`.
 
 ### tool.call
 One event type with a `phase`, so the UI shows a single card per call.
@@ -134,14 +134,14 @@ Delete example (`kind: "tap_count"`, `dryRun` required):
             "dryRun": { "count":42, "items":["dist/a.js","dist/b.js"], "itemsTruncated":true, "restore":"git snapshot" },
             "expiresAt":"...", "allowedDevices":["any_trusted"], "remaining":["tap","count"] } }
 ```
-`kind` values and rules: [approvals-policy.md](approvals-policy.md). `preview.kind`: `git_push` | `network` | `install` | `server` | `delete` | `host_action` | `send_message` | `calendar_event` | `mode_upgrade` | `handoff`.
+`kind` values and rules: [approvals-policy.md](approvals-policy.md). `remaining` uses the `ApprovalStep` enum defined there (`tap` | `confirm` | `count` | `pin` | `second_device`); no other values are valid. `preview.kind`: `git_push` | `network` | `install` | `server` | `delete` | `host_action` | `send_message` | `calendar_event` | `mode_upgrade` | `handoff`.
 
 ### approval.resolved
 ```json
 { "v":1, "type":"approval.resolved", "runId":"run_8KQ", "seq":15, "ts":"...",
   "data": { "approvalId":"apr_7Q", "status":"approved", "method":"voice", "deviceId":"dev_ph1" } }
 ```
-`status`: `approved` | `denied` | `expired` | `cancelled` (run stopped).
+`status`: `approved` | `denied` | `expired` | `cancelled` (run stopped). `method` (`tap` | `voice` | `pin`, the last proof step's method) and `deviceId` are `null` for `expired` and `cancelled`. `approval.resolved` is always emitted before any `plan.step.updated` or `run.status` that results from it.
 
 ### runner.output
 Streaming stdout/stderr for a tool call, batched every ≤ 100 ms or 4 KB.
@@ -150,7 +150,7 @@ Streaming stdout/stderr for a tool call, batched every ≤ 100 ms or 4 KB.
   "data": { "callId":"tc_41", "stream":"stdout", "chunkIndex":0,
             "text":"> vitest run\n ✓ utils.test.ts (12)\n", "secretsMasked":0 } }
 ```
-`stream`: `stdout` | `stderr` | `system` (runner notes such as "network opened for this step"). The total is capped by the sandbox output limit; then one `system` chunk says `"output truncated at 1 MB"`.
+`secretsMasked` (int, always present, `0` when none) counts values the redactor replaced with `[redacted]` in this chunk. `stream`: `stdout` | `stderr` | `system` (runner notes such as "network opened for this step"). The total is capped by the sandbox output limit; then one `system` chunk says `"output truncated at 1 MB"`.
 
 ### runner.status
 ```json
@@ -177,7 +177,7 @@ Drives the orb.
 { "v":1, "type":"voice.state", "runId":"run_8KQ", "seq":13, "ts":"...",
   "data": { "state":"needs_confirm", "approvalId":"apr_7Q" } }
 ```
-`state`: `idle` | `listening` | `thinking` | `speaking` | `needs_confirm`. `approvalId` only with `needs_confirm`.
+`state`: `idle` | `listening` | `thinking` | `speaking` | `needs_confirm`. Both fields are always present; `approvalId` is a string only with `needs_confirm`, otherwise `null`.
 
 ### tts.audio
 Server neural voice (#19). Sentence-sized chunks so playback starts on the first sentence.
