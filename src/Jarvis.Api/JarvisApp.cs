@@ -31,7 +31,7 @@ public static class JarvisApp
         builder.Services.AddSingleton<ApprovalStore>();
         builder.Services.AddSingleton<PolicyService>();
         builder.Services.AddCors(o => o.AddDefaultPolicy(p =>
-            p.WithOrigins("http://localhost:5173", "http://127.0.0.1:5173").AllowAnyHeader().AllowAnyMethod().AllowCredentials())); // the web dev origin only
+            p.WithOrigins(AllowedOrigins(builder.Configuration)).AllowAnyHeader().AllowAnyMethod().AllowCredentials())); // only the listed web origins
         builder.Services.AddSingleton(new Jarvis.AgentLoop.Tools.Workspace(WorkspaceRoot(builder.Configuration)));
         builder.Services.AddSingleton<System.Net.Http.HttpClient>(_ => new System.Net.Http.HttpClient { Timeout = TimeSpan.FromSeconds(60) });
         // Groq and Gemini are used only when their key variables exist (names GROQ_API_KEY and GEMINI_API_KEY; values are read when a request is made, never stored or logged).
@@ -150,6 +150,14 @@ public static class JarvisApp
 
     private static bool IsMutation(string method) =>
         HttpMethods.IsPost(method) || HttpMethods.IsPatch(method) || HttpMethods.IsDelete(method);
+
+    /// <summary>Jarvis:AllowedOrigins is a comma-separated list (the deployed web app). Without it only the local dev origins are allowed. A wildcard is never accepted.</summary>
+    public static string[] AllowedOrigins(IConfiguration c)
+    {
+        var configured = (c["Jarvis:AllowedOrigins"] ?? "").Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
+            .Where(o => o != "*" && Uri.TryCreate(o, UriKind.Absolute, out var u) && (u.Scheme is "https" or "http") && u.AbsolutePath == "/").Select(o => o.TrimEnd('/')).ToArray();
+        return configured.Length > 0 ? configured : ["http://localhost:5173", "http://127.0.0.1:5173"];
+    }
 
     private static string WorkspaceRoot(IConfiguration c)
     {

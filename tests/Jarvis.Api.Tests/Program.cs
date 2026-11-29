@@ -32,6 +32,7 @@ var routeTests = new (string Name, Func<HttpClient, string, IServiceProvider, Ta
     ("approval errors cover 409 422 and 404", ApprovalTests.ApprovalErrors),
     ("approval PIN errors cover 403 422 and 429", (h, u, _) => ApprovalTests.PinErrors(h, u)),
     ("PIN approval cannot be approved by tap", SecurityFixTests.PinMethodCannotUseTap),
+    ("allowed web origins come from configuration and never a wildcard", (_, _, _) => CorsTests.Run()),
     ("caller identity is checked, not claimed", (_, _, _) => CallerTests.Run()),
     ("a wrong nonce does not cancel the approval", SecurityFixTests.WrongNonceDoesNotCancelTheApproval),
     ("parallel approvals mint exactly one grant", SecurityFixTests.ParallelApprovalsMintOneGrant),
