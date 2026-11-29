@@ -42,7 +42,7 @@ public static class ReadOnlyTools
             if (full is null) { ws.Resolve(rel, out var why); return Task.FromResult(new ToolResult(false, why)); }
             if (!Directory.Exists(full)) return Task.FromResult(new ToolResult(false, "not_found"));
             var names = Directory.EnumerateFileSystemEntries(full)
-                .Where(p => !Workspace.IsSecretName(Path.GetFileName(p)) && !Path.GetFileName(p).Equals(".git", StringComparison.OrdinalIgnoreCase))
+                .Where(p => Workspace.IsVisibleName(Path.GetFileName(p)))
                 .Select(p => Path.GetFileName(p) + (Directory.Exists(p) ? "/" : "")).Order().Take(200);
             return Task.FromResult(new ToolResult(true, string.Join('\n', names)));
         }
@@ -57,10 +57,14 @@ public static class ReadOnlyTools
             var q = Str(args, "query");
             if (string.IsNullOrEmpty(q) || q.Length > 200) return Task.FromResult(new ToolResult(false, "query_invalid"));
             var hits = new List<string>();
-            foreach (var file in Walk(ws.Root))
+            long scanned = 0; // total bytes looked at: a search is never allowed to read a whole disk
+            foreach (var file in Walk(ws.Root, 0))
             {
                 ct.ThrowIfCancellationRequested();
-                if (new FileInfo(file).Length > 1_000_000) continue;
+                var size = new FileInfo(file).Length;
+                if (size > 1_000_000) continue;
+                scanned += size;
+                if (scanned > MaxSearchBytes) { hits.Add("[search stopped: scan limit reached]"); break; }
                 var no = 0;
                 foreach (var line in File.ReadLines(file))
                 {
@@ -73,18 +77,23 @@ public static class ReadOnlyTools
             return Task.FromResult(new ToolResult(true, hits.Count == 0 ? "no matches" : string.Join('\n', hits)));
         }
 
-        private static IEnumerable<string> Walk(string dir)
+        private const int MaxDepth = 8;
+        private const long MaxSearchBytes = 20_000_000;
+
+        private static IEnumerable<string> Walk(string dir, int depth)
         {
             foreach (var f in Directory.EnumerateFiles(dir))
             {
                 var name = Path.GetFileName(f);
-                if (Workspace.IsSecretName(name) || new FileInfo(f).Attributes.HasFlag(FileAttributes.ReparsePoint)) continue;
+                if (!Workspace.IsVisibleName(name) || new FileInfo(f).Attributes.HasFlag(FileAttributes.ReparsePoint)) continue;
                 yield return f;
             }
+            if (depth >= MaxDepth) yield break;
             foreach (var d in Directory.EnumerateDirectories(dir))
             {
-                if (SkipDirs.Contains(Path.GetFileName(d)) || new DirectoryInfo(d).Attributes.HasFlag(FileAttributes.ReparsePoint)) continue;
-                foreach (var f in Walk(d)) yield return f;
+                var name = Path.GetFileName(d);
+                if (!Workspace.IsVisibleName(name) || SkipDirs.Contains(name) || new DirectoryInfo(d).Attributes.HasFlag(FileAttributes.ReparsePoint)) continue;
+                foreach (var f in Walk(d, depth + 1)) yield return f;
             }
         }
     }

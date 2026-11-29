@@ -92,6 +92,7 @@ public sealed class AgentLoop(
             return Wrap(call.Name, $"denied: {decision.Reason}");
         }
 
+        ct.ThrowIfCancellationRequested(); // an approval that lands at the same moment as Stop must not still run the tool
         emit(new ToolStarted(callId, call.Name, tool.Tier));
         try
         {
@@ -109,6 +110,15 @@ public sealed class AgentLoop(
         }
     }
 
-    private static string Wrap(string name, string body) => $"<tool_output name=\"{name}\">\n{body}\n</tool_output>";
+    /// <summary>
+    /// Wraps tool output as data. A tool name or output that contains the closing tag cannot end the block early: the name is reduced to
+    /// safe characters and any "&lt;/tool_output" inside the body is broken up, so exactly one real closing tag exists.
+    /// </summary>
+    private static string Wrap(string name, string body)
+    {
+        var safeName = System.Text.RegularExpressions.Regex.Replace(name, @"[^A-Za-z0-9._-]", "_", System.Text.RegularExpressions.RegexOptions.NonBacktracking);
+        var safeBody = body.Replace("</tool_output", "&lt;/tool_output", StringComparison.OrdinalIgnoreCase);
+        return $"<tool_output name=\"{safeName}\">\n{safeBody}\n</tool_output>";
+    }
     private static string Summarize(string s) => s.Length <= 200 ? s : s[..200] + "...";
 }

@@ -10,7 +10,13 @@ public sealed class Workspace(string root)
 
     private static readonly string[] SecretNames = [".env", "id_rsa", "id_ed25519", ".npmrc", ".netrc", "credentials", "secrets.json", "appsettings.secrets.json"];
     private static readonly string[] SecretExtensions = [".pem", ".key", ".pfx", ".p12", ".kdbx"];
-    private static readonly string[] DeviceNames = ["con", "prn", "aux", "nul", "com1", "com2", "com3", "lpt1", "lpt2", "lpt3"];
+    // Every Windows device name, including the numbered ports (also their superscript forms) and the console handles.
+    private static readonly string[] DeviceNames = ["con", "prn", "aux", "nul", "conin$", "conout$", "clock$",
+        .. Enumerable.Range(0, 10).Select(i => "com" + i), .. Enumerable.Range(0, 10).Select(i => "lpt" + i),
+        "com¹", "com²", "com³", "lpt¹", "lpt²", "lpt³"];
+
+    // Folders that hold credentials or local tool state: never readable or writable through the agent.
+    private static readonly string[] ProtectedFolders = [".git", ".ssh", ".aws", ".azure", ".gnupg", ".kube", ".docker", ".config"];
 
     /// <summary>Returns the full path, or null with a short reason code (never echoes the input path).</summary>
     public string? Resolve(string? relative, out string reason)
@@ -28,7 +34,9 @@ public sealed class Workspace(string root)
             var trimmed = s.TrimEnd('.', ' ');
             if (trimmed.Length != s.Length) { reason = "path_invalid"; return null; } // trailing dot or space is a Windows alias
             if (DeviceNames.Contains(Path.GetFileNameWithoutExtension(s).ToLowerInvariant())) { reason = "path_invalid"; return null; }
-            if (s.Equals(".git", StringComparison.OrdinalIgnoreCase)) { reason = "path_protected"; return null; }
+            // A Windows 8.3 short name (ENV~1 for .env, GIT~1 for .git) would slip past the name checks below: refuse any "~digit" segment.
+            if (System.Text.RegularExpressions.Regex.IsMatch(s, @"~\d", System.Text.RegularExpressions.RegexOptions.NonBacktracking)) { reason = "path_invalid"; return null; }
+            if (ProtectedFolders.Contains(s, StringComparer.OrdinalIgnoreCase)) { reason = "path_protected"; return null; }
             if (IsSecretName(s)) { reason = "path_secret"; return null; }
         }
 
@@ -48,6 +56,10 @@ public sealed class Workspace(string root)
 
     public bool IsInside(string full) =>
         full.Equals(Root, StringComparison.OrdinalIgnoreCase) || full.StartsWith(Root + Path.DirectorySeparatorChar, StringComparison.OrdinalIgnoreCase);
+
+    /// <summary>False for names the agent must never see in listings or searches: secrets, credential folders and 8.3 short names.</summary>
+    public static bool IsVisibleName(string name) =>
+        !IsSecretName(name) && !ProtectedFolders.Contains(name, StringComparer.OrdinalIgnoreCase) && !System.Text.RegularExpressions.Regex.IsMatch(name, @"~\d", System.Text.RegularExpressions.RegexOptions.NonBacktracking);
 
     public static bool IsSecretName(string name)
     {
