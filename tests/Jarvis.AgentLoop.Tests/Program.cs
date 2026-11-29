@@ -118,8 +118,10 @@ await T("cancellation propagates", async () =>
     catch (OperationCanceledException) { }
 });
 
-failed += await Jarvis.AgentLoop.Tests.ToolTests.Run();
-failed += await Jarvis.AgentLoop.Tests.GrantTests.Run();
+// Every class named *Tests with a public static Run() that returns Task<int> is run automatically, so parallel builders add a file and never edit this one.
+foreach (var t in typeof(Jarvis.AgentLoop.Tests.ToolTests).Assembly.GetTypes().Where(t => t.Name.EndsWith("Tests")).OrderBy(t => t.Name))
+    if (t.GetMethod("Run", System.Reflection.BindingFlags.Public | System.Reflection.BindingFlags.Static, Type.EmptyTypes) is { } m && m.ReturnType == typeof(Task<int>))
+        failed += await (Task<int>)m.Invoke(null, null)!;
 
 Console.WriteLine($"\n{(failed == 0 ? "all passed" : failed + " failed")}");
 return failed == 0 ? 0 : 1;
