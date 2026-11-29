@@ -1,20 +1,25 @@
 # Pipeline state
 
-Read first in every session. Flow: WORKFLOW.md, HANDOFF.md, OPENCODE-PLAN.md, REAL-MVP-PLAN.md. Updated 2026-11-28 15:20 IST.
+Read first in every session. Flow: WORKFLOW.md, HANDOFF.md, OPENCODE-PLAN.md, REAL-MVP-PLAN.md, RUNNING.md. Updated 2026-11-29.
 
-## Running now
-- Real API on http://localhost:5080 (workspace .cache/demo-workspace) and web app on http://localhost:5173 (from worktree jarvisv2.0webapp-w1-web-features). Check: `node scripts/e2e-real.mjs` in that worktree (10/10).
-- OpenCode dispatcher (tools/opencode): plan steps (L5-8), transcript (L5-9), terminal panel (L5-5), then changes panel, stop/undo, hands-free, Groq, Gemini, provider registry, four route security fixes. Takeover rule applies.
+## Where we are
+The MVP milestone is assembled, verified and in review.
+- **PRs (owner merges, nothing else may):** API https://github.com/shiv10r/jarvis2.0webapi/pull/1 and web https://github.com/shiv10r/jarvisv2.0webapp/pull/1, both `feature/jv-mvp-milestone` into `devlop01`. CI green, mergeable, clean.
+- **Evidence:** API 131 tests (Api 44, AgentLoop 39, Providers 27, Live providers 14, MockServer 7), 0 build warnings, limits ok. Web 66 vitest + 164 node tests, build, typecheck (library layer), limits ok, e2e 10/10.
+- **Independent security review of the sensitive code I wrote** (agent loop, tools, grants, caller identity, approval integration): running; verdict goes into D-044 before the owner is told it is safe to merge.
 
-## Done and verified (own branches, nothing merged, no PRs)
-- agent loop, tools, grants: feature/jv-w1-agent-loop (31 tests); real API: feature/jv-w1-real-api (16 tests); web scaffold: feature/jv-w1-web-scaffold; web app: feature/jv-w1-web-features (39 tests + e2e 10/10).
-- earlier: skeleton, providers (27), fixtures, mock server (7/7), contracts, tools contract, 109 tickets, CI, design, helpers by OpenCode.
+## What the product does today
+Type or speak a request; an agent loop (Groq, then Gemini, then an offline brain) calls safe read-only tools by itself and asks for approval before anything that writes; every step streams live; replies are spoken by the browser; installable PWA; owner-token login. See RUNNING.md.
 
-## Next (Claude lane, in order)
-1. Join J1/J3: merge providers registry (OpenCode) into real-api; real Groq and Gemini selected by env var names; owner sets keys at the end.
-2. Personal-token login and device checks; re-review the route fixes; signed grants wired into approvals.
-3. T1/T2 write and run tools behind the approval card (runner stays not-a-sandbox).
-4. PWA manifest and service worker; hosting config (build only protected branches).
+## OpenCode
+Dispatcher STOPPED (file tools/opencode/STOP). It delivered: 5 pure helpers, fixtures sync, gallery, mock server fixes, plan steps, transcript view, terminal panel. It produced nothing on chips, markdown answers, tablet and desktop layouts, voice playback queue, work drawer, and four pure C# helpers; those are parked. Restart with `tools/opencode/run-dispatcher.bat` after removing STOP, and only with small one-file jobs (see OPENCODE-PLAN.md and lessons).
+
+## Next (Claude lane)
+1. Apply the security review's findings; re-run suites; update the PRs.
+2. Runner: write-race and spawn-race fixes (it fails closed on missing caps now); stays off until real isolation exists.
+3. Parked UI: layouts, chips, work drawer, voice playback queue; device screenshots (owner).
+4. A real model call once the owner sets GROQ_API_KEY or GEMINI_API_KEY.
+5. Database and accounts (later wave).
 
 ## Owner end-review list (rule 15)
-Decisions 1-6 defaults; the 21 approved packages; missing @types packages for typecheck; keys (GROQ_API_KEY, GEMINI_API_KEY) as env vars; ownership gaps; policy.json owner-only; ECDSA; fonts and mode colours; hosting accounts; merge and deploy.
+Decisions 1-6 defaults; the 21 approved packages; @types packages missing (component typecheck); keys as environment variables; ownership gaps; policy.json owner-only; ECDSA grants; fonts and mode colours; hosting accounts; the two PRs ("merge" per PR number); deploy.
