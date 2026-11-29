@@ -131,3 +131,28 @@ How work runs:
 3. **Live view:** `node tools/qwen/status.mjs` serves `http://127.0.0.1:8090`: model in memory, per-ticket state, token counts (paid vs Qwen) and measured speed (`tools/qwen/metrics.jsonl`).
 
 Limits learnt in the pilot: the 7B model does not load (needs 3.1 GB of free RAM); use the 3B. The server can drop for a minute after a failed load; the queue waits and retries. Review always catches extra behaviour (P0-4: it rejected non-integer percentiles). Savings are small, a few thousand tokens per ticket, so queue only tickets that are tiny and fully specified.
+
+## 12. OpenCode operating rules (it works and it is free: use it)
+
+Why this exists: OpenCode costs nothing, Qwen 3B failed 4 of 5 pilot tickets and Claude tokens are limited. So OpenCode builds the bulk, Claude writes the contracts and tests, controls everything sensitive, and checks the result with a free script first. Rules 13 in `CLAUDE.md` and `AGENTS.md` apply.
+
+**Routing.** OpenCode: any ticket that is not a security gate, up to 3 files and about 150 changed lines, with its tests already committed. Qwen: only one tiny pure function. Claude: contracts, acceptance tests, policy, runner and sandbox, auth, approvals, grants, redaction, T2/T3 tools, secrets, packages, and all review decisions. When in doubt a ticket goes up a tier, never down.
+
+**Sensitive information stays with Claude.** OpenCode never receives or writes keys, tokens, passwords, `.env` files, the owner switch file or anything under `.claude/`. It never edits `AGENTS.md`, `CLAUDE.md`, `docs/contracts`, `docs/decisions`, `docs/orchestrator`, `policy.json`, package manifests, lockfiles, project files or `.github/`. Claude edits those. A cloud model sees only the files named in the ticket, so tickets for sensitive code are never handed over.
+
+**Ticket diet (what makes OpenCode succeed).** One goal. At most 3 named files with exact paths. Tests already committed and read-only. One acceptance command. No decisions left open (names, errors and edge cases decided). Signatures and examples inline. A ticket that breaks this is split by Claude before it goes out.
+
+**Per-ticket flow (about 3 commands).**
+1. Claude: `git worktree add ../.worktrees/<repo>-<id> -b feature/jv-<wave>-oc-<id> <wave branch>` and commits the tests.
+2. Claude: `node tools/opencode/oc.mjs prompt <ticket.md> <worktree>` writes `OPENCODE-PROMPT.txt` with the allowed files, the forbidden list and the ticket. The owner starts OpenCode in that worktree and pastes: "Read OPENCODE-PROMPT.txt and follow it exactly."
+3. After the builder commits: Claude runs `node tools/opencode/oc.mjs check <ticket.md> <worktree> <base>`. It fails on any file outside the ticket, any forbidden path, an edited test, a file over 300 lines, `!important`, a manifest or lockfile change, or anything that looks like a secret. A failure goes straight back to the builder with the printed list. Only a clean check goes to the acceptance command and a short Claude read of the diff.
+
+**Two strikes.** Two failed checks or reviews on one ticket: Claude takes it. Record the result in `agent-scoreboard.md`. A tier keeps its work only at a 70% pass rate.
+
+**Never run agents to babysit OpenCode.** The check script is the gate. Claude subagents are for big parallel work only (CLAUDE.md rule 13).
+
+**Claude launches OpenCode itself (no owner step, no Claude agent tokens).** OpenCode 1.18 has a headless mode. From the orchestrator: `cd <worktree> && opencode run --dir "$PWD" --title <name> "Read OPENCODE-PROMPT.txt and follow it exactly."` run in the background, one worktree at a time (memory). Afterwards `node tools/opencode/oc.mjs check <ticket.md> <worktree> <base>` is the gate. Use `opencode run --continue` to send a fix list back to the same session. OpenCode is not covered by the Claude guard hook, so the prompt's forbidden list and the check script are the only controls: never give it a sensitive ticket, and run the check before reading anything else.
+
+## 13. The dispatcher (use OpenCode at 100%, no owner steps)
+
+`node tools/opencode/dispatch.mjs` (or `tools/opencode/run-dispatcher.bat`) runs every job in `tools/opencode/queue.json`, 2 OpenCode sessions in parallel, checks each one the moment it stops (scope check, acceptance command), commits and pushes passing non-sensitive work, sends failures back into the same session for up to 3 rounds, and parks sensitive work for Claude. Status in `tools/opencode/status.txt`. Full loop and next steps: `docs/orchestrator/HANDOFF.md`.

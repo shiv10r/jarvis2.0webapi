@@ -57,3 +57,15 @@ Everything else continues without asking: Qwen runs, retries, two-strike hand-ov
 - Before manual state edits, create `tools/opencode/STOP` and wait for in-flight workers to finish; the dispatcher keeps state in memory and will overwrite edits.
 - For sensitive jobs, inspect untracked source with `git clean -nd -- src`, remove unexpected files, and commit only the reviewed diff.
 - Every correction or failed check is recorded in `docs/orchestrator/lessons.md`, the missing rule is added here or to `CLAUDE.md`, and the change is logged in `docs/orchestrator/decisions.md`.
+## 5. Rules learnt the hard way (D-029)
+
+- **One branch per piece of work.** Every agent task, ticket or doc change gets its own `feature/jv-<wave>-<topic>` branch and worktree. The wave branch `feature/jv-mvp` only receives merged feature branches. Never commit onto it directly.
+- **A closed gate blocks only what depends on it.** When a gate is closed (for example packages not yet approved), keep running every step that does not need it: tickets, CI files, contracts, design, fixtures, docs. Stop and report only when nothing unblocked is left, or at a wave boundary.
+- **Do not end a turn between steps.** A report to the owner is step 10, not a break after each agent finishes. After an agent returns, verify its output, commit it on its own branch, and start the next unblocked step in the same turn.
+- **Security-gated code is reviewed before it is committed.** The `security-reviewer` runs on the working tree; the commit follows the review. Functions that handle user text also get a 100k-character timing check.
+- **At most 4 agents at once** on this machine (memory limit; more caused fork failures). Qwen waits while 4 agents run.
+- **Edit code with Edit or Write only.** No sed or node -e replacements on regexes or code.
+- **Only named approvals count:** "all defaults", "approve deps", "merge", "deploy". Anything vaguer keeps the gate closed, and unblocked work continues.
+- **Agents that must commit get a shell;** otherwise the orchestrator commits and verifies for them.
+- **Few, big PRs (CLAUDE.md rule 12).** Lanes merge locally into the wave branch; the owner sees one large PR per repo per milestone. This replaces "one PR per lane" in `docs/tickets/W1/README.md`. Feature branches never trigger deploys: hosting builds only protected branches and milestone PRs. Run build, tests and limits locally before opening the PR so CI runs once.
+- **Token budget (CLAUDE.md rule 13).** Max 3 agents at once, none for work a script or one tool call can do. OpenCode builds non-sensitive tickets; Claude writes contracts, acceptance tests and sensitive code and reviews with `tools/opencode/oc.mjs check` first. Five agents at once used up the 5-hour window and killed every running agent.

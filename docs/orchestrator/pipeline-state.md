@@ -1,10 +1,20 @@
 # Pipeline state
 
-Read first in every session; updated at the end of every step. Flow: `docs/WORKFLOW.md`.
+Read first in every session. Flow: WORKFLOW.md, HANDOFF.md, OPENCODE-PLAN.md, REAL-MVP-PLAN.md. Updated 2026-11-28 15:20 IST.
 
-- **Wave:** W0 Kickoff (started 2026-11-28).
-- **Current step:** 3 (route). Done so far: contracts (api-routes, agent-events, approvals-policy, ownership, mock-server) and ADRs 0004-0005 (proposed); design tokens, DESIGN.md, screen specs and a static shell preview in the web repo.
-- **Open gates:** (a) decisions 1-6 and package approval: the owner said "All set then proceed", which is not the explicit "all defaults" the plan asks for, and the auto-mode check blocked self-approval. Needed before `npm ci`, CI setup or scaffolding. (b) Security review of P0-3 and P0-5 before their PRs. (c) Owner picks from the architect's questions: owner-only `policy.json` after W1, ECDSA grant signing, tools contract in W0 or W1.
-- **Streams running:** none.
-- **Next when the gate clears:** task-manager (tickets per lane), devops (CI with the 300-line and `!important` checks), scaffold of both repos, then W1 lanes in parallel with a Qwen queue for fixtures.
-- **Last report:** W0 contracts and design preview (D-029).
+## Running now
+- Real API on http://localhost:5080 (workspace .cache/demo-workspace) and web app on http://localhost:5173 (from worktree jarvisv2.0webapp-w1-web-features). Check: `node scripts/e2e-real.mjs` in that worktree (10/10).
+- OpenCode dispatcher (tools/opencode): plan steps (L5-8), transcript (L5-9), terminal panel (L5-5), then changes panel, stop/undo, hands-free, Groq, Gemini, provider registry, four route security fixes. Takeover rule applies.
+
+## Done and verified (own branches, nothing merged, no PRs)
+- agent loop, tools, grants: feature/jv-w1-agent-loop (31 tests); real API: feature/jv-w1-real-api (16 tests); web scaffold: feature/jv-w1-web-scaffold; web app: feature/jv-w1-web-features (39 tests + e2e 10/10).
+- earlier: skeleton, providers (27), fixtures, mock server (7/7), contracts, tools contract, 109 tickets, CI, design, helpers by OpenCode.
+
+## Next (Claude lane, in order)
+1. Join J1/J3: merge providers registry (OpenCode) into real-api; real Groq and Gemini selected by env var names; owner sets keys at the end.
+2. Personal-token login and device checks; re-review the route fixes; signed grants wired into approvals.
+3. T1/T2 write and run tools behind the approval card (runner stays not-a-sandbox).
+4. PWA manifest and service worker; hosting config (build only protected branches).
+
+## Owner end-review list (rule 15)
+Decisions 1-6 defaults; the 21 approved packages; missing @types packages for typecheck; keys (GROQ_API_KEY, GEMINI_API_KEY) as env vars; ownership gaps; policy.json owner-only; ECDSA; fonts and mode colours; hosting accounts; merge and deploy.

@@ -2,11 +2,94 @@
 
 Newest first. Format and rules: [README.md](README.md).
 
-## D-029 · 2026-11-28 · Recovery of failed OpenCode jobs
+## D-029b · 2026-11-28 · Recovery of failed OpenCode jobs (written by a parallel session; renumbered at merge)
 - **Decided by:** owner ("proceed with pending changes, complete development activity"); orchestrator
 - **What:** Added `docs/orchestrator/lessons.md` and a verification section in `docs/WORKFLOW.md`. Fixed `tools/opencode/dotnet-gate.mjs` to build both the solution/project and the exact test project, and to match test names instead of failure text. Created `tools/opencode/STOP` before editing dispatcher state manually. Fixed `rt-git-secrets` to build `src/Jarvis.Runner/Jarvis.Runner.csproj` rather than the absent `Jarvis.sln`. Expanded that job's allowed files to include `ShellTools.cs` because shell git invocation also leaked secrets.
 - **Rules:** never accept a builder's reported PASS without a fresh build and gate run; never use `--no-build` as proof after edits; never edit dispatcher state while workers are in flight; remove untracked source from sensitive worktrees before committing; commit only the reviewed diff.
 - **Applied in:** `docs/orchestrator/lessons.md`, `docs/WORKFLOW.md`, `docs/orchestrator/decisions.md`, `tools/opencode/queue.mjs`, `tools/opencode/dotnet-gate.mjs`, `tools/opencode/STOP`.
+## D-042 · 2026-11-29 · J3 done: one product API (secured routes + agent loop + live providers)
+- **What:** branch `feature/jv-w1-product` = secured REST routes (28 tests) + agent loop, tools and grants (31) + mock providers (27) + live Groq/Gemini and key registry (14) + the real run driver. Approvals for agent actions now go through the secured ApprovalStore and the REST decision route (nonce, proof method per kind, caller and device checks); the hub has no Decide shortcut. The web client was changed to match. Stop cancels the running loop. Providers are chosen by key NAME (GROQ_API_KEY, GEMINI_API_KEY) read at request time; with no key the offline brain answers, so a fresh checkout works end to end. Run: `dotnet run --project src/Jarvis.Api --urls http://localhost:5080` with `Jarvis__WorkspaceRoot` set; web: `npx vite` in the web-features worktree; check: `node scripts/e2e-real.mjs` (10/10).
+- **Auth:** mock environment (default) is permissive for tests and the first demo. For a real run set `Jarvis:Environment` to anything else plus `Jarvis:OwnerToken` and `Jarvis:TrustedDevices`; the web app does not send a token yet (next item).
+- **Not built yet:** web login (owner token entry), T1/T2 write and run tools (nothing needs approval yet), PWA, hosting, voice playback polish, runner fixes (write race, fail-open caps).
+- **Applied in:** `feature/jv-w1-product`, `feature/jv-w1-web-features`.
+
+## D-041 · 2026-11-29 · Security fixes verified, providers taken over, gate fixed
+- **Routes:** re-reviewed by Claude. Verified in code and tests: PIN method must match the approval kind before any proof is evaluated (a tap cannot satisfy a PIN approval); atomic decide (one winner of parallel approvals); PIN lockout per owner and device with an injected clock; idempotency scoped to the caller with a body hash, bounded and expiring. **Fixed by Claude:** a wrong nonce no longer cancels the approval (it stays pending, 409; deviation from the contract text, which said cancel, because any token holder could otherwise void others requests); caller identity is now checked: the bearer token must equal the configured owner token (constant time), device kind and trust come only from the configured trusted-device list, never from headers. 28/28 tests on feature/jv-w1-l1-routes.
+- **Providers:** OpenCode jobs pv-groq, pv-gemini and pv-registry were marked done with no files written: the old tests passed, and OpenCode had correctly stopped because Jarvis.Providers must stay free of HTTP assemblies (the mock proof). Claude wrote the live providers in a separate assembly Jarvis.Providers.Live (Groq, Gemini, key registry, 14 tests, no network, keys only in headers, never in errors) on feature/jv-w1-live-providers.
+- **Gate fix:** the dispatcher now fails a job that changed nothing (and reads its REPORT.md) instead of calling it done.
+- **Still open:** wire registry and routes into the real-api branch (J3), runner write race and fail-open limits, T1/T2 tools, PWA, hosting.
+- **Applied in:** the branches above, tools/opencode/dispatch.mjs.
+
+## D-040 · 2026-11-28 · First real end-to-end run (rules 14-15 applied)
+- **Decided by:** orchestrator under CLAUDE.md rules 14 and 15 (owner: work in parallel, recommended defaults, review at the end)
+- **Built (Claude lane):** agent loop with policy gate and approvals (21 tests); read-only tools in a path-jailed workspace; ECDSA single-use grants (31 tests in total on `feature/jv-w1-agent-loop`); real API `feature/jv-w1-real-api` (loop wired to POST /runs and the live hub, offline brain, approval broker, CORS for the web origin only, 16 tests); React 19 + Vite 8 scaffold from the approved list (`feature/jv-w1-web-scaffold`); web app against the real API (`feature/jv-w1-web-features`, 39 tests, e2e script 10/10).
+- **Packages:** all 21 on the approved list are approved under rule 15 and installed by lockfile; the npm cache is inside the repo. **Gap for the owner end review:** `@types/react`, `@types/react-dom` and `@types/node` are NOT on the list, so `tsc` typecheck is not wired (Vite and Vitest run without it). CI requires a typecheck script once package.json exists.
+- **OpenCode:** 5 pure helpers + fixtures-sync + gallery + mock server fixes delivered. Several React jobs produced nothing in 17 minutes and were taken over (theme hook, captions, mode pills). Plain-JavaScript demo jobs were dropped when the React scaffold landed.
+- **Honest limits:** no model key yet (offline brain answers list, read and search); T1 and above tools do not exist yet; login and device checks are not built, so the approval decision only needs the nonce; the runner is still not a sandbox.
+- **Applied in:** the branches above.
+
+## D-039 · 2026-11-28 · Rules 14 and 15: parallel lanes and delegated decisions
+- **Decided by:** owner ("claude can do recommended state in current repo, dont wait for approval, will review at the end"; "you were correct"; "you and OpenCode should work in parallel, not wait for approval or hand-over of tasks; review all tasks at repo level")
+- **What:** CLAUDE.md rule 14 (Claude and OpenCode never wait for each other; join points; takeover after two rounds; queue kept full; repo-level re-plan about every 2 hours) and rule 15 (recommended defaults applied without waiting, packages already on the list may be installed; merge, deploy, secrets, switches, unlisted packages and v1 never delegated). Applied now: all 21 packages in approved-deps.md approved, decisions 1-6 set to their recommended defaults. **Owner end review list:** decisions 1-6, the package list, and every rule-15 choice logged from here on.
+- **Applied in:** `CLAUDE.md`, `docs/approved-deps.md`, `docs/open-decisions.md`.
+
+## D-038 · 2026-11-28 · Security review of OpenCode runner and routes
+- **Runner:** safe to keep as WIP, stays disabled (D-034). Delete and hard-link fixes verified (escape 49/49, functional 12/12). Open: write creates before checking (medium), child can escape the job before assignment (medium), caps fail open (medium), CPU check never fires (low).
+- **Routes: NOT SAFE, not committed.** Critical: a tap proof passes any approval including PIN-protected T3 (ApplyProof returns early); caller identity, device kind and trust are client-supplied (any token starting with owner is the owner). High: two parallel approves both mint a grant (no compare-and-swap); PIN lockout is per approval so guesses reset. Medium: idempotency key not tied to caller or body, caches errors, unbounded; grants are random tokens, not ECDSA-signed, not bound to tool args, not single-use; a wrong nonce cancels any approval.
+- **Action:** OpenCode fix jobs queued with a failing test per finding (PIN method check, atomic decide, per-owner lockout, idempotency); Claude owns real token and device validation and ECDSA grants. Nothing in the routes is committed until a re-review passes. Lesson: approval code written by a builder is reviewed before it is built on.
+- **Applied in:** `tools/opencode/queue.mjs`, `lessons.md`.
+
+## D-037 · 2026-11-28 · Real MVP on a no-package stack; keys at the end
+- **Decided by:** owner ("I want a real product MVP"; "take recommended"; "you do all the things, keys I will do at the end"); orchestrator
+- **Approval status:** the exact package approval ("approve deps") was not given and the safety check twice refused to treat "proceed" or "take recommended" as that approval. So no packages are installed and approved-deps.md is unchanged. Owner can still type "approve deps" to allow React and the test tools later.
+- **What:** build the real MVP with plain HttpClient model providers (Groq, Gemini), the .NET shared framework, a plain-JavaScript PWA front end, and console tests. Plan: `docs/orchestrator/REAL-MVP-PLAN.md`. The owner sets `GROQ_API_KEY` and `GEMINI_API_KEY` as environment variables at the end; agents never read them; all tests use mocks.
+- **Applied in:** `REAL-MVP-PLAN.md`, `tools/opencode/queue.mjs`.
+
+## D-036 · 2026-11-28 · OpenCode gets small jobs continuously
+- **Decided by:** owner ("why are you giving hard tasks to OpenCode where it gets stuck; make it generate code continuously; replan the assignment"); orchestrator
+- **What:** The mock server was one 15-mechanic job and stalled for 40 minutes with 3 of 7 tests passing. Rule: one goal, at most 3 files, one acceptance command. The dispatcher now expands a bare ticket id into branch, worktree, prompt and acceptance, has OpenCode write the tests first from the ticket table, runs up to 3 sessions in parallel when memory allows, and the mock server is four one-test micro-jobs. Plan: `docs/orchestrator/OPENCODE-PLAN.md`.
+- **Applied in:** `tools/opencode/{dispatch,oc,dotnet-gate,queue}.mjs`, `docs/orchestrator/OPENCODE-PLAN.md`, `lessons.md`.
+
+## D-035 · 2026-11-28 · OpenCode dispatcher: parallel sessions that are checked and re-prompted automatically
+- **Decided by:** owner ("leverage OpenCode at max, multiple sessions, check the next command when it stops; I told Sonnet this and it did not work; audit and update"); orchestrator
+- **Audit (why it did not work):** the rules existed only as text; OpenCode runs were launched detached from bash and died (uv_spawn error, an OpenCode server error) or were killed when the Claude session ended; nothing checked a stopped session, so the owner had to type "commit".
+- **What:** `tools/opencode/dispatch.mjs` + `queue.json` + `run-dispatcher.bat`: headless `opencode run --format json`, 2 in parallel, session id kept so fixes go back into the same session, gate = scope check + acceptance command, auto commit and push of non-sensitive feature branches, `awaiting-claude-review` for sensitive jobs, `needs-claude` after 3 rounds, resumable state on disk. Handoff for the next model: `docs/orchestrator/HANDOFF.md`.
+- **Applied in:** `tools/opencode/`, `docs/OPENCODE-GUIDELINES.md` section 13, `docs/orchestrator/HANDOFF.md`, `lessons.md`.
+
+## D-034 · 2026-11-28 · The lite runner is NOT a sandbox; agent-written code needs confirmation
+- **Decided by:** orchestrator, after an independent security re-review (security-reviewer, 85k tokens) of the runner that OpenCode hardened
+- **Finding (CRITICAL):** the allowed binaries (node, npm, dotnet, python, pytest) run any code the agent writes, with the owner's rights and real network access. `fs.write evil.js` then `shell.run node evil.js` are both T1 (automatic), so injected content can read `~/.ssh` or the v1 repo and send it out. The 49/49 escape suite does not cover this; path jailing cannot stop code that runs.
+- **Rules adopted:** (1) The runner is **not enabled** and not described as a sandbox until real OS isolation exists (Docker/AppContainer plus a per-job firewall rule: gate 6, W3). (2) Until then, running any file the agent wrote (`shell.run`, `test.run` of new scripts, `npm run`, `dotnet build`) is **T2: needs confirmation**, and `test.run` accepts only the project's confirmed test command. (3) Passing a self-written escape suite is not a security result; a independent review is. (4) A builder's claim that findings are fixed is checked by re-review before it is repeated.
+- **Still open (from the review):** delete checks the handle then deletes by path; CreateNew before the check; reads have no handle check; hardlinks not detected; descendants survive on Linux and a fast spawn escapes the job; secrets split across a long line with no newline are not masked and an unterminated BEGIN block grows without limit; `git show HEAD:.env` reads committed secrets; NUGET_PACKAGES points at the real user cache; no CPU, memory or process limits. These become a W1 fix ticket for the runner (sensitive, Claude reviews every change).
+- **State:** committed on `feature/jv-w1-l3-runner` as work in progress, report corrected. Contract change needed: approvals-policy.md must list agent-written code execution as T2 (architect, next contract pass).
+- **Applied in:** `feature/jv-w1-l3-runner` REPORT.md and commit message, this log.
+
+## D-033 · 2026-11-28 · OpenCode is the default builder; token budget; sensitive work stays with Claude
+- **Decided by:** owner ("OpenCode is working free of cost, Qwen failed; write the rules and paths so it does not make mistakes; do not run unnecessary agents, it kills the tokens; sensitive info controlled by you; keep updating your memory"); orchestrator
+- **What:** (1) OpenCode builds every non-sensitive ticket; Qwen only one tiny pure function; Claude writes contracts, acceptance tests and all sensitive code (policy, runner, auth, approvals, redaction, secrets, packages) and reviews. (2) New free review gate `tools/opencode/oc.mjs` (`prompt` and `check`): builds the builder prompt with allowed and forbidden paths and rejects files outside the ticket, forbidden paths, edited tests, files over 300 lines, `!important`, manifest changes and secret-looking text. Tested on a clean and a bad change. (3) Agent budget: max 3 agents at once, none for work a script can do. (4) All five parallel agents died on the 5-hour limit; their saved work is in the worktrees (runner 49/49 escape suite uncommitted with 3 open high findings; routes uncommitted; policy engine uncommitted; contract-gaps edits uncommitted; mock server not started).
+- **Not done:** no OpenCode output has been reviewed yet because none was visible to me; the owner points me to the branch or worktree.
+- **Applied in:** `CLAUDE.md` rule 13, `docs/OPENCODE-GUIDELINES.md` section 12, `docs/WORKFLOW.md`, `docs/orchestrator/lessons.md`, `tools/opencode/oc.mjs`.
+
+## D-032 · 2026-11-28 · Runner escape suite runs; security gate still open
+- **Decided by:** orchestrator (resume of unblocked W1 work)
+- **What:** The lite runner worktree had an uncommitted console test suite with no entry point. Added one and fixed the Windows junction fixture; the escape suite now runs 49/49 green. Applied first-round hardening for command-argument rewrite (`..` and attached option values denied, child receives resolved paths), npm lifecycle scripts, list/cwd path classes, secret path segments, and long paths. Independent security review found three remaining high items: handle-based real-path recheck on write/delete (TOCTOU), killing descendants when the parent exits early, and secrets split across output chunks. Per D-030 the runner stays uncommitted and is **not** marked security-reviewed until those are fixed or the owner accepts them as documented lite-sandbox limitations for the owner-only MVP. Details and question in `.worktrees/jarvis2.0webapi-w1-l3-runner/REPORT.md`.
+- **Applied in:** `jarvis2.0webapi-w1-l3-runner` worktree (uncommitted).
+
+## D-031 · 2026-11-28 · Few, big PRs because of free hosting limits
+- **Decided by:** owner ("Vercel and Render free tiers have limited runs; increase the changes per PR; update the rules")
+- **What:** Feature branches stay one per task but are merged locally into the wave branch and are not PRs. One large PR per repo per milestone (MVP, each W3 track, W4). Hosting must not build feature branches: devops configures Vercel `ignoreCommand`, Netlify `ignore`, Render branch filter and `autoDeploy` off, and CI skips docs-only changes. Run build, tests and limits locally before the PR. The 300-line rule still applies per file. Replaces the one-PR-per-lane note in the W1 ticket README. Merge still needs the owner saying "merge" for the PR number.
+- **Applied in:** `CLAUDE.md` rule 12, `docs/WORKFLOW.md` section 5.
+
+## D-030 · 2026-11-28 · Learning update after the first parallel wave
+- **Decided by:** owner ("update your learning"); orchestrator
+- **What:** Seven lessons added to `docs/orchestrator/lessons.md` and five rules added to `docs/WORKFLOW.md` section 5: security review before commit, 4-agent cap, Edit/Write only for code, only named approvals count, shells for committing agents. Trigger: the security review found a ReDoS and card leaks in code that had passed all its tests; the code review found CI that would fail every PR; Qwen output was half unusable; five parallel agents ran the machine out of memory.
+- **Applied in:** `docs/orchestrator/lessons.md`, `docs/WORKFLOW.md`.
+
+## D-029 · 2026-11-28 · One branch per piece of work; do not stop on a partial gate
+- **Decided by:** owner ("why only one branch? why stop after small work?"); orchestrator admits both were its fault
+- **What:** W0 contracts, design, docs and tools were committed straight onto the wave branch `feature/jv-mvp`, and the pipeline stopped after two agents because package approval was open, although only installs depend on it. New rules: one branch and worktree per task (CLAUDE.md rule 3 updated, WORKFLOW.md section 5), the wave branch only receives merged feature branches, and a closed gate blocks only the steps that need it.
+- **Not rewritten:** the existing commits on `feature/jv-mvp` stay (no history rewrite); from now on new work goes on topic branches. Running now: `feature/jv-w0-tickets`, `feature/jv-w0-ci` (both repos), `feature/jv-w0-orch`.
+- **Applied in:** `CLAUDE.md`, `docs/WORKFLOW.md`.
 
 ## D-028 · 2026-11-28 · Pipeline mode and Qwen's task list
 - **Decided by:** owner ("plan the tasks Qwen can do, or you decide"; "a planned flow like n8n so you don't stop after each task"); orchestrator chose the task list
