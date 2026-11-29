@@ -2,6 +2,17 @@
 
 Newest first. Format and rules: [README.md](README.md).
 
+## D-043 · 2026-11-29 · MVP milestone assembled and verified
+- **Branches:** `feature/jv-mvp-milestone` in both repos, cut from `feature/jv-mvp` (which carries a parallel session's commit; its D-029 was renumbered D-029b at merge). API: 131 tests green (Api 44, AgentLoop 39, MockServer 7, Providers 27, Live providers 14), build with 0 warnings, limits check ok. Web: 66 vitest and 164 node tests, build ok, limits ok, clean lockfile install.
+- **Test runners split in the web repo:** node:test helpers and vitest tests cannot share one vitest run (it broke every suite); `npm test` now runs both.
+- **Added this round:** fs.write (T2) behind the approval card with 5 end-to-end tests (approve writes; deny never starts the tool; a wrong nonce cannot approve; the jail holds after approval; stop cancels a waiting run and reaches the client). Web login (owner token, device id, no trust claims). Installable PWA whose service worker never touches the API or the live connection. Configurable CORS origins (no wildcard). Container image file, render.yaml and vercel.json that build only main, devlop01 and pull requests.
+- **Not done:** the plain-JavaScript demo and five OpenCode web jobs (chips, markdown answers, layouts, voice playback queue, work drawer) produced nothing and are parked; four pure C# helpers not written; runner fixes (write race, fail-open limits, Linux); no database; the image build is untested (that tool is off on this machine); no real model call (no keys); screenshots and device checks are the owner's.
+- **Owner end review (rule 15):** decisions 1-6 defaults, the 21 packages, missing @types packages, keys, ownership gaps, policy.json owner-only, ECDSA, fonts and mode colours, hosting accounts, the PRs and merge, deploy.
+- **Applied in:** `feature/jv-mvp-milestone` (both repos), `docs/RUNNING.md`.
+
+## D-042 · 2026-11-29 · J3 done: one product API (secured routes + agent loop + live providers)
+- Recorded on `feature/jv-w0-orch`; see that branch for the full text.
+
 ## D-029b · 2026-11-28 · Recovery of failed OpenCode jobs (written by a parallel session; renumbered at merge)
 - **Decided by:** owner ("proceed with pending changes, complete development activity"); orchestrator
 - **What:** Added `docs/orchestrator/lessons.md` and a verification section in `docs/WORKFLOW.md`. Fixed `tools/opencode/dotnet-gate.mjs` to build both the solution/project and the exact test project, and to match test names instead of failure text. Created `tools/opencode/STOP` before editing dispatcher state manually. Fixed `rt-git-secrets` to build `src/Jarvis.Runner/Jarvis.Runner.csproj` rather than the absent `Jarvis.sln`. Expanded that job's allowed files to include `ShellTools.cs` because shell git invocation also leaked secrets.
