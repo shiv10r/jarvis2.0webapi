@@ -75,7 +75,7 @@ internal static class SecurityFixTests
 
         Check.True(store.PinLocked("usr_owner", "dev_lock_a", out var retryAfter), "owner device locks");
         Check.True(retryAfter > 0, "Retry-After is positive");
-        Check.True(!store.PinLocked("usr_owner", "dev_lock_b", out _), "other device is not locked");
+        Check.True(store.PinLocked("usr_owner", "dev_lock_b", out _), "a fresh device id does not reset the owner's lockout");
         Check.True(!store.PinLocked("usr_other", "dev_lock_a", out _), "other owner is not locked");
 
         now = now.AddMinutes(15);

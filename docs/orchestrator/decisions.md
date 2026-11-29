@@ -2,6 +2,11 @@
 
 Newest first. Format and rules: [README.md](README.md).
 
+## D-045 · 2026-11-29 · Device secrets and per-owner PIN lockout (closes two D-044 follow-ups)
+- **What:** `Jarvis:TrustedDevices` entries may carry a secret (`id:kind:secret`). Such a device is trusted only when the request sends the same secret in `X-Device-Secret` (constant-time compare); knowing the device id is no longer enough to claim a desktop. The PIN lockout is now keyed per owner, not per owner and device id, so rotating the client-chosen device id cannot reset the counter.
+- **Tests:** three new device-secret cases in `CallerTests`; lockout test now asserts a fresh device id stays locked. Entries without a secret still work (documented as weaker).
+- **Applied in:** `Caller.cs`, `ApprovalStore.cs`, `docs/RUNNING.md`.
+
 ## D-044 · 2026-11-29 · Independent security review of the sensitive code I wrote; all findings fixed
 - **Reviewer verdict on the first milestone:** not safe to merge as a deployable owner-only MVP until the High was fixed. **High:** run data (transcript, tool excerpts, approval nonces) could be read, and the live stream joined, with only a run id and no token, because the read routes and the hub never checked the caller. **Fixed:** Get, Events and JoinRun need a valid caller who may see that run (the owner role sees all; others only their own; "not found" and "not yours" answer identically); the hub refuses the connection without a caller; the token for a browser WebSocket is accepted from `?access_token=` on the hub path only; list is owner-only; stop respects ownership. 6 new tests on a server configured like a real deployment.
 - **Medium, fixed:** ReDoS in the offline brain (1 s at 2,000 spaces, 2.7 s at 8,000): request text capped at 4,000 characters, patterns moved to the non-backtracking engine with a 250 ms limit; 80,000-space inputs now finish under 1.5 s. Windows 8.3 short names (`ENV~1` read `.env`): any `~digit` segment refused. Incomplete device list (com0 to com9, lpt0 to lpt9, superscripts, conin$, conout$, clock$): completed. Credential folders (.ssh, .aws, .azure, .gnupg, .kube, .docker, .config) protected for read, write, list and search; search capped at depth 8 and 20 MB. Demo callers: runs get no tools, list is owner-only, stop and read respect ownership.

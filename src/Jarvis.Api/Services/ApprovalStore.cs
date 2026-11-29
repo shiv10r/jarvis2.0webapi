@@ -232,7 +232,8 @@ public sealed class ApprovalStore
 
     private ApprovalRecord? Snapshot(string id) => _items.TryGetValue(id, out var e) ? Snapshot(e) : null;
 
-    private static string PinKey(string ownerId, string deviceId) => ownerId + "|" + deviceId;
+    // The lockout is per owner. A device id is chosen by the client, so keying on it would let an attacker rotate ids to reset the counter.
+    private static string PinKey(string ownerId, string deviceId) => ownerId;
 
     private static byte[] Hash(string value, byte[] salt)
     {

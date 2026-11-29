@@ -16,7 +16,7 @@ Set these as environment variables where the API runs, then restart it: `GROQ_AP
 
 ## Sign in (needed outside the local demo mode)
 Local mode (the default, `Jarvis__Environment` unset) accepts requests without a token so you can try it. For anything reachable from the internet set:
-- `Jarvis__Environment=production`, `Jarvis__OwnerToken=<long random string>`, `Jarvis__TrustedDevices=laptop1:desktop;phone1:phone`, `Jarvis__AllowedOrigins=<your web app address>`.
+- `Jarvis__Environment=production`, `Jarvis__OwnerToken=<long random string>`, `Jarvis__TrustedDevices=laptop1:desktop:<device secret>;phone1:phone:<device secret>` (the device sends the secret in `X-Device-Secret`; without it the device is an untrusted phone), `Jarvis__AllowedOrigins=<your web app address>`.
 - In the web app press **Sign in** and paste the same token. The browser sends it with a device id; trust comes only from the server's list.
 
 ## Checks (all green at the time of writing)

@@ -9,13 +9,14 @@ internal static class CallerTests
 {
     private const string Owner = "owner-token-9f3a7c1e";
 
-    private static Caller? Call(Dictionary<string, string?> cfg, string? token, string? deviceId = null, string? kindHeader = null, string? trustedHeader = null)
+    private static Caller? Call(Dictionary<string, string?> cfg, string? token, string? deviceId = null, string? kindHeader = null, string? trustedHeader = null, string? secret = null)
     {
         var ctx = new DefaultHttpContext();
         if (token is not null) ctx.Request.Headers.Authorization = "Bearer " + token;
         if (deviceId is not null) ctx.Request.Headers["X-Device-Id"] = deviceId;
         if (kindHeader is not null) ctx.Request.Headers["X-Device-Kind"] = kindHeader;
         if (trustedHeader is not null) ctx.Request.Headers["X-Device-Trusted"] = trustedHeader;
+        if (secret is not null) ctx.Request.Headers["X-Device-Secret"] = secret;
         return Caller.From(ctx, new ConfigurationBuilder().AddInMemoryCollection(cfg).Build());
     }
 
@@ -37,6 +38,11 @@ internal static class CallerTests
         var spoof = Call(live, Owner, "phone1", kindHeader: "desktop")!;
         Check.True(spoof.DeviceKind == "phone" && !spoof.AllowedModes.Contains("owner"), "a phone cannot claim to be a desktop to reach owner mode");
         Check.True(Call(live, Owner, null)!.Trusted == false, "no device id means untrusted");
+
+        var secured = new Dictionary<string, string?>(live) { ["Jarvis:TrustedDevices"] = "laptop1:desktop:s3cret-abc;phone1:phone" };
+        Check.True(Call(secured, Owner, "laptop1") is { Trusted: false, DeviceKind: "phone" }, "a device with a secret is untrusted without it");
+        Check.True(Call(secured, Owner, "laptop1", secret: "wrong") is { Trusted: false }, "a wrong device secret is untrusted");
+        Check.True(Call(secured, Owner, "laptop1", secret: "s3cret-abc") is { Trusted: true, DeviceKind: "desktop" }, "the right device secret is trusted as desktop");
 
         var withDemo = new Dictionary<string, string?>(live) { ["Jarvis:DemoToken"] = "demo-public" };
         Check.True(Call(withDemo, "demo-public") is { IsDemo: true, Trusted: false }, "the demo token is demo, never trusted");
