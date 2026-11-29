@@ -34,6 +34,7 @@ var routeTests = new (string Name, Func<HttpClient, string, IServiceProvider, Ta
     ("PIN approval cannot be approved by tap", SecurityFixTests.PinMethodCannotUseTap),
     ("allowed web origins come from configuration and never a wildcard", (_, _, _) => CorsTests.Run()),
     ("caller identity is checked, not claimed", (_, _, _) => CallerTests.Run()),
+    ("grants are signed and bound to tool and arguments", (_, _, _) => GrantVerifyTests.Run()),
     ("a wrong nonce does not cancel the approval", SecurityFixTests.WrongNonceDoesNotCancelTheApproval),
     ("parallel approvals mint exactly one grant", SecurityFixTests.ParallelApprovalsMintOneGrant),
     ("PIN lockout is per owner device and clock driven", (_, _, _) => SecurityFixTests.PinLockoutIsPerOwnerDeviceAndClockDriven()),

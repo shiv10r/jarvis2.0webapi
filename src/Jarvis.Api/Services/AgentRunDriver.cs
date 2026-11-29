@@ -107,7 +107,8 @@ public sealed partial class AgentRunDriver(RunStore store, IHubContext<AgentHub>
             rec.Title, rec.Spoken, rec.Preview, rec.DryRun, rec.ExpiresAt, rec.AllowedDevices, rec.Remaining));
         Send(runId, "voice.state", new VoiceStateData("needs_confirm", rec.Id));
         var final = await approvals.WaitAsync(rec.Id, ct);
-        var approved = final == "approved";
+        // An approval is not enough on its own: the signed, single-use grant must also match this exact tool and these exact arguments.
+        var approved = final == "approved" && approvals.VerifyGrant(rec.Id, ask.Name, ask.ArgsJson);
         Send(runId, "approval.resolved", new ApprovalResolvedData(rec.Id, final, approved ? "tap" : null, null));
         return approved;
     }

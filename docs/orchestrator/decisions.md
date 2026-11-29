@@ -2,6 +2,12 @@
 
 Newest first. Format and rules: [README.md](README.md).
 
+## D-046 · 2026-11-29 · Approvals now mint real ECDSA grants, and the driver verifies them before a tool runs
+- **What:** `ApprovalStore.MintGrant` signs a P-256 grant bound to the tool, the canonical argument hash and the deciding device (it was a random string). `AgentRunDriver` runs a tool only if the approval is approved AND `VerifyGrant` passes for the exact tool and arguments it is about to run; the grant is single-use and expires in 5 minutes.
+- **Tests:** `GrantVerifyTests` (signed token, key order does not matter, single use, different args or tool refused, unknown approval refused); the existing approve/deny/wrong-nonce/escape write tests still pass.
+- **Limits:** the check is in the API process; the runner-side check (public key only) comes with the runner.
+- **Applied in:** `ApprovalStore.cs`, `AgentRunDriver.cs`, `ApprovalEndpoints.cs`.
+
 ## D-045 · 2026-11-29 · Device secrets and per-owner PIN lockout (closes two D-044 follow-ups)
 - **What:** `Jarvis:TrustedDevices` entries may carry a secret (`id:kind:secret`). Such a device is trusted only when the request sends the same secret in `X-Device-Secret` (constant-time compare); knowing the device id is no longer enough to claim a desktop. The PIN lockout is now keyed per owner, not per owner and device id, so rotating the client-chosen device id cannot reset the counter.
 - **Tests:** three new device-secret cases in `CallerTests`; lockout test now asserts a fresh device id stays locked. Entries without a secret still work (documented as weaker).
