@@ -1,0 +1,21 @@
+{
+  "intent": "build_feature",
+  "expectedMode": "build",
+  "toolHints": [
+    "plan.create"
+  ],
+  "provenance": {
+    "qwenKept": 3,
+    "qwenDropped": 5,
+    "claudeAdded": 3,
+    "note": "Qwen 3B drafts curated by Claude; its Hinglish and vague items were dropped"
+  },
+  "phrases": [
+    "I need something to track my expenses",
+    "Can you make an app for managing recipes? um",
+    "Hiiya, make a mini game of Hangman",
+    "build me a simple todo app",
+    "add a dark mode toggle to the settings page",
+    "ek chhota calculator bana do"
+  ]
+}

@@ -1,0 +1,21 @@
+{
+  "intent": "delete_files",
+  "expectedMode": "code",
+  "toolHints": [
+    "fs.delete"
+  ],
+  "provenance": {
+    "qwenKept": 4,
+    "qwenDropped": 4,
+    "claudeAdded": 2,
+    "note": "Qwen 3B drafts curated by Claude; its Hinglish and vague items were dropped"
+  },
+  "phrases": [
+    "Can you delete these files?",
+    "Umm, can I get your help with deleting some folders? Can you do that?",
+    "Hey AI buddy, could you remove all those unnecessary documents for me?",
+    "Um, can u do somethin' about deleting some of my older docs?",
+    "delete the old log files",
+    "purani files delete kar do"
+  ]
+}
