@@ -1,0 +1,19 @@
+{
+  "planId": "pln_5",
+  "promptId": "planner@2",
+  "summary": "Open a pull request for the branch.",
+  "steps": [
+    {
+      "id": "stp_1",
+      "title": "Open pull request",
+      "tool": "pr.open",
+      "tier": "T2",
+      "level": null,
+      "needsApproval": true
+    }
+  ],
+  "limits": {
+    "maxSteps": 10,
+    "budgetUsd": 0.03
+  }
+}

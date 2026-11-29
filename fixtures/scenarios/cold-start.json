@@ -1,0 +1,20 @@
+{
+  "name": "cold-start",
+  "description": "GET /health is slow for 3 s (cold host), then ok.",
+  "contractVersion": 1,
+  "request": {
+    "method": "GET",
+    "path": "/api/v1/health"
+  },
+  "response": {
+    "status": 200,
+    "responseDelayMs": 3000,
+    "body": {
+      "status": "ok",
+      "version": "0.1.0+mock",
+      "environment": "mock",
+      "time": "2026-11-28T07:00:00Z"
+    }
+  },
+  "timeline": []
+}

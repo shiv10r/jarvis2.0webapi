@@ -1,0 +1,19 @@
+{
+  "planId": "pln_2",
+  "promptId": "planner@2",
+  "summary": "Run the production build.",
+  "steps": [
+    {
+      "id": "stp_1",
+      "title": "Run the build",
+      "tool": "build.run",
+      "tier": "T1",
+      "level": null,
+      "needsApproval": false
+    }
+  ],
+  "limits": {
+    "maxSteps": 20,
+    "budgetUsd": 0.05
+  }
+}

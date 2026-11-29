@@ -1,0 +1,29 @@
+{
+  "approvalId": "apr_7Q",
+  "callId": "tc_44",
+  "stepId": "stp_3",
+  "nonce": "n_51c0",
+  "kind": "tap_voice",
+  "tier": "T2",
+  "level": null,
+  "title": "Push branch jarvis/fix-login-test",
+  "spoken": "Ready to push the branch. Say confirm or tap.",
+  "preview": {
+    "kind": "git_push",
+    "remote": "origin",
+    "branch": "jarvis/fix-login-test",
+    "commits": 3,
+    "files": [
+      "src/login.ts",
+      "src/login.test.ts"
+    ]
+  },
+  "dryRun": null,
+  "expiresAt": "2026-11-28T07:17:02Z",
+  "allowedDevices": [
+    "any_trusted"
+  ],
+  "remaining": [
+    "confirm"
+  ]
+}

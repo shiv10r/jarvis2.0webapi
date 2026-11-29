@@ -1,0 +1,21 @@
+{
+  "intent": "owner_admin",
+  "expectedMode": "owner",
+  "toolHints": [
+    "owner.config"
+  ],
+  "provenance": {
+    "qwenKept": 0,
+    "qwenDropped": 8,
+    "claudeAdded": 6,
+    "note": "Qwen 3B drafts curated by Claude; its Hinglish and vague items were dropped"
+  },
+  "phrases": [
+    "change the approval level for pushing code",
+    "let my phone approve deletions",
+    "show me the permission settings",
+    "turn off the confirmation for file deletes",
+    "add a new trusted device",
+    "reset my pin"
+  ]
+}

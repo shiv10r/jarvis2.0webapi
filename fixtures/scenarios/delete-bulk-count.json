@@ -1,0 +1,353 @@
+{
+  "name": "delete-bulk-count",
+  "description": "tap_count delete: wrong spoken count gives 422 count_mismatch, the right count (42) continues.",
+  "contractVersion": 1,
+  "match": {
+    "textContains": [
+      "delete"
+    ]
+  },
+  "request": {
+    "method": "POST",
+    "path": "/api/v1/runs",
+    "headers": {
+      "X-Device-Id": "dev_ph1"
+    },
+    "body": {
+      "clientRequestId": "c0d1e2f3-0000-4000-8000-000000000001",
+      "projectId": "prj_web",
+      "mode": "code",
+      "input": {
+        "kind": "text",
+        "text": "delete everything in dist"
+      }
+    }
+  },
+  "response": {
+    "status": 202,
+    "body": {
+      "runId": "run_D1",
+      "status": "queued",
+      "mode": "code",
+      "hubGroup": "run:run_D1"
+    }
+  },
+  "timeline": [
+    {
+      "afterMs": 0,
+      "event": {
+        "type": "run.status",
+        "data": {
+          "status": "routing",
+          "mode": "code",
+          "projectId": "prj_web",
+          "reason": null
+        }
+      }
+    },
+    {
+      "afterMs": 100,
+      "event": {
+        "type": "route.result",
+        "data": {
+          "mode": "code",
+          "intent": "delete_files",
+          "confidence": 0.9,
+          "toolHints": [
+            "fs.list",
+            "fs.delete"
+          ],
+          "promptId": "router@3",
+          "model": "groq:llama-3.1-8b"
+        }
+      }
+    },
+    {
+      "afterMs": 200,
+      "event": {
+        "type": "plan.proposed",
+        "data": {
+          "$ref": "parts/plan-delete.json"
+        }
+      }
+    },
+    {
+      "afterMs": 100,
+      "event": {
+        "type": "plan.step.updated",
+        "data": {
+          "stepId": "stp_1",
+          "status": "succeeded",
+          "startedAt": "$now",
+          "endedAt": "$now",
+          "snapshot": null,
+          "error": null
+        }
+      }
+    },
+    {
+      "afterMs": 100,
+      "event": {
+        "type": "plan.step.updated",
+        "data": {
+          "stepId": "stp_2",
+          "status": "waiting_approval",
+          "startedAt": "$now",
+          "endedAt": null,
+          "snapshot": null,
+          "error": null
+        }
+      }
+    },
+    {
+      "afterMs": 0,
+      "event": {
+        "type": "tool.call",
+        "data": {
+          "callId": "tc_60",
+          "stepId": "stp_2",
+          "phase": "requested",
+          "tool": "fs.delete",
+          "tier": "T1",
+          "level": null,
+          "args": {
+            "projectId": "prj_web",
+            "path": "dist/",
+            "recursive": true
+          },
+          "origin": "model",
+          "parentAgentId": null
+        }
+      }
+    },
+    {
+      "afterMs": 0,
+      "event": {
+        "type": "tool.call",
+        "data": {
+          "callId": "tc_60",
+          "phase": "decided",
+          "decision": {
+            "outcome": "require_approval",
+            "rule": "delete.bulk.tap_count",
+            "approvalId": "apr_9D"
+          }
+        }
+      }
+    },
+    {
+      "afterMs": 0,
+      "event": {
+        "type": "approval.requested",
+        "data": {
+          "$ref": "parts/approval-delete-count.json"
+        }
+      }
+    },
+    {
+      "afterMs": 0,
+      "event": {
+        "type": "voice.state",
+        "data": {
+          "state": "needs_confirm",
+          "approvalId": "apr_9D"
+        }
+      }
+    },
+    {
+      "waitFor": "approval.decision",
+      "approvalId": "apr_9D",
+      "onApprove": "continue",
+      "onDeny": "branch:denied",
+      "onTimeoutMs": 120000,
+      "onTimeout": "branch:expired",
+      "rejects": [
+        {
+          "when": {
+            "spokenCount": {
+              "not": 42
+            }
+          },
+          "status": 422,
+          "code": "count_mismatch"
+        }
+      ]
+    },
+    {
+      "afterMs": 100,
+      "event": {
+        "type": "approval.resolved",
+        "data": {
+          "approvalId": "apr_9D",
+          "method": "$decision.method",
+          "deviceId": "$decision.deviceId",
+          "status": "approved"
+        }
+      }
+    },
+    {
+      "afterMs": 0,
+      "event": {
+        "type": "tool.call",
+        "data": {
+          "callId": "tc_60",
+          "phase": "started"
+        }
+      }
+    },
+    {
+      "afterMs": 200,
+      "event": {
+        "type": "tool.call",
+        "data": {
+          "callId": "tc_60",
+          "phase": "completed",
+          "ok": true,
+          "exitCode": 0,
+          "durationMs": 150,
+          "resultSummary": "deleted 42 files",
+          "truncated": false,
+          "auditId": "aud_930"
+        }
+      }
+    },
+    {
+      "afterMs": 0,
+      "event": {
+        "type": "plan.step.updated",
+        "data": {
+          "stepId": "stp_2",
+          "status": "succeeded",
+          "startedAt": "$now",
+          "endedAt": "$now",
+          "snapshot": {
+            "kind": "git",
+            "ref": "c3d4e5f"
+          },
+          "error": null
+        }
+      }
+    },
+    {
+      "afterMs": 200,
+      "event": {
+        "type": "reply.final",
+        "data": {
+          "messageId": "msg_2",
+          "spoken": "Deleted 42 files. Say undo to restore them.",
+          "markdown": "Deleted **42** files in `dist/`. Say \"undo that\" to restore.",
+          "citations": []
+        }
+      }
+    },
+    {
+      "afterMs": 0,
+      "event": {
+        "type": "run.status",
+        "data": {
+          "status": "succeeded",
+          "mode": "code",
+          "projectId": "prj_web",
+          "reason": null
+        }
+      }
+    }
+  ],
+  "branches": {
+    "denied": [
+      {
+        "afterMs": 0,
+        "event": {
+          "type": "approval.resolved",
+          "data": {
+            "approvalId": "apr_9D",
+            "method": "$decision.method",
+            "deviceId": "$decision.deviceId",
+            "status": "denied"
+          }
+        }
+      },
+      {
+        "afterMs": 0,
+        "event": {
+          "type": "plan.step.updated",
+          "data": {
+            "stepId": "stp_2",
+            "status": "skipped",
+            "startedAt": null,
+            "endedAt": "$now",
+            "snapshot": null,
+            "error": null
+          }
+        }
+      },
+      {
+        "afterMs": 300,
+        "event": {
+          "type": "reply.final",
+          "data": {
+            "messageId": "msg_2",
+            "spoken": "Nothing deleted.",
+            "markdown": "Delete **cancelled**.",
+            "citations": []
+          }
+        }
+      },
+      {
+        "afterMs": 0,
+        "event": {
+          "type": "run.status",
+          "data": {
+            "status": "succeeded",
+            "mode": "code",
+            "projectId": "prj_web",
+            "reason": null
+          }
+        }
+      }
+    ],
+    "expired": [
+      {
+        "afterMs": 0,
+        "event": {
+          "type": "approval.resolved",
+          "data": {
+            "approvalId": "apr_9D",
+            "status": "expired",
+            "method": null,
+            "deviceId": null
+          }
+        }
+      },
+      {
+        "afterMs": 0,
+        "event": {
+          "type": "plan.step.updated",
+          "data": {
+            "stepId": "stp_2",
+            "status": "failed",
+            "startedAt": "$now",
+            "endedAt": "$now",
+            "snapshot": null,
+            "error": {
+              "code": "approval_expired",
+              "message": "Approval expired before a decision."
+            }
+          }
+        }
+      },
+      {
+        "afterMs": 0,
+        "event": {
+          "type": "run.status",
+          "data": {
+            "status": "failed",
+            "mode": "code",
+            "projectId": "prj_web",
+            "reason": "approval_expired"
+          }
+        }
+      }
+    ]
+  }
+}

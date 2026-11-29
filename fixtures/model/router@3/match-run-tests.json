@@ -1,0 +1,5 @@
+{ "promptId": "router@3",
+  "match": { "inputContains": ["run the tests"] },
+  "response": { "kind": "tool_calls",
+    "toolCalls": [ { "name": "test.run", "args": { "command": "npm test" } } ],
+    "usage": { "inputTokens": 410, "outputTokens": 38, "latencyMs": 320, "firstTokenMs": 140 } } }
