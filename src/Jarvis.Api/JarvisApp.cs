@@ -49,6 +49,7 @@ public static class JarvisApp
 
     private static void UseIdempotency(this WebApplication app)
     {
+        const int maxBodyBytes = 1024 * 1024;
         app.Use(async (ctx, next) =>
         {
             var key = ctx.Request.Headers["Idempotency-Key"].ToString();
@@ -58,26 +59,81 @@ public static class JarvisApp
                 return;
             }
 
-            var cache = ctx.RequestServices.GetRequiredService<IdempotencyStore>();
-            var cacheKey = ctx.Request.Method + " " + ctx.Request.Path + " " + key + " " +
-                           ctx.Request.Headers["X-Device-Id"];
-            if (cache.TryGet(cacheKey, out var cached))
+            var config = ctx.RequestServices.GetRequiredService<IConfiguration>();
+            var caller = Caller.From(ctx, config);
+            if (caller is null)
             {
-                ctx.Response.StatusCode = cached.Status;
-                if (cached.ContentType is not null) ctx.Response.ContentType = cached.ContentType;
-                await ctx.Response.Body.WriteAsync(cached.Body);
+                await next();
                 return;
             }
 
-            var body = ctx.Response.Body;
-            using var buffer = new MemoryStream();
-            ctx.Response.Body = buffer;
-            try { await next(); }
-            finally { ctx.Response.Body = body; }
-            var bytes = buffer.ToArray();
-            cache.Put(cacheKey, new CachedResponse(ctx.Response.StatusCode, ctx.Response.ContentType, bytes));
-            if (bytes.Length > 0) await ctx.Response.Body.WriteAsync(bytes);
+            var body = await ReadBody(ctx.Request, maxBodyBytes);
+            if (body is null)
+            {
+                var tooLarge = Problems.Make(ctx, 413, "body_too_large", "Request body too large");
+                await tooLarge.ExecuteAsync(ctx);
+                return;
+            }
+
+            var bodyHash = IdempotencyStore.HashBody(body);
+            var cache = ctx.RequestServices.GetRequiredService<IdempotencyStore>();
+            var cacheKey = caller.UserId + " " + ctx.Request.Method + " " + ctx.Request.Path + " " + key;
+            var gate = cache.LockFor(cacheKey);
+            await gate.WaitAsync();
+            try
+            {
+                if (cache.HasDifferentBody(cacheKey, bodyHash))
+                {
+                    var problem = Problems.Unprocessable(ctx, "idempotency_key_reused",
+                        "Idempotency key was used with a different request body");
+                    await problem.ExecuteAsync(ctx);
+                    return;
+                }
+
+                cache.Observe(cacheKey, bodyHash);
+                if (cache.TryGet(cacheKey, bodyHash, out var cached))
+                {
+                    ctx.Response.StatusCode = cached.Status;
+                    if (cached.ContentType is not null) ctx.Response.ContentType = cached.ContentType;
+                    if (cached.RetryAfter is not null) ctx.Response.Headers.RetryAfter = cached.RetryAfter;
+                    await ctx.Response.Body.WriteAsync(cached.Body);
+                    return;
+                }
+
+                var original = ctx.Response.Body;
+                using var buffer = new MemoryStream();
+                ctx.Response.Body = buffer;
+                try { await next(); }
+                finally { ctx.Response.Body = original; }
+                var bytes = buffer.ToArray();
+                if (IdempotencyStore.IsCacheable(ctx.Response.StatusCode))
+                {
+                    var retryAfter = ctx.Response.Headers.RetryAfter.ToString();
+                    cache.Put(cacheKey, new CachedResponse(ctx.Response.StatusCode, ctx.Response.ContentType,
+                        bytes, bodyHash, string.IsNullOrEmpty(retryAfter) ? null : retryAfter));
+                }
+
+                if (bytes.Length > 0) await ctx.Response.Body.WriteAsync(bytes);
+            }
+            finally { gate.Release(); }
         });
+    }
+
+    private static async Task<byte[]?> ReadBody(HttpRequest request, int maxBytes)
+    {
+        using var buffer = new MemoryStream();
+        var chunk = new byte[8192];
+        int read;
+        while ((read = await request.Body.ReadAsync(chunk, 0, chunk.Length)) > 0)
+        {
+            if (buffer.Length + read > maxBytes) return null;
+            buffer.Write(chunk, 0, read);
+        }
+
+        var bytes = buffer.ToArray();
+        request.Body = new MemoryStream(bytes, writable: false);
+        request.ContentLength = bytes.Length;
+        return bytes;
     }
 
     private static bool IsMutation(string method) =>

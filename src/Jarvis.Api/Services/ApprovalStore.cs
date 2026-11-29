@@ -1,6 +1,7 @@
 using System.Collections.Concurrent;
 using System.Security.Cryptography;
 using System.Text;
+using System.Threading;
 using Jarvis.Contracts;
 
 namespace Jarvis.Api.Services;
@@ -16,20 +17,38 @@ public sealed class ApprovalStore
 {
     private sealed class Entry(ApprovalRecord record)
     {
+        public object Gate { get; } = new();
         public ApprovalRecord Record = record;
-        public int PinFailures;
-        public DateTimeOffset? PinLockUntil;
         public string? FirstDeviceId;
     }
 
-    private readonly ConcurrentDictionary<string, Entry> _items = new(StringComparer.Ordinal);
-    private readonly string? _pinHash;
-
-    public ApprovalStore(IConfiguration config)
+    private sealed class PinState
     {
-        var pin = config["Jarvis:OwnerPin"];
-        _pinHash = string.IsNullOrEmpty(pin) ? null : Hash(pin);
+        public int Failures;
+        public DateTimeOffset? LockUntil;
     }
+
+    private readonly ConcurrentDictionary<string, Entry> _items = new(StringComparer.Ordinal);
+    private readonly ConcurrentDictionary<string, PinState> _pinStates = new(StringComparer.Ordinal);
+    private readonly object _pinGate = new();
+    private readonly Func<DateTimeOffset> _now;
+    private readonly byte[]? _pinSalt;
+    private readonly byte[]? _pinHash;
+
+    public ApprovalStore(IConfiguration config, Func<DateTimeOffset>? clock = null)
+    {
+        _now = clock ?? (() => DateTimeOffset.UtcNow);
+        var pin = config["Jarvis:OwnerPin"];
+        if (!string.IsNullOrEmpty(pin))
+        {
+            _pinSalt = RandomNumberGenerator.GetBytes(16);
+            _pinHash = Hash(pin, _pinSalt);
+        }
+    }
+
+    private int _grantCount;
+
+    public int GrantCount => Volatile.Read(ref _grantCount);
 
     public ApprovalRecord Seed(string kind, string nonce, string? runId = null, int? dryRunCount = null,
         DateTimeOffset? expiresAt = null)
@@ -38,72 +57,152 @@ public sealed class ApprovalStore
             nonce, kind, kind.StartsWith("pin", StringComparison.Ordinal) ? "T3" : "T2", null,
             "Confirm " + kind, "Confirm", new Dictionary<string, object?> { ["kind"] = kind },
             dryRunCount is null ? null : new DryRun(dryRunCount.Value, [], false, "snapshot"),
-            expiresAt ?? DateTimeOffset.UtcNow.AddMinutes(2), ["any_trusted"], [], "pending");
+            expiresAt ?? _now().AddMinutes(2), ["any_trusted"], [], "pending");
         _items[record.Id] = new Entry(record);
         return record;
     }
 
-    public ApprovalRecord? Get(string id) => _items.TryGetValue(id, out var e) ? e.Record : null;
+    public ApprovalRecord? Get(string id) => Snapshot(id);
 
-    public ApprovalView? View(string id) => Get(id) is { } r ? ToView(r) : null;
+    public ApprovalView? View(string id) =>
+        Get(id) is { } r ? ToView(r.Status == "deciding" ? r with { Status = "pending" } : r) : null;
 
     public IReadOnlyList<ApprovalView> List(string? status)
     {
-        var now = DateTimeOffset.UtcNow;
+        var now = _now();
         foreach (var e in _items.Values)
         {
-            if (e.Record.Status == "pending" && e.Record.ExpiresAt <= now) e.Record = e.Record with { Status = "expired" };
+            lock (e.Gate)
+            {
+                if (e.Record.Status == "pending" && e.Record.ExpiresAt <= now)
+                    e.Record = e.Record with { Status = "expired" };
+            }
         }
 
-        return _items.Values.Select(e => e.Record)
-            .Where(r => status is null || r.Status == status)
-            .OrderByDescending(r => r.ExpiresAt)
-            .Select(ToView).ToList();
+        return _items.Values
+            .Select(e => Snapshot(e))
+            .Where(r => r is not null && r.Status != "deciding" && (status is null || r.Status == status))
+            .OrderByDescending(r => r!.ExpiresAt)
+            .Select(r => ToView(r!))
+            .ToList();
     }
 
-    public void SetStatus(string id, string status)
+    public bool TryBeginDecision(string id)
     {
-        if (_items.TryGetValue(id, out var e)) e.Record = e.Record with { Status = status };
+        if (!_items.TryGetValue(id, out var e)) return false;
+        lock (e.Gate)
+        {
+            if (e.Record.Status != "pending") return false;
+            e.Record = e.Record with { Status = "deciding" };
+            return true;
+        }
+    }
+
+    public void FinishDecision(string id, string status)
+    {
+        if (!_items.TryGetValue(id, out var e)) return;
+        lock (e.Gate)
+        {
+            if (e.Record.Status == "deciding") e.Record = e.Record with { Status = status };
+        }
+    }
+
+    public void ReleaseDecision(string id) => FinishDecision(id, "pending");
+
+    public bool IsExpired(string id)
+    {
+        if (!_items.TryGetValue(id, out var e)) return false;
+        lock (e.Gate) return e.Record.ExpiresAt <= _now();
+    }
+
+    public bool IsExpiredStatus(string id)
+    {
+        if (!_items.TryGetValue(id, out var e)) return false;
+        lock (e.Gate) return e.Record.Status == "expired" ||
+                               e.Record.Status == "deciding" && e.Record.ExpiresAt <= _now();
     }
 
     public void SetFirstDevice(string id, string deviceId)
     {
         if (!_items.TryGetValue(id, out var e)) return;
-        e.FirstDeviceId = deviceId;
-        e.Record = e.Record with { Remaining = ["second_device"] };
+        lock (e.Gate)
+        {
+            e.FirstDeviceId = deviceId;
+            e.Record = e.Record with { Remaining = ["second_device"] };
+        }
     }
 
-    public string? FirstDevice(string id) => _items.TryGetValue(id, out var e) ? e.FirstDeviceId : null;
+    public string? FirstDevice(string id)
+    {
+        if (!_items.TryGetValue(id, out var e)) return null;
+        lock (e.Gate) return e.FirstDeviceId;
+    }
 
     public bool VerifyPin(string? pin) =>
-        _pinHash is not null && pin is not null &&
-        CryptographicOperations.FixedTimeEquals(SHA256.HashData(Encoding.UTF8.GetBytes(pin)),
-            Convert.FromHexString(_pinHash));
+        _pinHash is not null && _pinSalt is not null && pin is not null &&
+        CryptographicOperations.FixedTimeEquals(Hash(pin, _pinSalt), _pinHash);
 
-    public bool PinLocked(string id, out int retryAfter)
+    public void ClearPinFailures(string ownerId, string deviceId)
+    {
+        lock (_pinGate) _pinStates.TryRemove(PinKey(ownerId, deviceId), out _);
+    }
+
+    public bool PinLocked(string ownerId, string deviceId, out int retryAfter)
     {
         retryAfter = 0;
-        if (!_items.TryGetValue(id, out var e) || e.PinLockUntil is not { } until) return false;
-        var left = until - DateTimeOffset.UtcNow;
-        if (left <= TimeSpan.Zero) { e.PinLockUntil = null; e.PinFailures = 0; return false; }
-        retryAfter = (int)Math.Ceiling(left.TotalSeconds);
-        return true;
+        var key = PinKey(ownerId, deviceId);
+        lock (_pinGate)
+        {
+            if (!_pinStates.TryGetValue(key, out var state) || state.LockUntil is not { } until) return false;
+            var left = until - _now();
+            if (left <= TimeSpan.Zero)
+            {
+                _pinStates.TryRemove(key, out _);
+                return false;
+            }
+
+            retryAfter = (int)Math.Ceiling(left.TotalSeconds);
+            return true;
+        }
     }
 
-    public int RecordPinFailure(string id)
+    public int RecordPinFailure(string ownerId, string deviceId)
     {
-        if (!_items.TryGetValue(id, out var e)) return 0;
-        e.PinFailures++;
-        if (e.PinFailures >= 3) e.PinLockUntil = DateTimeOffset.UtcNow.AddMinutes(15);
-        return e.PinFailures;
+        var key = PinKey(ownerId, deviceId);
+        lock (_pinGate)
+        {
+            var state = _pinStates.GetOrAdd(key, _ => new PinState());
+            state.Failures++;
+            if (state.Failures >= 3) state.LockUntil = _now().AddMinutes(15);
+            return state.Failures;
+        }
     }
 
-    public Grant MintGrant(ApprovalRecord record) =>
-        new(Ids.New("grt"), Secrets.Token("grt"), DateTimeOffset.UtcNow.AddMinutes(5), record.RunId, record.CallId);
+    public Grant MintGrant(ApprovalRecord record)
+    {
+        Interlocked.Increment(ref _grantCount);
+        return new Grant(Ids.New("grt"), Secrets.Token("grt"), _now().AddMinutes(5), record.RunId, record.CallId);
+    }
+
+    private ApprovalRecord? Snapshot(Entry entry)
+    {
+        lock (entry.Gate) return entry.Record;
+    }
+
+    private ApprovalRecord? Snapshot(string id) => _items.TryGetValue(id, out var e) ? Snapshot(e) : null;
+
+    private static string PinKey(string ownerId, string deviceId) => ownerId + "|" + deviceId;
+
+    private static byte[] Hash(string value, byte[] salt)
+    {
+        var bytes = Encoding.UTF8.GetBytes(value);
+        var input = new byte[salt.Length + bytes.Length];
+        Buffer.BlockCopy(salt, 0, input, 0, salt.Length);
+        Buffer.BlockCopy(bytes, 0, input, salt.Length, bytes.Length);
+        return SHA256.HashData(input);
+    }
 
     private static ApprovalView ToView(ApprovalRecord r) =>
         new(r.Id, r.RunId, r.CallId, r.StepId, r.Nonce, r.Kind, r.Tier, r.Level, r.Title, r.Spoken, r.Preview,
             r.DryRun, r.ExpiresAt, r.AllowedDevices, r.Remaining, r.Status);
-
-    private static string Hash(string value) => Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(value)));
 }

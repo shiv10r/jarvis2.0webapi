@@ -52,7 +52,8 @@ internal static class ApprovalTests
         using var changedDoc = await ApiAssert.Problem(changedRes, 409, "conflict");
         using var after = await http.GetAsync("/api/v1/approvals/" + changed.Id);
         using var afterDoc = await ApiAssert.ReadJson(after, 200);
-        Check.Equal("cancelled", ApiAssert.Get(afterDoc.RootElement, "status").GetString(), "preview changed status");
+        // Security review D-038: a wrong nonce must not void the approval (any token holder could cancel others' requests). It stays pending.
+        Check.Equal("pending", ApiAssert.Get(afterDoc.RootElement, "status").GetString(), "preview changed leaves the approval pending");
 
         var denied = store.Seed("tap", "n_deny_1");
         using var denyRes = await Decide(http, denied.Id, "deny", denied.Nonce, new { method = "tap" });
