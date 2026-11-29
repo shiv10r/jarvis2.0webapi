@@ -1,0 +1,19 @@
+{
+  "planId": "pln_4",
+  "promptId": "planner@2",
+  "summary": "Read one file on the host.",
+  "steps": [
+    {
+      "id": "stp_1",
+      "title": "Read host file",
+      "tool": "host.read",
+      "tier": "T3",
+      "level": null,
+      "needsApproval": true
+    }
+  ],
+  "limits": {
+    "maxSteps": 5,
+    "budgetUsd": 0.02
+  }
+}

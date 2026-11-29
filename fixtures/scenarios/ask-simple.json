@@ -1,0 +1,168 @@
+{
+  "name": "ask-simple",
+  "description": "Ask mode, T0 only, spoken reply, no runner.",
+  "contractVersion": 1,
+  "match": {
+    "textContains": [
+      "what is",
+      "explain",
+      "how does"
+    ]
+  },
+  "request": {
+    "method": "POST",
+    "path": "/api/v1/runs",
+    "headers": {
+      "X-Device-Id": "dev_ph1"
+    },
+    "body": {
+      "clientRequestId": "c0d1e2f3-0000-4000-8000-000000000001",
+      "projectId": "prj_web",
+      "mode": "ask",
+      "input": {
+        "kind": "text",
+        "text": "what is a git rebase"
+      }
+    }
+  },
+  "response": {
+    "status": 202,
+    "body": {
+      "runId": "run_A1",
+      "status": "queued",
+      "mode": "ask",
+      "hubGroup": "run:run_A1"
+    }
+  },
+  "timeline": [
+    {
+      "afterMs": 0,
+      "event": {
+        "type": "run.status",
+        "data": {
+          "status": "routing",
+          "mode": "ask",
+          "projectId": "prj_web",
+          "reason": null
+        }
+      }
+    },
+    {
+      "afterMs": 150,
+      "event": {
+        "type": "voice.state",
+        "data": {
+          "state": "thinking",
+          "approvalId": null
+        }
+      }
+    },
+    {
+      "afterMs": 100,
+      "event": {
+        "type": "route.result",
+        "data": {
+          "mode": "ask",
+          "intent": "general_question",
+          "confidence": 0.97,
+          "toolHints": [],
+          "promptId": "router@3",
+          "model": "groq:llama-3.1-8b"
+        }
+      }
+    },
+    {
+      "afterMs": 50,
+      "event": {
+        "type": "run.status",
+        "data": {
+          "status": "running",
+          "mode": "ask",
+          "projectId": "prj_web",
+          "reason": null
+        }
+      }
+    },
+    {
+      "afterMs": 200,
+      "event": {
+        "type": "reply.delta",
+        "data": {
+          "messageId": "msg_1",
+          "text": "A rebase replays your commits "
+        }
+      }
+    },
+    {
+      "afterMs": 150,
+      "event": {
+        "type": "reply.delta",
+        "data": {
+          "messageId": "msg_1",
+          "text": "on top of another branch."
+        }
+      }
+    },
+    {
+      "afterMs": 0,
+      "event": {
+        "type": "voice.state",
+        "data": {
+          "state": "speaking",
+          "approvalId": null
+        }
+      }
+    },
+    {
+      "afterMs": 100,
+      "event": {
+        "type": "reply.final",
+        "data": {
+          "messageId": "msg_1",
+          "spoken": "A rebase replays your commits on top of another branch, giving a straight history.",
+          "markdown": "**Rebase** replays your commits on top of another branch, giving a straight history.",
+          "citations": []
+        }
+      }
+    },
+    {
+      "afterMs": 0,
+      "event": {
+        "type": "usage",
+        "data": {
+          "provider": "groq",
+          "model": "llama-3.1-8b",
+          "promptId": "router@3",
+          "inputTokens": 410,
+          "outputTokens": 38,
+          "costUsd": 0,
+          "latencyMs": 320,
+          "firstTokenMs": 140,
+          "failover": false
+        }
+      }
+    },
+    {
+      "afterMs": 300,
+      "event": {
+        "type": "voice.state",
+        "data": {
+          "state": "idle",
+          "approvalId": null
+        }
+      }
+    },
+    {
+      "afterMs": 0,
+      "event": {
+        "type": "run.status",
+        "data": {
+          "status": "succeeded",
+          "mode": "ask",
+          "projectId": "prj_web",
+          "reason": null
+        }
+      }
+    }
+  ]
+}

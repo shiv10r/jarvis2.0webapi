@@ -1,0 +1,116 @@
+{
+  "name": "provider-failover",
+  "description": "First provider fails, usage.failover true on the backup, then success.",
+  "contractVersion": 1,
+  "request": {
+    "method": "POST",
+    "path": "/api/v1/runs",
+    "headers": {
+      "X-Device-Id": "dev_ph1"
+    },
+    "body": {
+      "clientRequestId": "c0d1e2f3-0000-4000-8000-000000000001",
+      "projectId": "prj_web",
+      "mode": "ask",
+      "input": {
+        "kind": "text",
+        "text": "what is a monad"
+      }
+    }
+  },
+  "response": {
+    "status": 202,
+    "body": {
+      "runId": "run_F1",
+      "status": "queued",
+      "mode": "ask",
+      "hubGroup": "run:run_F1"
+    }
+  },
+  "timeline": [
+    {
+      "afterMs": 0,
+      "event": {
+        "type": "run.status",
+        "data": {
+          "status": "routing",
+          "mode": "ask",
+          "projectId": "prj_web",
+          "reason": null
+        }
+      }
+    },
+    {
+      "afterMs": 600,
+      "event": {
+        "type": "usage",
+        "data": {
+          "provider": "gemini",
+          "model": "gemini-2.0-flash",
+          "promptId": "router@3",
+          "inputTokens": 410,
+          "outputTokens": 38,
+          "costUsd": 0,
+          "latencyMs": 900,
+          "firstTokenMs": 700,
+          "failover": true
+        }
+      }
+    },
+    {
+      "afterMs": 0,
+      "event": {
+        "type": "route.result",
+        "data": {
+          "mode": "ask",
+          "intent": "general_question",
+          "confidence": 0.9,
+          "toolHints": [],
+          "promptId": "router@3",
+          "model": "gemini:gemini-2.0-flash"
+        }
+      }
+    },
+    {
+      "afterMs": 300,
+      "event": {
+        "type": "reply.final",
+        "data": {
+          "messageId": "msg_1",
+          "spoken": "A monad is a pattern for chaining steps that carry context.",
+          "markdown": "A **monad** chains steps that carry context.",
+          "citations": []
+        }
+      }
+    },
+    {
+      "afterMs": 0,
+      "event": {
+        "type": "usage",
+        "data": {
+          "provider": "gemini",
+          "model": "gemini-2.0-flash",
+          "promptId": "answer@1",
+          "inputTokens": 410,
+          "outputTokens": 38,
+          "costUsd": 0,
+          "latencyMs": 640,
+          "firstTokenMs": 300,
+          "failover": false
+        }
+      }
+    },
+    {
+      "afterMs": 0,
+      "event": {
+        "type": "run.status",
+        "data": {
+          "status": "succeeded",
+          "mode": "ask",
+          "projectId": "prj_web",
+          "reason": null
+        }
+      }
+    }
+  ]
+}

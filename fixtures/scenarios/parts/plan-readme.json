@@ -1,0 +1,27 @@
+{
+  "planId": "pln_6",
+  "promptId": "planner@2",
+  "summary": "Read the README and summarise it.",
+  "steps": [
+    {
+      "id": "stp_1",
+      "title": "Read README.md",
+      "tool": "fs.read",
+      "tier": "T0",
+      "level": null,
+      "needsApproval": false
+    },
+    {
+      "id": "stp_2",
+      "title": "Summarise",
+      "tool": "search.code",
+      "tier": "T0",
+      "level": null,
+      "needsApproval": false
+    }
+  ],
+  "limits": {
+    "maxSteps": 10,
+    "budgetUsd": 0.03
+  }
+}
