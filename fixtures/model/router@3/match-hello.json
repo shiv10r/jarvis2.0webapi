@@ -1,0 +1,4 @@
+{ "promptId": "router@3",
+  "match": { "inputContains": ["say hello"] },
+  "response": { "kind": "text", "text": "Hello! I am Jarvis, ready when you are.",
+    "usage": { "inputTokens": 120, "outputTokens": 12, "latencyMs": 210, "firstTokenMs": 90 } } }

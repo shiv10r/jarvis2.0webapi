@@ -1,0 +1,4 @@
+{ "promptId": "router@3",
+  "response": { "kind": "json",
+    "json": { "mode": "code", "intent": "run_tests_and_push", "confidence": 0.93, "toolHints": ["test.run", "git.push"] },
+    "usage": { "inputTokens": 412, "outputTokens": 44, "latencyMs": 330, "firstTokenMs": 145 } } }
