@@ -1,0 +1,32 @@
+{
+  "approvalId": "apr_9D",
+  "callId": "tc_60",
+  "stepId": "stp_2",
+  "nonce": "n_aa10",
+  "kind": "tap_count",
+  "tier": "T1",
+  "level": null,
+  "title": "Delete 42 files in dist/",
+  "spoken": "This deletes 42 files. Tap and say delete 42 to continue.",
+  "preview": {
+    "kind": "delete",
+    "target": "sandbox"
+  },
+  "dryRun": {
+    "count": 42,
+    "items": [
+      "dist/a.js",
+      "dist/b.js"
+    ],
+    "itemsTruncated": true,
+    "restore": "git snapshot"
+  },
+  "expiresAt": "2026-11-28T07:20:00Z",
+  "allowedDevices": [
+    "any_trusted"
+  ],
+  "remaining": [
+    "tap",
+    "count"
+  ]
+}

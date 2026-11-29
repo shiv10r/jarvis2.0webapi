@@ -1,0 +1,24 @@
+{
+  "approvalId": "apr_3P",
+  "callId": "tc_70",
+  "stepId": "stp_1",
+  "nonce": "n_77b2",
+  "kind": "pin",
+  "tier": "T3",
+  "level": null,
+  "title": "Read C:/Users/owner/notes.txt on this PC",
+  "spoken": "This reads a file outside the sandbox. Enter your PIN on the desktop.",
+  "preview": {
+    "kind": "host_action",
+    "action": "host.read",
+    "path": "C:/Users/owner/notes.txt"
+  },
+  "dryRun": null,
+  "expiresAt": "2026-11-28T07:25:00Z",
+  "allowedDevices": [
+    "desktop_trusted"
+  ],
+  "remaining": [
+    "pin"
+  ]
+}

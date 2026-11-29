@@ -1,0 +1,470 @@
+{
+  "name": "code-tests-fail-then-push",
+  "description": "Run tests, one fails, explain, push after tap_voice approval.",
+  "contractVersion": 1,
+  "match": {
+    "textContains": [
+      "test"
+    ]
+  },
+  "request": {
+    "method": "POST",
+    "path": "/api/v1/runs",
+    "headers": {
+      "X-Device-Id": "dev_ph1"
+    },
+    "body": {
+      "clientRequestId": "c0d1e2f3-0000-4000-8000-000000000001",
+      "projectId": "prj_web",
+      "mode": "code",
+      "input": {
+        "kind": "text",
+        "text": "run the tests and push if green"
+      }
+    }
+  },
+  "response": {
+    "status": 202,
+    "body": {
+      "runId": "run_8KQ",
+      "status": "queued",
+      "mode": "code",
+      "hubGroup": "run:run_8KQ"
+    }
+  },
+  "timeline": [
+    {
+      "afterMs": 0,
+      "event": {
+        "type": "run.status",
+        "data": {
+          "status": "routing",
+          "mode": "code",
+          "projectId": "prj_web",
+          "reason": null
+        }
+      }
+    },
+    {
+      "afterMs": 150,
+      "event": {
+        "type": "voice.state",
+        "data": {
+          "state": "thinking",
+          "approvalId": null
+        }
+      }
+    },
+    {
+      "afterMs": 50,
+      "event": {
+        "type": "runner.status",
+        "data": {
+          "runnerId": "rnr_a1",
+          "online": true,
+          "sandbox": "lite",
+          "busy": false,
+          "version": "0.1.0"
+        }
+      }
+    },
+    {
+      "afterMs": 100,
+      "event": {
+        "type": "route.result",
+        "data": {
+          "mode": "code",
+          "intent": "run_tests",
+          "confidence": 0.91,
+          "toolHints": [
+            "test.run",
+            "fs.read"
+          ],
+          "promptId": "router@3",
+          "model": "groq:llama-3.1-8b"
+        }
+      }
+    },
+    {
+      "afterMs": 300,
+      "event": {
+        "type": "plan.proposed",
+        "data": {
+          "$ref": "parts/plan-tests-push.json"
+        }
+      }
+    },
+    {
+      "afterMs": 100,
+      "event": {
+        "type": "plan.step.updated",
+        "data": {
+          "stepId": "stp_1",
+          "status": "running",
+          "startedAt": "$now",
+          "endedAt": null,
+          "snapshot": null,
+          "error": null
+        }
+      }
+    },
+    {
+      "afterMs": 0,
+      "event": {
+        "type": "tool.call",
+        "data": {
+          "callId": "tc_41",
+          "stepId": "stp_1",
+          "phase": "requested",
+          "tool": "test.run",
+          "tier": "T1",
+          "level": null,
+          "args": {
+            "projectId": "prj_web",
+            "command": "npm test"
+          },
+          "origin": "model",
+          "parentAgentId": null
+        }
+      }
+    },
+    {
+      "afterMs": 0,
+      "event": {
+        "type": "tool.call",
+        "data": {
+          "callId": "tc_41",
+          "phase": "decided",
+          "decision": {
+            "outcome": "allow",
+            "rule": "tier.T1.code.auto",
+            "approvalId": null
+          }
+        }
+      }
+    },
+    {
+      "afterMs": 50,
+      "event": {
+        "type": "tool.call",
+        "data": {
+          "callId": "tc_41",
+          "phase": "started"
+        }
+      }
+    },
+    {
+      "afterMs": 900,
+      "event": {
+        "type": "runner.output",
+        "data": {
+          "callId": "tc_41",
+          "stream": "stdout",
+          "chunkIndex": 0,
+          "text": "> vitest run\n ✓ utils.test.ts (12)\n",
+          "secretsMasked": 0
+        }
+      }
+    },
+    {
+      "afterMs": 300,
+      "event": {
+        "type": "runner.output",
+        "data": {
+          "callId": "tc_41",
+          "stream": "stderr",
+          "chunkIndex": 1,
+          "text": " FAIL login.test.ts > rejects empty password\n",
+          "secretsMasked": 0
+        }
+      }
+    },
+    {
+      "afterMs": 200,
+      "event": {
+        "type": "tool.call",
+        "data": {
+          "callId": "tc_41",
+          "phase": "completed",
+          "ok": false,
+          "exitCode": 1,
+          "durationMs": 6120,
+          "resultSummary": "3 passed, 1 failed",
+          "truncated": false,
+          "auditId": "aud_901"
+        }
+      }
+    },
+    {
+      "afterMs": 0,
+      "event": {
+        "type": "plan.step.updated",
+        "data": {
+          "stepId": "stp_1",
+          "status": "succeeded",
+          "startedAt": "$now",
+          "endedAt": "$now",
+          "snapshot": {
+            "kind": "git",
+            "ref": "a1b2c3d"
+          },
+          "error": null
+        }
+      }
+    },
+    {
+      "afterMs": 100,
+      "event": {
+        "type": "plan.step.updated",
+        "data": {
+          "stepId": "stp_2",
+          "status": "succeeded",
+          "startedAt": "$now",
+          "endedAt": "$now",
+          "snapshot": null,
+          "error": null
+        }
+      }
+    },
+    {
+      "afterMs": 100,
+      "event": {
+        "type": "plan.step.updated",
+        "data": {
+          "stepId": "stp_3",
+          "status": "waiting_approval",
+          "startedAt": "$now",
+          "endedAt": null,
+          "snapshot": null,
+          "error": null
+        }
+      }
+    },
+    {
+      "afterMs": 0,
+      "event": {
+        "type": "tool.call",
+        "data": {
+          "callId": "tc_44",
+          "stepId": "stp_3",
+          "phase": "requested",
+          "tool": "git.push",
+          "tier": "T2",
+          "level": null,
+          "args": {
+            "projectId": "prj_web",
+            "branch": "jarvis/fix-login-test"
+          },
+          "origin": "model",
+          "parentAgentId": null
+        }
+      }
+    },
+    {
+      "afterMs": 0,
+      "event": {
+        "type": "tool.call",
+        "data": {
+          "callId": "tc_44",
+          "phase": "decided",
+          "decision": {
+            "outcome": "require_approval",
+            "rule": "tier.T2.code.confirm",
+            "approvalId": "apr_7Q"
+          }
+        }
+      }
+    },
+    {
+      "afterMs": 0,
+      "event": {
+        "type": "approval.requested",
+        "data": {
+          "$ref": "parts/approval-push.json"
+        }
+      }
+    },
+    {
+      "afterMs": 0,
+      "event": {
+        "type": "voice.state",
+        "data": {
+          "state": "needs_confirm",
+          "approvalId": "apr_7Q"
+        }
+      }
+    },
+    {
+      "waitFor": "approval.decision",
+      "approvalId": "apr_7Q",
+      "onApprove": "continue",
+      "onDeny": "branch:denied",
+      "onTimeoutMs": 120000,
+      "onTimeout": "branch:expired"
+    },
+    {
+      "afterMs": 100,
+      "event": {
+        "type": "approval.resolved",
+        "data": {
+          "approvalId": "apr_7Q",
+          "method": "$decision.method",
+          "deviceId": "$decision.deviceId",
+          "status": "approved"
+        }
+      }
+    },
+    {
+      "afterMs": 0,
+      "event": {
+        "type": "plan.step.updated",
+        "data": {
+          "stepId": "stp_3",
+          "status": "succeeded",
+          "startedAt": "$now",
+          "endedAt": "$now",
+          "snapshot": null,
+          "error": null
+        }
+      }
+    },
+    {
+      "afterMs": 400,
+      "event": {
+        "type": "reply.final",
+        "data": {
+          "messageId": "msg_2",
+          "spoken": "Pushed. Three tests passed and one failed.",
+          "markdown": "**Pushed.** 3 passed, 1 failed (`login.test.ts`).",
+          "citations": []
+        }
+      }
+    },
+    {
+      "afterMs": 0,
+      "event": {
+        "type": "usage",
+        "data": {
+          "provider": "groq",
+          "model": "llama-3.1-8b",
+          "promptId": "planner@2",
+          "inputTokens": 410,
+          "outputTokens": 38,
+          "costUsd": 0,
+          "latencyMs": 320,
+          "firstTokenMs": 140,
+          "failover": false
+        }
+      }
+    },
+    {
+      "afterMs": 0,
+      "event": {
+        "type": "run.status",
+        "data": {
+          "status": "succeeded",
+          "mode": "code",
+          "projectId": "prj_web",
+          "reason": null
+        }
+      }
+    }
+  ],
+  "branches": {
+    "denied": [
+      {
+        "afterMs": 0,
+        "event": {
+          "type": "approval.resolved",
+          "data": {
+            "approvalId": "apr_7Q",
+            "method": "$decision.method",
+            "deviceId": "$decision.deviceId",
+            "status": "denied"
+          }
+        }
+      },
+      {
+        "afterMs": 0,
+        "event": {
+          "type": "plan.step.updated",
+          "data": {
+            "stepId": "stp_3",
+            "status": "skipped",
+            "startedAt": null,
+            "endedAt": "$now",
+            "snapshot": null,
+            "error": null
+          }
+        }
+      },
+      {
+        "afterMs": 300,
+        "event": {
+          "type": "reply.final",
+          "data": {
+            "messageId": "msg_2",
+            "spoken": "Not pushed. One test failed.",
+            "markdown": "**Not pushed.** One test failed.",
+            "citations": []
+          }
+        }
+      },
+      {
+        "afterMs": 0,
+        "event": {
+          "type": "run.status",
+          "data": {
+            "status": "succeeded",
+            "mode": "code",
+            "projectId": "prj_web",
+            "reason": null
+          }
+        }
+      }
+    ],
+    "expired": [
+      {
+        "afterMs": 0,
+        "event": {
+          "type": "approval.resolved",
+          "data": {
+            "approvalId": "apr_7Q",
+            "status": "expired",
+            "method": null,
+            "deviceId": null
+          }
+        }
+      },
+      {
+        "afterMs": 0,
+        "event": {
+          "type": "plan.step.updated",
+          "data": {
+            "stepId": "stp_3",
+            "status": "failed",
+            "startedAt": "$now",
+            "endedAt": "$now",
+            "snapshot": null,
+            "error": {
+              "code": "approval_expired",
+              "message": "Approval expired before a decision."
+            }
+          }
+        }
+      },
+      {
+        "afterMs": 0,
+        "event": {
+          "type": "run.status",
+          "data": {
+            "status": "failed",
+            "mode": "code",
+            "projectId": "prj_web",
+            "reason": "approval_expired"
+          }
+        }
+      }
+    ]
+  }
+}

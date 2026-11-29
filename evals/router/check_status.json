@@ -1,0 +1,19 @@
+{
+  "intent": "check_status",
+  "expectedMode": "ask",
+  "toolHints": [],
+  "provenance": {
+    "qwenKept": 1,
+    "qwenDropped": 7,
+    "claudeAdded": 5,
+    "note": "Qwen 3B drafts curated by Claude; its Hinglish and vague items were dropped"
+  },
+  "phrases": [
+    "Um, can I check on what I'm doing right now?",
+    "what are you doing right now",
+    "how far along is the task",
+    "kaam kahan tak pahuncha",
+    "is it done yet",
+    "what is the status of the build"
+  ]
+}

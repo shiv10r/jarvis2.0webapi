@@ -1,0 +1,220 @@
+{
+  "name": "reconnect-replay",
+  "description": "Client drops after seq 6; JoinRun(afterSeq: 6) must receive seq 7 onward without gaps.",
+  "contractVersion": 1,
+  "request": {
+    "method": "POST",
+    "path": "/api/v1/runs",
+    "headers": {
+      "X-Device-Id": "dev_ph1"
+    },
+    "body": {
+      "clientRequestId": "c0d1e2f3-0000-4000-8000-000000000001",
+      "projectId": "prj_web",
+      "mode": "code",
+      "input": {
+        "kind": "text",
+        "text": "run the build"
+      }
+    }
+  },
+  "response": {
+    "status": 202,
+    "body": {
+      "runId": "run_R1",
+      "status": "queued",
+      "mode": "code",
+      "hubGroup": "run:run_R1"
+    }
+  },
+  "timeline": [
+    {
+      "afterMs": 0,
+      "event": {
+        "type": "run.status",
+        "data": {
+          "status": "routing",
+          "mode": "code",
+          "projectId": "prj_web",
+          "reason": null
+        }
+      }
+    },
+    {
+      "afterMs": 100,
+      "event": {
+        "type": "route.result",
+        "data": {
+          "mode": "code",
+          "intent": "build_feature",
+          "confidence": 0.9,
+          "toolHints": [
+            "build.run"
+          ],
+          "promptId": "router@3",
+          "model": "groq:llama-3.1-8b"
+        }
+      }
+    },
+    {
+      "afterMs": 200,
+      "event": {
+        "type": "plan.proposed",
+        "data": {
+          "$ref": "parts/plan-replay-build.json"
+        }
+      }
+    },
+    {
+      "afterMs": 100,
+      "event": {
+        "type": "plan.step.updated",
+        "data": {
+          "stepId": "stp_1",
+          "status": "running",
+          "startedAt": "$now",
+          "endedAt": null,
+          "snapshot": null,
+          "error": null
+        }
+      }
+    },
+    {
+      "afterMs": 0,
+      "event": {
+        "type": "tool.call",
+        "data": {
+          "callId": "tc_61",
+          "stepId": "stp_1",
+          "phase": "requested",
+          "tool": "build.run",
+          "tier": "T1",
+          "level": null,
+          "args": {
+            "projectId": "prj_web",
+            "command": "npm run build"
+          },
+          "origin": "model",
+          "parentAgentId": null
+        }
+      }
+    },
+    {
+      "afterMs": 0,
+      "event": {
+        "type": "tool.call",
+        "data": {
+          "callId": "tc_61",
+          "phase": "decided",
+          "decision": {
+            "outcome": "allow",
+            "rule": "tier.T1.code.auto",
+            "approvalId": null
+          }
+        }
+      }
+    },
+    {
+      "clientDrop": {
+        "afterSeq": 6,
+        "reconnectAfterMs": 1500,
+        "joinRun": {
+          "afterSeq": 6
+        }
+      }
+    },
+    {
+      "afterMs": 100,
+      "event": {
+        "type": "tool.call",
+        "data": {
+          "callId": "tc_61",
+          "phase": "started"
+        }
+      }
+    },
+    {
+      "afterMs": 300,
+      "event": {
+        "type": "runner.output",
+        "data": {
+          "callId": "tc_61",
+          "stream": "stdout",
+          "chunkIndex": 0,
+          "text": "> vite build\n",
+          "secretsMasked": 0
+        }
+      }
+    },
+    {
+      "afterMs": 300,
+      "event": {
+        "type": "runner.output",
+        "data": {
+          "callId": "tc_61",
+          "stream": "stdout",
+          "chunkIndex": 1,
+          "text": "built in 4.1s\n",
+          "secretsMasked": 0
+        }
+      }
+    },
+    {
+      "afterMs": 200,
+      "event": {
+        "type": "tool.call",
+        "data": {
+          "callId": "tc_61",
+          "phase": "completed",
+          "ok": true,
+          "exitCode": 0,
+          "durationMs": 4100,
+          "resultSummary": "build ok",
+          "truncated": false,
+          "auditId": "aud_960"
+        }
+      }
+    },
+    {
+      "afterMs": 0,
+      "event": {
+        "type": "plan.step.updated",
+        "data": {
+          "stepId": "stp_1",
+          "status": "succeeded",
+          "startedAt": "$now",
+          "endedAt": "$now",
+          "snapshot": {
+            "kind": "git",
+            "ref": "d4e5f6a"
+          },
+          "error": null
+        }
+      }
+    },
+    {
+      "afterMs": 200,
+      "event": {
+        "type": "reply.final",
+        "data": {
+          "messageId": "msg_2",
+          "spoken": "The build finished.",
+          "markdown": "Build **ok**.",
+          "citations": []
+        }
+      }
+    },
+    {
+      "afterMs": 0,
+      "event": {
+        "type": "run.status",
+        "data": {
+          "status": "succeeded",
+          "mode": "code",
+          "projectId": "prj_web",
+          "reason": null
+        }
+      }
+    }
+  ]
+}

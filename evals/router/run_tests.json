@@ -1,0 +1,22 @@
+{
+  "intent": "run_tests",
+  "expectedMode": "code",
+  "toolHints": [
+    "test.run"
+  ],
+  "provenance": {
+    "qwenKept": 3,
+    "qwenDropped": 5,
+    "claudeAdded": 4,
+    "note": "Qwen 3B drafts curated by Claude; its Hinglish and vague items were dropped"
+  },
+  "phrases": [
+    "Um, can you run the project tests?",
+    "Can you check if all the tests are running smoothly?",
+    "Umm... Can you please rerun the tests for me?",
+    "run the tests",
+    "are the tests passing",
+    "tests chala do",
+    "run the unit tests and tell me what failed"
+  ]
+}

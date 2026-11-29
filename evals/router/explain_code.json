@@ -1,0 +1,18 @@
+{
+  "intent": "explain_code",
+  "expectedMode": "ask",
+  "toolHints": [],
+  "provenance": {
+    "qwenKept": 0,
+    "qwenDropped": 8,
+    "claudeAdded": 5,
+    "note": "Qwen 3B drafts curated by Claude; its Hinglish and vague items were dropped"
+  },
+  "phrases": [
+    "explain what this function does",
+    "what does this file do",
+    "is code ka matlab samjhao",
+    "why does this test fail",
+    "walk me through how login works"
+  ]
+}

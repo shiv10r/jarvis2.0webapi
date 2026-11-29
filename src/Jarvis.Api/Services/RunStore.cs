@@ -1,0 +1,120 @@
+using System.Collections.Concurrent;
+using Jarvis.Contracts;
+
+namespace Jarvis.Api.Services;
+
+/// <summary>In-memory run and event store (W1 skeleton; Jarvis.Data replaces it). Registered as a singleton.</summary>
+public sealed class RunStore
+{
+    private sealed class Entry(RunDetail detail)
+    {
+        public RunDetail Detail = detail;
+        public bool Cancelled;
+        public readonly List<EventEnvelope> Events = [];
+        public readonly object Gate = new();
+    }
+
+    private readonly ConcurrentDictionary<string, Entry> _runs = new();
+
+    private readonly ConcurrentDictionary<string, (string UserId, bool Demo)> _owners = new();
+
+    /// <summary>Records who started the run. A run nobody recorded (system runs) is visible to the owner role only.</summary>
+    public void SetOwner(string runId, string userId, bool demo) => _owners[runId] = (userId, demo);
+    public bool IsDemoRun(string runId) => _owners.TryGetValue(runId, out var o) && o.Demo;
+
+    /// <summary>The owner role can see every run; anyone else only the runs they started.</summary>
+    public bool CanSee(string runId, string userId, bool isOwnerRole) => isOwnerRole || (_owners.TryGetValue(runId, out var o) && o.UserId == userId);
+
+    public RunDetail Create(CreateRunRequest req)
+    {
+        var id = Ids.NewRun();
+        var title = req.Input!.Kind == "text" ? Truncate(req.Input.Text!, 60) : "Voice request";
+        var d = new RunDetail(id, req.ProjectId, req.Mode, RunStatus.Queued, title, DateTimeOffset.UtcNow, null, null, null, [], null);
+        _runs[id] = new Entry(d);
+        return d;
+    }
+
+    public RunDetail? Get(string id)
+    {
+        if (!_runs.TryGetValue(id, out var e)) return null;
+        lock (e.Gate) return e.Detail;
+    }
+
+    /// <summary>Appends a run.status event, updates the run and returns the envelope (seq assigned under lock).</summary>
+    public EventEnvelope? AppendStatus(string id, string status, string? reason = null)
+    {
+        if (!_runs.TryGetValue(id, out var e)) return null;
+        lock (e.Gate)
+        {
+            var d = e.Detail;
+            if (e.Cancelled || RunStatus.IsTerminal(d.Status)) return null; // ended runs never change again
+            var terminal = RunStatus.IsTerminal(status);
+            e.Detail = d with { Status = status, EndedAt = terminal ? DateTimeOffset.UtcNow : null };
+            var env = EventEnvelope.Create(EventTypes.RunStatus, id, e.Events.Count + 1,
+                new RunStatusData(status, d.Mode, d.ProjectId, reason));
+            e.Events.Add(env);
+            return env;
+        }
+    }
+
+    /// <summary>All runs, newest first, optionally filtered.</summary>
+    public IReadOnlyList<RunDetail> List(string? projectId, string? status)
+    {
+        var all = _runs.Values.Select(e => { lock (e.Gate) return e.Detail; });
+        if (projectId is not null) all = all.Where(r => r.ProjectId == projectId);
+        if (status is not null) all = all.Where(r => r.Status == status);
+        return all.OrderByDescending(r => r.CreatedAt).ThenBy(r => r.Id, StringComparer.Ordinal).ToList();
+    }
+
+    /// <summary>Adds or replaces a step by id (the agent loop and undo use this).</summary>
+    public bool UpsertStep(string id, StepUpdatedData step)
+    {
+        if (!_runs.TryGetValue(id, out var e)) return false;
+        lock (e.Gate)
+        {
+            var steps = e.Detail.Steps.Where(x => x.StepId != step.StepId).Append(step).ToList();
+            e.Detail = e.Detail with { Steps = steps };
+            return true;
+        }
+    }
+
+    public IReadOnlyList<EventEnvelope> EventsAfter(string id, int afterSeq)
+    {
+        if (!_runs.TryGetValue(id, out var e)) return [];
+        lock (e.Gate) return e.Events.Where(x => x.Seq > afterSeq).ToList();
+    }
+
+    public int LastSeq(string id)
+    {
+        if (!_runs.TryGetValue(id, out var e)) return 0;
+        lock (e.Gate) return e.Events.Count;
+    }
+
+    /// <summary>Appends any event to the run (seq assigned under lock) and returns the envelope.</summary>
+    public EventEnvelope? Append(string id, string type, object data)
+    {
+        if (!_runs.TryGetValue(id, out var e)) return null;
+        lock (e.Gate)
+        {
+            var env = EventEnvelope.Create(type, id, e.Events.Count + 1, data);
+            e.Events.Add(env);
+            return env;
+        }
+    }
+
+    public bool Cancel(string id)
+    {
+        if (!_runs.TryGetValue(id, out var e)) return false;
+        lock (e.Gate)
+        {
+            if (e.Cancelled || RunStatus.IsTerminal(e.Detail.Status)) return false;
+            e.Cancelled = true;
+            e.Detail = e.Detail with { Status = RunStatus.Cancelled, EndedAt = DateTimeOffset.UtcNow };
+            e.Events.Add(EventEnvelope.Create(EventTypes.RunStatus, id, e.Events.Count + 1,
+                new RunStatusData(RunStatus.Cancelled, e.Detail.Mode, e.Detail.ProjectId, "stop")));
+            return true;
+        }
+    }
+
+    private static string Truncate(string s, int n) => s.Length <= n ? s : s[..n];
+}

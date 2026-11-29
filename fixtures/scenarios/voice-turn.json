@@ -1,0 +1,410 @@
+{
+  "name": "voice-turn",
+  "description": "Voice: transcript.partial to final, route, T2 confirm by voice, spoken reply. All five orb states.",
+  "contractVersion": 1,
+  "match": {
+    "textContains": [
+      "pull request"
+    ]
+  },
+  "request": {
+    "method": "POST",
+    "path": "/api/v1/runs",
+    "headers": {
+      "X-Device-Id": "dev_ph1"
+    },
+    "body": {
+      "clientRequestId": "c0d1e2f3-0000-4000-8000-000000000002",
+      "projectId": "prj_web",
+      "mode": "code",
+      "input": {
+        "kind": "voice",
+        "utteranceId": "utt_55"
+      }
+    }
+  },
+  "response": {
+    "status": 202,
+    "body": {
+      "runId": "run_V1",
+      "status": "queued",
+      "mode": "code",
+      "hubGroup": "run:run_V1"
+    }
+  },
+  "timeline": [
+    {
+      "waitFor": "utterance.end"
+    },
+    {
+      "afterMs": 0,
+      "event": {
+        "type": "voice.state",
+        "data": {
+          "state": "listening",
+          "approvalId": null
+        }
+      }
+    },
+    {
+      "afterMs": 100,
+      "event": {
+        "type": "transcript.partial",
+        "data": {
+          "utteranceId": "utt_55",
+          "text": "open a pull",
+          "isFinal": false
+        }
+      }
+    },
+    {
+      "afterMs": 200,
+      "event": {
+        "type": "transcript.partial",
+        "data": {
+          "utteranceId": "utt_55",
+          "text": "open a pull request for this",
+          "isFinal": false
+        }
+      }
+    },
+    {
+      "afterMs": 200,
+      "event": {
+        "type": "transcript.final",
+        "data": {
+          "utteranceId": "utt_55",
+          "text": "open a pull request for this branch",
+          "language": "en",
+          "confidence": 0.94,
+          "durationMs": 2100,
+          "filtered": false,
+          "command": null,
+          "lowConfidenceActionWords": []
+        }
+      }
+    },
+    {
+      "afterMs": 0,
+      "event": {
+        "type": "voice.state",
+        "data": {
+          "state": "thinking",
+          "approvalId": null
+        }
+      }
+    },
+    {
+      "afterMs": 0,
+      "event": {
+        "type": "run.status",
+        "data": {
+          "status": "routing",
+          "mode": "code",
+          "projectId": "prj_web",
+          "reason": null
+        }
+      }
+    },
+    {
+      "afterMs": 150,
+      "event": {
+        "type": "route.result",
+        "data": {
+          "mode": "code",
+          "intent": "open_pr",
+          "confidence": 0.9,
+          "toolHints": [
+            "pr.open"
+          ],
+          "promptId": "router@3",
+          "model": "groq:llama-3.1-8b"
+        }
+      }
+    },
+    {
+      "afterMs": 200,
+      "event": {
+        "type": "plan.proposed",
+        "data": {
+          "$ref": "parts/plan-open-pr.json"
+        }
+      }
+    },
+    {
+      "afterMs": 100,
+      "event": {
+        "type": "plan.step.updated",
+        "data": {
+          "stepId": "stp_1",
+          "status": "waiting_approval",
+          "startedAt": "$now",
+          "endedAt": null,
+          "snapshot": null,
+          "error": null
+        }
+      }
+    },
+    {
+      "afterMs": 0,
+      "event": {
+        "type": "tool.call",
+        "data": {
+          "callId": "tc_80",
+          "stepId": "stp_1",
+          "phase": "requested",
+          "tool": "pr.open",
+          "tier": "T2",
+          "level": null,
+          "args": {
+            "projectId": "prj_web",
+            "branch": "jarvis/fix-login-test"
+          },
+          "origin": "model",
+          "parentAgentId": null
+        }
+      }
+    },
+    {
+      "afterMs": 0,
+      "event": {
+        "type": "tool.call",
+        "data": {
+          "callId": "tc_80",
+          "phase": "decided",
+          "decision": {
+            "outcome": "require_approval",
+            "rule": "tier.T2.code.confirm",
+            "approvalId": "apr_5R"
+          }
+        }
+      }
+    },
+    {
+      "afterMs": 0,
+      "event": {
+        "type": "approval.requested",
+        "data": {
+          "$ref": "parts/approval-open-pr.json"
+        }
+      }
+    },
+    {
+      "afterMs": 0,
+      "event": {
+        "type": "voice.state",
+        "data": {
+          "state": "needs_confirm",
+          "approvalId": "apr_5R"
+        }
+      }
+    },
+    {
+      "waitFor": "approval.decision",
+      "approvalId": "apr_5R",
+      "onApprove": "continue",
+      "onDeny": "branch:denied",
+      "onTimeoutMs": 120000,
+      "onTimeout": "branch:expired"
+    },
+    {
+      "afterMs": 100,
+      "event": {
+        "type": "approval.resolved",
+        "data": {
+          "approvalId": "apr_5R",
+          "method": "$decision.method",
+          "deviceId": "$decision.deviceId",
+          "status": "approved"
+        }
+      }
+    },
+    {
+      "afterMs": 0,
+      "event": {
+        "type": "plan.step.updated",
+        "data": {
+          "stepId": "stp_1",
+          "status": "succeeded",
+          "startedAt": "$now",
+          "endedAt": "$now",
+          "snapshot": null,
+          "error": null
+        }
+      }
+    },
+    {
+      "afterMs": 200,
+      "event": {
+        "type": "voice.state",
+        "data": {
+          "state": "speaking",
+          "approvalId": null
+        }
+      }
+    },
+    {
+      "afterMs": 100,
+      "event": {
+        "type": "reply.final",
+        "data": {
+          "messageId": "msg_3",
+          "spoken": "Pull request opened.",
+          "markdown": "Opened a pull request from `jarvis/fix-login-test`.",
+          "citations": []
+        }
+      }
+    },
+    {
+      "afterMs": 50,
+      "event": {
+        "type": "tts.audio",
+        "data": {
+          "messageId": "msg_3",
+          "sentenceIndex": 0,
+          "chunkIndex": 0,
+          "mime": "audio/mpeg",
+          "base64": "SUQzBAAAAAAAI1RTU0UAAAAPAAADTGF2ZjU4",
+          "last": true,
+          "text": "Pull request opened."
+        }
+      }
+    },
+    {
+      "afterMs": 0,
+      "event": {
+        "type": "usage",
+        "data": {
+          "provider": "groq",
+          "model": "llama-3.1-8b",
+          "promptId": "planner@2",
+          "inputTokens": 410,
+          "outputTokens": 38,
+          "costUsd": 0,
+          "latencyMs": 320,
+          "firstTokenMs": 140,
+          "failover": false
+        }
+      }
+    },
+    {
+      "afterMs": 300,
+      "event": {
+        "type": "voice.state",
+        "data": {
+          "state": "idle",
+          "approvalId": null
+        }
+      }
+    },
+    {
+      "afterMs": 0,
+      "event": {
+        "type": "run.status",
+        "data": {
+          "status": "succeeded",
+          "mode": "code",
+          "projectId": "prj_web",
+          "reason": null
+        }
+      }
+    }
+  ],
+  "branches": {
+    "denied": [
+      {
+        "afterMs": 0,
+        "event": {
+          "type": "approval.resolved",
+          "data": {
+            "approvalId": "apr_5R",
+            "method": "$decision.method",
+            "deviceId": "$decision.deviceId",
+            "status": "denied"
+          }
+        }
+      },
+      {
+        "afterMs": 0,
+        "event": {
+          "type": "plan.step.updated",
+          "data": {
+            "stepId": "stp_1",
+            "status": "skipped",
+            "startedAt": null,
+            "endedAt": "$now",
+            "snapshot": null,
+            "error": null
+          }
+        }
+      },
+      {
+        "afterMs": 300,
+        "event": {
+          "type": "reply.final",
+          "data": {
+            "messageId": "msg_2",
+            "spoken": "Okay, I did not open it.",
+            "markdown": "Pull request **not** opened.",
+            "citations": []
+          }
+        }
+      },
+      {
+        "afterMs": 0,
+        "event": {
+          "type": "run.status",
+          "data": {
+            "status": "succeeded",
+            "mode": "code",
+            "projectId": "prj_web",
+            "reason": null
+          }
+        }
+      }
+    ],
+    "expired": [
+      {
+        "afterMs": 0,
+        "event": {
+          "type": "approval.resolved",
+          "data": {
+            "approvalId": "apr_5R",
+            "status": "expired",
+            "method": null,
+            "deviceId": null
+          }
+        }
+      },
+      {
+        "afterMs": 0,
+        "event": {
+          "type": "plan.step.updated",
+          "data": {
+            "stepId": "stp_1",
+            "status": "failed",
+            "startedAt": "$now",
+            "endedAt": "$now",
+            "snapshot": null,
+            "error": {
+              "code": "approval_expired",
+              "message": "Approval expired before a decision."
+            }
+          }
+        }
+      },
+      {
+        "afterMs": 0,
+        "event": {
+          "type": "run.status",
+          "data": {
+            "status": "failed",
+            "mode": "code",
+            "projectId": "prj_web",
+            "reason": "approval_expired"
+          }
+        }
+      }
+    ]
+  }
+}

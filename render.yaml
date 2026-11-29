@@ -1,0 +1,27 @@
+# Render blueprint for the Jarvis API. Variable NAMES only: values are entered in the Render dashboard, never in this file.
+# Free-tier rule (CLAUDE.md rule 12): only the main branch builds, and never automatically from feature branches.
+services:
+  - type: web
+    name: jarvis-api
+    runtime: docker
+    plan: free
+    branch: main
+    autoDeploy: false
+    healthCheckPath: /health
+    envVars:
+      - key: Jarvis__Environment
+        value: production
+      - key: Jarvis__WorkspaceRoot
+        value: /data/workspace
+      - key: Jarvis__AllowedOrigins        # the deployed web app, for example https://jarvis2-app.vercel.app
+        sync: false
+      - key: Jarvis__OwnerToken            # the login token you type into the web app
+        sync: false
+      - key: Jarvis__TrustedDevices        # "laptop1:desktop;phone1:phone"
+        sync: false
+      - key: Jarvis__OwnerPin              # optional: PIN for the highest-risk approvals
+        sync: false
+      - key: GROQ_API_KEY
+        sync: false
+      - key: GEMINI_API_KEY
+        sync: false

@@ -1,0 +1,4 @@
+{ "promptId": "router@3",
+  "response": { "kind": "json",
+    "json": { "mode": "ask", "intent": "answer", "confidence": 0.5, "toolHints": [] },
+    "usage": { "inputTokens": 300, "outputTokens": 20, "latencyMs": 250, "firstTokenMs": 110 } } }
