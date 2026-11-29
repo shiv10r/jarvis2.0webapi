@@ -2,6 +2,13 @@
 
 Newest first. Format and rules: [README.md](README.md).
 
+## D-041 · 2026-11-29 · Security fixes verified, providers taken over, gate fixed
+- **Routes:** re-reviewed by Claude. Verified in code and tests: PIN method must match the approval kind before any proof is evaluated (a tap cannot satisfy a PIN approval); atomic decide (one winner of parallel approvals); PIN lockout per owner and device with an injected clock; idempotency scoped to the caller with a body hash, bounded and expiring. **Fixed by Claude:** a wrong nonce no longer cancels the approval (it stays pending, 409; deviation from the contract text, which said cancel, because any token holder could otherwise void others requests); caller identity is now checked: the bearer token must equal the configured owner token (constant time), device kind and trust come only from the configured trusted-device list, never from headers. 28/28 tests on feature/jv-w1-l1-routes.
+- **Providers:** OpenCode jobs pv-groq, pv-gemini and pv-registry were marked done with no files written: the old tests passed, and OpenCode had correctly stopped because Jarvis.Providers must stay free of HTTP assemblies (the mock proof). Claude wrote the live providers in a separate assembly Jarvis.Providers.Live (Groq, Gemini, key registry, 14 tests, no network, keys only in headers, never in errors) on feature/jv-w1-live-providers.
+- **Gate fix:** the dispatcher now fails a job that changed nothing (and reads its REPORT.md) instead of calling it done.
+- **Still open:** wire registry and routes into the real-api branch (J3), runner write race and fail-open limits, T1/T2 tools, PWA, hosting.
+- **Applied in:** the branches above, tools/opencode/dispatch.mjs.
+
 ## D-040 · 2026-11-28 · First real end-to-end run (rules 14-15 applied)
 - **Decided by:** orchestrator under CLAUDE.md rules 14 and 15 (owner: work in parallel, recommended defaults, review at the end)
 - **Built (Claude lane):** agent loop with policy gate and approvals (21 tests); read-only tools in a path-jailed workspace; ECDSA single-use grants (31 tests in total on `feature/jv-w1-agent-loop`); real API `feature/jv-w1-real-api` (loop wired to POST /runs and the live hub, offline brain, approval broker, CORS for the web origin only, 16 tests); React 19 + Vite 8 scaffold from the approved list (`feature/jv-w1-web-scaffold`); web app against the real API (`feature/jv-w1-web-features`, 39 tests, e2e script 10/10).
