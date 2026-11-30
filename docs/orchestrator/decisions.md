@@ -2,6 +2,13 @@
 
 Newest first. Format and rules: [README.md](README.md).
 
+## D-051 · 2026-11-30 · Document search (RAG-lite): BM25 with citations, no database and no model needed
+- **Why this shape:** a vector database needs a Postgres server (Npgsql is approved, no server exists yet) and an embedding model (needs keys). Keyword ranking over the workspace works now, runs offline, and sits behind the same tool name, so embeddings and pgvector can be added later as a hybrid without changing the tool or the UI.
+- **What:** `docs.search` (T0, read only): BM25 over overlapping 30-line chunks of the workspace's text files, top 5 passages with `path:first-last` citations. Same safety rules as the other read tools: hidden, secret and credential names skipped, links not followed, depth 8, 500 KB per file, 2,000 files, 5 MB total. The offline brain routes "what do the docs say about X".
+- **Proof:** 10 tests (ranking, rare-word weighting, length normalisation, chunk line numbers, secret and skipped-folder exclusion, relative paths only, bad queries) and a live run: the right file ranked first with its citation.
+- **Not done:** embeddings and hybrid ranking, PDF or web sources, an index cache (the index is rebuilt per call, fine at the current size limits).
+- **Applied in:** `Retrieval/Bm25Index.cs`, `Retrieval/WorkspaceCorpus.cs`, `Tools/DocsSearchTool.cs`, `OfflineProvider.cs`.
+
 ## D-050 · 2026-11-30 · Security headers and a request log that cannot leak the login token
 - **Found:** ASP.NET's default request log printed the full URL, and the live-stream connection carries `?access_token=<owner token>`, so the token would have been written to the host's logs (seen in test output).
 - **What:** the default request log is raised to Warning; our own `UseRequestLog` writes method, path (no query), status and milliseconds only. `UseSecurityHeaders` adds nosniff, frame DENY, no-referrer, a deny-all CSP, a Permissions-Policy, `Cache-Control: no-store` on /api, and HSTS only on a secure request.
