@@ -21,6 +21,8 @@ public sealed partial class OfflineProvider : ILlmProvider
     private static readonly Regex SearchRx = new(@"\b(?:search|find|grep)\s+(?:for\s+)?[""']?([^""']+?)[""']?\s*$", Opts, Limit);
     private static readonly Regex WriteRx = new(@"\bwrite\s+(?:the\s+file\s+)?([\w./\\-]+)\s*[:=]\s*(.+)$", Opts | RegexOptions.Singleline, Limit);
 
+    // "what do the docs say about X", "docs about X", "ask the docs about X": ranked passages with citations, no model needed.
+    private static readonly Regex DocsRx = new(@"\b(?:docs?|documentation|notes)\s+(?:say\s+)?(?:about|on|for)\s+(.+?)\s*[?.!]*\s*$", Opts, Limit);
     private static readonly Regex RecallRx = new(@"\bwhat\s+did\s+i\s+(?:just\s+)?(?:ask|say)\b", Opts, Limit);
 
     private static Match Safe(Regex rx, string text)
@@ -58,6 +60,8 @@ public sealed partial class OfflineProvider : ILlmProvider
         if (text.Length > 4000) return null; // belt and braces: the API caps the request text as well
         var write = Safe(WriteRx, text);
         if (write.Success) return Call("fs.write", new { path = write.Groups[1].Value, content = write.Groups[2].Value.Trim() });
+        var docs = Safe(DocsRx, text);
+        if (docs.Success) return Call("docs.search", new { query = docs.Groups[1].Value.Trim() });
         var read = Safe(ReadRx, text);
         if (read.Success) return Call("fs.read", new { path = read.Groups[1].Value });
         var search = Safe(SearchRx, text);
