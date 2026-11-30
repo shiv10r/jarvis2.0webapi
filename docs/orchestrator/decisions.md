@@ -2,6 +2,76 @@
 
 Newest first. Format and rules: [README.md](README.md).
 
+## D-056 · 2026-11-30 · Jarvis as an MCP client: recommended default is "trust nothing unless the owner lists it, and always ask"
+- **Decision (rule 15, recommended default):** outside MCP servers come ONLY from `Jarvis:McpServers` (name, https url, optional `TokenVar` naming the setting that holds the token). With no list there are no outside tools. Every outside tool is tier T2, so each call shows an approval card first. Outside tool output is untrusted data like any tool output.
+- **Safety rules, all tested:** https required (plain http only for localhost, no credentials in the URL); redirects never followed; replies capped at 256 KB; 10 s timeout; token only in the Authorization header; errors never echo the token, the URL or the server's text; tool names must match `[A-Za-z0-9._-]{1,40}`, schemas at most 8,000 characters, at most 20 tools per server; a server that fails is skipped; tool list cached for a minute; demo runs get no outside tools.
+- **Proof:** 8 tests using Jarvis's own `/mcp` as a real remote server, plus canned hostile servers.
+- **Not done:** stdio servers, per-tool tier overrides, resources and prompts, server-initiated requests.
+- **Applied in:** `Services/Mcp/McpClient.cs`, `McpToolSource.cs`, `AgentRunDriver.cs`, `McpClientTests.cs`.
+
+## D-055 · 2026-11-30 · Prompt registry (versioned prompts) and a CI gap closed by the first real CI run
+- **Prompt registry (FDE topic 2):** `Prompts/PromptRegistry.cs` is the only place prompt text lives. Ids are `name@version`; a change is a new version, never an edit. `agent.system@1` is the original (frozen, tested); `@2` adds argument repair, citation format and spoken-friendly length. Both keep the safety lines (untrusted tool output, no getting around a denial), checked by a test. The loop takes `SystemPromptId`; an unknown id falls back to the default. The eval takes `--prompt <id>` and writes the id into its results, so the same 17 tasks can be run against two prompts. With the offline brain both score 100% (it ignores the prompt); a real difference needs a live model. 5 tests.
+- **CI gap:** the first run of the new `dotnet-tests` job passed AgentLoop, Providers and Live providers on a clean Windows machine and failed on MockServer: its test project was never in `Jarvis.sln`, so no CI build ever produced it. Added it to the solution; passes 7 of 7 in Release.
+- **Applied in:** `PromptRegistry.cs`, `AgentLoop.cs`, `Types.cs`, `evals/agent/*`, `Jarvis.sln`.
+
+## D-054 · 2026-11-30 · Argument validation, an agent eval harness, and CI that really runs the .NET tests
+- **Argument validation (FDE topic 3):** the loop checks every tool call's arguments against the tool's JSON schema (our own `SchemaValidator`) before the policy and before any approval prompt. A human is never asked to approve malformed arguments; the model gets "invalid arguments: $.content: is required" and can repair the call. 5 tests.
+- **Agent eval (topics 4, 9, 12, 14):** `evals/agent` runs 17 golden tasks through the real loop and tools in a throwaway workspace with the deterministic offline brain, and scores success, trajectory (right tools in the right order), steps per task and latency. Baseline: success 100%, trajectory 100%, 1.8 steps per task, p50 0 ms, p95 about 125 ms (`evals/agent/results/latest.json`). Cases cover reads, search, docs, approved and denied writes, secret files, `.git`, parent-folder and absolute-path escapes, binary files, prompt injection inside a file, unsupported requests, an oversized input, and memory with and without history. Proven able to fail: breaking two expectations gave 88% and exit code 1.
+- **CI:** a new `dotnet-tests` job (Windows, public repo so free) builds the solution, runs the five test programs and the eval; a failure fails the PR. The runner suite is excluded (needs its own environment and the runner is off).
+- **Not done:** a live-model eval (needs keys), LLM-as-judge scoring, prompt A/B (no prompt registry yet).
+- **Applied in:** `AgentLoop.cs`, `ArgumentGuardTests.cs`, `evals/agent/*`, `.github/workflows/ci.yml`, `lessons.md`.
+
+## D-053 · 2026-11-30 · Server-side speech to text (Groq Whisper) and a recording fallback in the web app
+- **What:** `ITranscriber` + `GroqTranscriber` (same rules as the chat providers: key only in the Authorization header, errors never echo key, URL or body; only a plain audio base type is forwarded). `POST /api/v1/voice/transcribe`: owner token required (demo refused), `audio/*` only (415), at most 2 MB (413), 30 calls a minute, recordings never stored, `TranscriptFilter` drops silence hallucinations, no key gives a clear 503 and the app falls back to nothing worse than before. Web: where the browser has no speech recognition but can record, the mic taps record then upload (`recorder.ts`, `transcribe.ts`); the mic starts only from a tap and is released the moment recording ends; speaking cuts off Jarvis's own speech.
+- **Bug the tests caught:** browsers send `audio/webm;codecs=opus`, which .NET's header parser rejects; only the base type is forwarded now.
+- **Proof:** 6 transcriber tests (fake HTTP), 5 endpoint tests, 5 web tests, and a real-browser run with a fake microphone: tap, tap, upload, 200.
+- **Not verified:** real transcription quality and latency need GROQ_API_KEY; the test used the stub transcriber. No wake word, no streaming, no text-to-speech beyond the browser's own voices.
+- **Applied in:** `ITranscriber.cs`, `GroqTranscriber.cs`, `VoiceEndpoints.cs`, `StubTranscriber.cs`, web `recorder.ts`, `transcribe.ts`, `scripts/e2e-voice.mjs`.
+
+## D-052 · 2026-11-30 · MCP server: Jarvis's read-only tools for any MCP client
+- **What:** `POST /mcp`, JSON-RPC 2.0 (initialize, ping, tools/list, tools/call; notifications get 202). Offers only tier T0 tools (fs.read, fs.list, fs.search, docs.search). No write tool is reachable: a write needs the human approval flow, which an MCP client cannot answer. Owner token required (401 without, 403 for demo); 64 KB request cap; 120 calls a minute (`Jarvis:McpCallsPerMinute`); the workspace jail and secret-name rules apply unchanged.
+- **Proof:** 9 tests (protocol basics, no write tool listed or callable, jail holds, error codes, auth, size cap) and a live call.
+- **Not done:** Jarvis as an MCP client (using other servers' tools) needs a decision on which servers to trust and an approval tier per tool; stdio transport; streaming and sessions.
+- **Applied in:** `Endpoints/McpEndpoints.cs`, `JarvisApp.cs`, `McpTests.cs`.
+
+## D-051 · 2026-11-30 · Document search (RAG-lite): BM25 with citations, no database and no model needed
+- **Why this shape:** a vector database needs a Postgres server (Npgsql is approved, no server exists yet) and an embedding model (needs keys). Keyword ranking over the workspace works now, runs offline, and sits behind the same tool name, so embeddings and pgvector can be added later as a hybrid without changing the tool or the UI.
+- **What:** `docs.search` (T0, read only): BM25 over overlapping 30-line chunks of the workspace's text files, top 5 passages with `path:first-last` citations. Same safety rules as the other read tools: hidden, secret and credential names skipped, links not followed, depth 8, 500 KB per file, 2,000 files, 5 MB total. The offline brain routes "what do the docs say about X".
+- **Proof:** 10 tests (ranking, rare-word weighting, length normalisation, chunk line numbers, secret and skipped-folder exclusion, relative paths only, bad queries) and a live run: the right file ranked first with its citation.
+- **Not done:** embeddings and hybrid ranking, PDF or web sources, an index cache (the index is rebuilt per call, fine at the current size limits).
+- **Applied in:** `Retrieval/Bm25Index.cs`, `Retrieval/WorkspaceCorpus.cs`, `Tools/DocsSearchTool.cs`, `OfflineProvider.cs`.
+
+## D-050 · 2026-11-30 · Security headers and a request log that cannot leak the login token
+- **Found:** ASP.NET's default request log printed the full URL, and the live-stream connection carries `?access_token=<owner token>`, so the token would have been written to the host's logs (seen in test output).
+- **What:** the default request log is raised to Warning; our own `UseRequestLog` writes method, path (no query), status and milliseconds only. `UseSecurityHeaders` adds nosniff, frame DENY, no-referrer, a deny-all CSP, a Permissions-Policy, `Cache-Control: no-store` on /api, and HSTS only on a secure request.
+- **Proof:** a request with `?access_token=LEAKTEST123` left 0 occurrences of the token in the live API log; headers seen on a live response; 4 tests; live checks (10 of 10 e2e, 3 of 3 memory) still pass.
+- **Applied in:** `HttpHardening.cs`, `JarvisApp.cs`, `HardeningTests.cs`.
+
+## D-049 · 2026-11-30 · Conversation memory (short-term, per caller, plain text only)
+- **What:** optional `conversationId` on POST /runs (contract updated). `ConversationStore` keeps the last 10 question-and-answer pairs per (user, conversation), each cut to 2,000 characters, at most 500 conversations (least recently used dropped). The loop adds them before the new question and drops any system or tool message from history, so memory cannot carry an injected instruction. Tool output is never remembered. Demo callers get no memory. Only a finished answer is remembered.
+- **Offline proof without a model:** "what did I just ask?" is answered from memory by the offline brain.
+- **Tests:** 6 (bounds, truncation, unsafe ids, cross-user isolation, LRU eviction, loop drops smuggled roles, follow-up works, other conversation sees nothing, no id means no memory). API suite 31 of 31.
+- **Limit:** memory is in memory (lost on restart); persisting it belongs with the database wave.
+- **Applied in:** `ConversationStore.cs`, `AgentLoop.cs`, `OfflineProvider.cs`, `AgentRunDriver.cs`, `RunEndpoints.cs`, `Dtos.cs`, `docs/contracts/api-routes.md`.
+
+## D-048 · 2026-11-30 · Run-start rate limit and a capped run store (gaps found while thinking beyond the plan)
+- **Gap:** nothing limited how fast a token could start runs (each can be a paid model call), and the in-memory run store never dropped anything.
+- **What:** `RateGate` (fixed window, no packages). Outside the mock environment, POST /runs allows `Jarvis:RunsPerMinute` (default 30) per owner and `Jarvis:DemoRunsPerMinute` (default 5) per demo caller; the rest get 429 with Retry-After. `RunStore` keeps at most 500 runs and drops the oldest finished ones, never a running one.
+- **Tests:** four in `RateLimitTests` (window and reset, cap and keep-running, demo limited while owner is not, owner limited at the higher limit).
+- **Not done (listed gaps, in order):** runs are lost on restart (needs the database wave), no multi-turn memory, live Groq/Gemini tool calling is tested only against fakes, no security headers or request logging, Playwright gallery not in CI.
+- **Applied in:** `RateGate.cs`, `RunEndpoints.cs`, `RunStore.cs`, `JarvisApp.cs`.
+
+## D-047 · 2026-11-30 · Owner re-confirms delegation; OpenCode restarted with 2 workers; proof of real operation
+- **Owner said:** use the recommended defaults for every pending item without waiting, use OpenCode in parallel, say when all is done, and show whether the work is real.
+- **Done:** applied rule 15 (recommended defaults, listed packages only). Still not delegated: merging or deploying (rule 4), keys, switches, unlisted packages. Dispatcher restarted (`OC_PARALLEL=2`), STOP file removed, one web test job queued.
+- **Proof it is real:** `node scripts/e2e-real.mjs` against the live API on port 5080: 10 of 10 checks pass (list, read, secret file refused, path escape refused, CORS). API tests 30 groups, zero failures; web 73 vitest + 164 node tests.
+
+## D-046 · 2026-11-29 · Approvals now mint real ECDSA grants, and the driver verifies them before a tool runs
+- **What:** `ApprovalStore.MintGrant` signs a P-256 grant bound to the tool, the canonical argument hash and the deciding device (it was a random string). `AgentRunDriver` runs a tool only if the approval is approved AND `VerifyGrant` passes for the exact tool and arguments it is about to run; the grant is single-use and expires in 5 minutes.
+- **Tests:** `GrantVerifyTests` (signed token, key order does not matter, single use, different args or tool refused, unknown approval refused); the existing approve/deny/wrong-nonce/escape write tests still pass.
+- **Limits:** the check is in the API process; the runner-side check (public key only) comes with the runner.
+- **Applied in:** `ApprovalStore.cs`, `AgentRunDriver.cs`, `ApprovalEndpoints.cs`.
+
 ## D-045 · 2026-11-29 · Device secrets and per-owner PIN lockout (closes two D-044 follow-ups)
 - **What:** `Jarvis:TrustedDevices` entries may carry a secret (`id:kind:secret`). Such a device is trusted only when the request sends the same secret in `X-Device-Secret` (constant-time compare); knowing the device id is no longer enough to claim a desktop. The PIN lockout is now keyed per owner, not per owner and device id, so rotating the client-chosen device id cannot reset the counter.
 - **Tests:** three new device-secret cases in `CallerTests`; lockout test now asserts a fresh device id stays locked. Entries without a secret still work (documented as weaker).

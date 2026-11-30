@@ -52,3 +52,32 @@ jobs:
       - name: Test
         if: steps.s.outputs.sln == 'true'
         run: dotnet test --no-build -c Release
+
+  # The .NET tests are plain console programs (xunit is not approved), so `dotnet test` above never ran them.
+  # This job builds and runs every suite and the agent eval; any failure exits non-zero and fails the PR.
+  # Windows, because the path-jail tests cover Windows behaviour (junctions, drive letters, device names).
+  dotnet-tests:
+    runs-on: windows-latest
+    timeout-minutes: 25
+    env:
+      DOTNET_NOLOGO: "1"
+      DOTNET_CLI_TELEMETRY_OPTOUT: "1"
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 10.0.x
+      - name: Build
+        shell: bash
+        run: dotnet build Jarvis.sln -c Release
+      - name: Test suites
+        shell: bash
+        run: |
+          set -e
+          for p in Jarvis.AgentLoop.Tests Jarvis.Providers.Tests Jarvis.Providers.Live.Tests Jarvis.MockServer.Tests Jarvis.Api.Tests; do
+            echo "=== $p"
+            dotnet run --no-build -c Release --project "tests/$p"
+          done
+      - name: Agent eval (golden tasks, offline brain)
+        shell: bash
+        run: dotnet run --no-build -c Release --project evals/agent --min-pass 1.0

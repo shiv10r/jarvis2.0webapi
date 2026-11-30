@@ -95,6 +95,7 @@ A run is one spoken or typed request. Live progress comes from the AgentHub ([ag
   "mode": "code", "input": { "kind": "text", "text": "run the tests and tell me what failed" } }
 ```
 - `mode` is optional and one of `ask` | `code` | `build` | `owner` | `demo` | `personal`. It must be in the caller's `/me` `allowedModes`, else 403 `mode_not_allowed` (`owner` from a phone or tablet: 403 `device_not_allowed`; `personal` before W3 T-D: 403 `mode_not_allowed`). Omitted means the router picks it. If the router picks a mode above the requested one, the run pauses with an `approval.requested` of kind `mode_upgrade` (tap).
+- `conversationId` is optional: 8 to 64 characters of letters, digits, `_` or `-`, chosen by the client (use a random one). Runs from the same caller with the same id share short-term memory: the last 10 question-and-answer pairs (plain text only, never tool output) are given to the model with each new request. Another caller who sends the same id sees nothing; demo callers get no memory; an invalid id means no memory. In-memory only (lost on restart).
 - `input.kind` = `text` | `voice`. For voice, the audio already streamed on the hub; send `{ "kind": "voice", "utteranceId": "utt_55" }`.
 → 202 `{ "runId": "run_8KQ", "status": "queued", "mode": "code", "hubGroup": "run:run_8KQ" }`. 403 `mode_not_allowed` / `device_not_allowed`. 503 `runner_offline` for code/build when no runner is online.
 

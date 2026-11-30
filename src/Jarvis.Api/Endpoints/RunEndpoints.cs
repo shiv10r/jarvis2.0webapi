@@ -18,10 +18,17 @@ public static class RunEndpoints
     }
 
     private static IResult Create(HttpContext ctx, CreateRunRequest? body, IConfiguration config, RunStore store,
-        IRunDriver driver, ProjectStore projects, RunnerStore runners)
+        IRunDriver driver, ProjectStore projects, RunnerStore runners, RateGate gate)
     {
         var caller = Caller.From(ctx, config);
         if (caller is null) return Problems.Unauthenticated(ctx);
+        // Each run can call a paid model, so starting runs is rate limited per caller. The mock environment (tests, fixtures) is exempt.
+        if ((config["Jarvis:Environment"] ?? "mock") != "mock")
+        {
+            var limit = caller.IsDemo ? config.GetValue("Jarvis:DemoRunsPerMinute", 5) : config.GetValue("Jarvis:RunsPerMinute", 30);
+            if (!gate.TryTake("run:" + caller.UserId, limit, TimeSpan.FromMinutes(1), out var retryAfter))
+                return Problems.RateLimited(ctx, retryAfter);
+        }
         var errors = Validate(body);
         if (errors.Count > 0)
             return Problems.Make(ctx, 400, "validation_failed", "Validation failed", errors: errors);
@@ -37,6 +44,7 @@ public static class RunEndpoints
             return Problems.Make(ctx, 503, "runner_offline", "No runner is online");
         var run = store.Create(body);
         store.SetOwner(run.Id, caller.UserId, caller.IsDemo);
+        if (!caller.IsDemo && ConversationStore.IsValidId(body.ConversationId)) store.SetConversation(run.Id, body.ConversationId!); // demo callers get no memory
         driver.Start(run.Id, body.Input?.Text);
         return Results.Json(new CreateRunResponse(run.Id, RunStatus.Queued, mode, "run:" + run.Id),
             Json.Options, statusCode: 202);

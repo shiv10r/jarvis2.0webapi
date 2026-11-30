@@ -21,6 +21,10 @@ public sealed partial class OfflineProvider : ILlmProvider
     private static readonly Regex SearchRx = new(@"\b(?:search|find|grep)\s+(?:for\s+)?[""']?([^""']+?)[""']?\s*$", Opts, Limit);
     private static readonly Regex WriteRx = new(@"\bwrite\s+(?:the\s+file\s+)?([\w./\\-]+)\s*[:=]\s*(.+)$", Opts | RegexOptions.Singleline, Limit);
 
+    // "what do the docs say about X", "docs about X", "ask the docs about X": ranked passages with citations, no model needed.
+    private static readonly Regex DocsRx = new(@"\b(?:docs?|documentation|notes)\s+(?:say\s+)?(?:about|on|for)\s+(.+?)\s*[?.!]*\s*$", Opts, Limit);
+    private static readonly Regex RecallRx = new(@"\bwhat\s+did\s+i\s+(?:just\s+)?(?:ask|say)\b", Opts, Limit);
+
     private static Match Safe(Regex rx, string text)
     {
         try { return rx.Match(text); } catch (RegexMatchTimeoutException) { return Match.Empty; }
@@ -40,9 +44,12 @@ public sealed partial class OfflineProvider : ILlmProvider
         }
         else
         {
-            var text = request.Messages.LastOrDefault(m => m.Role == "user")?.Content ?? "";
+            var users = request.Messages.Where(m => m.Role == "user").ToList();
+            var text = users.LastOrDefault()?.Content ?? "";
             var call = Decide(text);
             if (call is not null) yield return new ProviderChunk(ChunkKind.ToolCalls, ToolCalls: [call]);
+            else if (users.Count > 1 && Safe(RecallRx, text).Success)
+                foreach (var piece in Chunks("You asked: " + Trim(users[^2].Content, 300))) yield return piece; // memory, answered without a model
             else foreach (var piece in Chunks(Help)) yield return piece;
         }
         yield return new ProviderChunk(ChunkKind.Done, Usage: new UsageRecord("offline", "offline", request.PromptId, 0, 0, 0m, 0, 0, false));
@@ -53,6 +60,8 @@ public sealed partial class OfflineProvider : ILlmProvider
         if (text.Length > 4000) return null; // belt and braces: the API caps the request text as well
         var write = Safe(WriteRx, text);
         if (write.Success) return Call("fs.write", new { path = write.Groups[1].Value, content = write.Groups[2].Value.Trim() });
+        var docs = Safe(DocsRx, text);
+        if (docs.Success) return Call("docs.search", new { query = docs.Groups[1].Value.Trim() });
         var read = Safe(ReadRx, text);
         if (read.Success) return Call("fs.read", new { path = read.Groups[1].Value });
         var search = Safe(SearchRx, text);

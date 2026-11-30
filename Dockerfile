@@ -8,11 +8,12 @@ RUN dotnet publish src/Jarvis.Api/Jarvis.Api.csproj -c Release -o /app/publish -
 
 FROM mcr.microsoft.com/dotnet/aspnet:10.0 AS run
 WORKDIR /app
-RUN useradd --system --no-create-home jarvis && mkdir -p /data/workspace && chown -R jarvis /data
+RUN useradd --system --no-create-home jarvis && mkdir -p /data/workspace /data/runs && chown -R jarvis /data
 COPY --from=build /app/publish ./
 USER jarvis
 ENV ASPNETCORE_URLS=http://+:8080 \
     Jarvis__Environment=production \
-    Jarvis__WorkspaceRoot=/data/workspace
+    Jarvis__WorkspaceRoot=/data/workspace \
+    Jarvis__DataDir=/data/runs
 EXPOSE 8080
 ENTRYPOINT ["dotnet", "Jarvis.Api.dll"]

@@ -1,7 +1,9 @@
 using System.Collections.Concurrent;
 using System.Security.Cryptography;
 using System.Text;
+using System.Text.Json;
 using System.Threading;
+using Jarvis.AgentLoop.Grants;
 using Jarvis.Contracts;
 
 namespace Jarvis.Api.Services;
@@ -20,6 +22,8 @@ public sealed class ApprovalStore
         public object Gate { get; } = new();
         public ApprovalRecord Record = record;
         public string? FirstDeviceId;
+        public string? GrantToken;
+        public string? GrantDevice;
         public readonly TaskCompletionSource<string> Done = new(TaskCreationOptions.RunContinuationsAsynchronously);
     }
 
@@ -47,6 +51,8 @@ public sealed class ApprovalStore
         }
     }
 
+    private readonly GrantSigner _signer = GrantSigner.Create();
+    private readonly IGrantStore _usedGrants = new InMemoryGrantStore();
     private int _grantCount;
 
     public int GrantCount => Volatile.Read(ref _grantCount);
@@ -219,10 +225,35 @@ public sealed class ApprovalStore
         }
     }
 
-    public Grant MintGrant(ApprovalRecord record)
+    /// <summary>Mints an ECDSA-signed, single-use grant bound to this approval's tool, exact arguments and the deciding device.</summary>
+    public Grant MintGrant(ApprovalRecord record, string deviceId = "dev_unknown")
     {
         Interlocked.Increment(ref _grantCount);
-        return new Grant(Ids.New("grt"), Secrets.Token("grt"), _now().AddMinutes(5), record.RunId, record.CallId);
+        var id = Ids.New("grt");
+        var expires = _now().AddMinutes(5);
+        var token = _signer.Mint(new GrantClaims(id, record.Id, ToolOf(record), ArgsHashOf(ArgsOf(record)), deviceId, expires));
+        if (_items.TryGetValue(record.Id, out var e)) lock (e.Gate) { e.GrantToken = token; e.GrantDevice = deviceId; }
+        return new Grant(id, token, expires, record.RunId, record.CallId);
+    }
+
+    /// <summary>Checks the grant minted for this approval against the tool and arguments about to run, then consumes it (a grant works once).</summary>
+    public bool VerifyGrant(string approvalId, string tool, string argsJson)
+    {
+        if (!_items.TryGetValue(approvalId, out var e)) return false;
+        string? token, device;
+        lock (e.Gate) { token = e.GrantToken; device = e.GrantDevice; }
+        if (token is null || device is null) return false;
+        return _signer.Verify(token, tool, ArgsHashOf(argsJson), device, _now(), _usedGrants) == GrantResult.Valid;
+    }
+
+    private static string ToolOf(ApprovalRecord r) => r.Preview.TryGetValue("tool", out var t) ? t?.ToString() ?? "" : "";
+
+    private static string ArgsOf(ApprovalRecord r) => r.Preview.TryGetValue("args", out var a) ? a?.ToString() ?? "{}" : "{}";
+
+    private static string ArgsHashOf(string argsJson)
+    {
+        try { using var d = JsonDocument.Parse(string.IsNullOrWhiteSpace(argsJson) ? "{}" : argsJson); return ArgsHash.Of(d.RootElement); }
+        catch (JsonException) { return "invalid"; }
     }
 
     private ApprovalRecord? Snapshot(Entry entry)

@@ -13,6 +13,8 @@ services:
         value: production
       - key: Jarvis__WorkspaceRoot
         value: /data/workspace
+      - key: Jarvis__DataDir               # finished runs are saved here; the free tier disk is erased on every deploy, so history lasts until the next deploy
+        value: /data/runs
       - key: Jarvis__AllowedOrigins        # the deployed web app, for example https://jarvis2-app.vercel.app
         sync: false
       - key: Jarvis__OwnerToken            # the login token you type into the web app

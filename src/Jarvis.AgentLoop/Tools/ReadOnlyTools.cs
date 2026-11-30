@@ -7,7 +7,7 @@ namespace Jarvis.AgentLoop.Tools;
 /// <summary>The three read-only tools (tier T0): read a file, list a folder, search text. They never write.</summary>
 public static class ReadOnlyTools
 {
-    public static IReadOnlyList<IAgentTool> Create(Workspace ws) => [new FsRead(ws), new FsList(ws), new FsSearch(ws)];
+    public static IReadOnlyList<IAgentTool> Create(Workspace ws) => [new FsRead(ws), new FsList(ws), new FsSearch(ws), new DocsSearchTool(ws)];
 
     private static string? Str(JsonElement a, string name) =>
         a.ValueKind == JsonValueKind.Object && a.TryGetProperty(name, out var v) && v.ValueKind == JsonValueKind.String ? v.GetString() : null;

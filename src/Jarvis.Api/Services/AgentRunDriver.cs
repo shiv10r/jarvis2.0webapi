@@ -20,7 +20,7 @@ public interface IRunDriver
 /// Runs the agent loop for a run and turns its typed events into the agent-events.md envelopes (stored, then pushed to the run's hub group).
 /// Approvals go through the secured ApprovalStore: the human decides with POST /api/v1/approvals/{id}/decision (nonce, proof, caller and device checks).
 /// </summary>
-public sealed partial class AgentRunDriver(RunStore store, IHubContext<AgentHub> hub, ILlmProvider provider, Workspace workspace, ApprovalStore approvals, AuditStore audit) : IRunDriver
+public sealed partial class AgentRunDriver(RunStore store, IHubContext<AgentHub> hub, ILlmProvider provider, Workspace workspace, ApprovalStore approvals, AuditStore audit, ConversationStore memory, Mcp.McpToolSource mcp) : IRunDriver
 {
     private readonly ConcurrentDictionary<string, CancellationTokenSource> _running = new();
     private readonly ConcurrentDictionary<string, ConcurrentDictionary<int, bool>> _pushed = new(); // event numbers already delivered to clients, per run
@@ -43,10 +43,18 @@ public sealed partial class AgentRunDriver(RunStore store, IHubContext<AgentHub>
     {
         var messageId = Ids.New("msg");
         // A demo caller gets no tools at all: it must never read or write the owner's workspace.
-        IReadOnlyList<IAgentTool> tools = store.IsDemoRun(runId) ? [] : ReadOnlyTools.Create(workspace).Concat(WriteTools.Create(workspace)).ToList();
+        // Outside MCP tools (only those the owner listed, always asking first) join the built-in ones.
+        IReadOnlyList<IAgentTool> tools = store.IsDemoRun(runId) ? [] : ReadOnlyTools.Create(workspace).Concat(WriteTools.Create(workspace)).Concat(await mcp.GetToolsAsync(cts.Token)).ToList();
         var loop = new AgentLoop.AgentLoop(provider, tools, DefaultPolicy.Decide,
             (ask, ct) => AskHumanAsync(runId, ask, ct), e => Handle(runId, messageId, e));
-        try { await loop.RunAsync(text, cts.Token); }
+        var owner = store.OwnerOf(runId);
+        var conversation = store.ConversationOf(runId);
+        IReadOnlyList<ChatMessage> history = owner is null ? [] : memory.History(owner, conversation);
+        try
+        {
+            var result = await loop.RunAsync(text, cts.Token, history);
+            if (result.Succeeded && owner is not null) memory.AddTurn(owner, conversation, text, result.FinalText); // remembered only after a finished answer
+        }
         catch (OperationCanceledException)
         {
             // The stop route records "cancelled" in the store but cannot push it; deliver everything the client has not seen yet.
@@ -107,7 +115,8 @@ public sealed partial class AgentRunDriver(RunStore store, IHubContext<AgentHub>
             rec.Title, rec.Spoken, rec.Preview, rec.DryRun, rec.ExpiresAt, rec.AllowedDevices, rec.Remaining));
         Send(runId, "voice.state", new VoiceStateData("needs_confirm", rec.Id));
         var final = await approvals.WaitAsync(rec.Id, ct);
-        var approved = final == "approved";
+        // An approval is not enough on its own: the signed, single-use grant must also match this exact tool and these exact arguments.
+        var approved = final == "approved" && approvals.VerifyGrant(rec.Id, ask.Name, ask.ArgsJson);
         Send(runId, "approval.resolved", new ApprovalResolvedData(rec.Id, final, approved ? "tap" : null, null));
         return approved;
     }

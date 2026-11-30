@@ -139,7 +139,7 @@ public static class ApprovalEndpoints
     private static IResult Approve(ApprovalRecord record, Caller caller, AuditStore audit, ApprovalStore approvals,
         Action markCommitted)
     {
-        var grant = approvals.MintGrant(record);
+        var grant = approvals.MintGrant(record, caller.DeviceId);
         approvals.FinishDecision(record.Id, "approved");
         markCommitted();
         audit.Add(AuditStore.Entry("approval", new AuditActor("user", caller.UserId),

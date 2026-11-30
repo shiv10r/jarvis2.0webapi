@@ -21,7 +21,18 @@ public static class JarvisApp
             o.PayloadSerializerOptions.DictionaryKeyPolicy = Json.Options.DictionaryKeyPolicy;
         });
         builder.Services.AddProblemDetails();
-        builder.Services.AddSingleton<RunStore>();
+        // Jarvis:DataDir set = finished runs are saved there and restored after a restart. Unset = memory only.
+        builder.Services.AddSingleton(_ => new RunStore(builder.Configuration["Jarvis:DataDir"] is { Length: > 0 } dir ? new FileRunArchive(dir) : null));
+        builder.Services.AddSingleton(new RateGate());
+        builder.Services.AddSingleton(new ConversationStore());
+        // Outside MCP servers: only the ones in Jarvis:McpServers. No redirects are followed.
+        builder.Services.AddSingleton(sp => new Services.Mcp.McpToolSource(builder.Configuration,
+            new System.Net.Http.HttpClient(new System.Net.Http.HttpClientHandler { AllowAutoRedirect = false }) { Timeout = TimeSpan.FromSeconds(15) }));
+        // Speech to text: Groq Whisper (key read when a request is made). Jarvis:Transcriber=stub is for tests and works in the mock environment only.
+        builder.Services.AddSingleton<Jarvis.Providers.ITranscriber>(sp =>
+            builder.Configuration["Jarvis:Transcriber"] == "stub" && (builder.Configuration["Jarvis:Environment"] ?? "mock") == "mock"
+                ? new StubTranscriber()
+                : new Jarvis.Providers.Live.GroqTranscriber(sp.GetRequiredService<System.Net.Http.HttpClient>(), () => builder.Configuration["GROQ_API_KEY"]));
         builder.Services.AddSingleton<RunStubDriver>();
         builder.Services.AddSingleton<IdempotencyStore>();
         builder.Services.AddSingleton<AuditStore>();
@@ -42,7 +53,12 @@ public static class JarvisApp
         // Jarvis:Driver=stub keeps the status-only walk (contract tests); the default is the real agent loop.
         builder.Services.AddSingleton<IRunDriver>(sp => builder.Configuration["Jarvis:Driver"] == "stub" ? sp.GetRequiredService<RunStubDriver>() : sp.GetRequiredService<AgentRunDriver>());
 
+        // ASP.NET's own request log prints the full URL, and the live-stream URL carries ?access_token=. Ours (UseRequestLog) prints the path only.
+        builder.Logging.AddFilter("Microsoft.AspNetCore.Hosting.Diagnostics", LogLevel.Warning);
+
         var app = builder.Build();
+        app.UseSecurityHeaders();
+        app.UseRequestLog();
         app.UseExceptionHandler();
         app.UseCors();
         app.UseIdempotency();
@@ -55,6 +71,8 @@ public static class JarvisApp
         app.MapApprovalEndpoints();
         app.MapPolicyEndpoints();
         app.MapAuditEndpoints();
+        app.MapMcpEndpoints();
+        app.MapVoiceEndpoints();
         app.MapHub<AgentHub>("/hubs/agent");
         return app;
     }
