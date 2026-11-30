@@ -95,7 +95,9 @@ A run is one spoken or typed request. Live progress comes from the AgentHub ([ag
   "mode": "code", "input": { "kind": "text", "text": "run the tests and tell me what failed" } }
 ```
 - `mode` is optional and one of `ask` | `code` | `build` | `owner` | `demo` | `personal`. It must be in the caller's `/me` `allowedModes`, else 403 `mode_not_allowed` (`owner` from a phone or tablet: 403 `device_not_allowed`; `personal` before W3 T-D: 403 `mode_not_allowed`). Omitted means the router picks it. If the router picks a mode above the requested one, the run pauses with an `approval.requested` of kind `mode_upgrade` (tap).
+- `conversationId` is optional: 8 to 64 characters of letters, digits, `_` or `-`, chosen by the client (use a random one). Runs from the same caller with the same id share short-term memory: the last 10 question-and-answer pairs (plain text only; tool output itself is never stored, but an assistant reply can quote it, so remembered replies are given to the model marked as an earlier answer that may quote untrusted data) are given to the model with each new request. Another caller who sends the same id sees nothing; demo callers get no memory; an invalid id means no memory. In-memory only (lost on restart).
 - `input.kind` = `text` | `voice`. For voice, the audio already streamed on the hub; send `{ "kind": "voice", "utteranceId": "utt_55" }`.
+→ 429 `rate_limited` (with `Retry-After`) when a caller starts runs faster than `Jarvis:RunsPerMinute` (default 30; demo callers `Jarvis:DemoRunsPerMinute`, default 5); the mock environment is exempt.
 → 202 `{ "runId": "run_8KQ", "status": "queued", "mode": "code", "hubGroup": "run:run_8KQ" }`. 403 `mode_not_allowed` / `device_not_allowed`. 503 `runner_offline` for code/build when no runner is online.
 
 `GET /api/v1/runs?projectId=&status=&limit=&cursor=` → list of `RunSummary`:
@@ -166,6 +168,23 @@ There is no route that changes policy, tiers, allow-lists or thresholds. Those a
 ## Voice config
 
 `GET /api/v1/voice/config` → `{ "stt": { "provider": "groq", "maxUtteranceMs": 30000 }, "tts": { "provider": "azure" | "browser" | "mock", "voice": "en-IN-NeerjaNeural", "format": "audio/mpeg" } }`. Audio itself flows on the hub.
+
+### Speech to text (built)
+
+`POST /api/v1/voice/transcribe` with the recording as the raw request body and an `audio/*` `Content-Type` (for example `audio/webm;codecs=opus`) → 200 `{ "text": "list the files" }` (empty text for silence; known silence-hallucinations such as "thanks for watching" are filtered to `""`).
+- Auth: owner token (a demo caller gets 403 `mode_not_allowed`). Recordings are never stored.
+- Errors: 400 empty body; 413 `audio_too_large` (limit 2 MB); 415 `unsupported_media` (not `audio/*`); 429 `rate_limited` (`Jarvis:VoiceCallsPerMinute`, default 30); 502 `transcription_failed` (the speech service failed or timed out; no provider detail is passed on); 503 `transcription_unavailable` (no `GROQ_API_KEY`; the web app then uses the browser's own recognition).
+
+## MCP server (built)
+
+`POST /mcp`: JSON-RPC 2.0 over HTTP (Model Context Protocol, version 2025-03-26): `initialize`, `ping`, `tools/list`, `tools/call`. A request without an `id` (a notification) gets 202 and no body. Errors use the standard codes (-32700 parse, -32600 invalid request or too large, -32601 method not found, -32602 unknown tool).
+- Only tier T0 tools are offered (`fs.read`, `fs.list`, `fs.search`, `docs.search`); nothing that writes is reachable.
+- Auth: its own bearer token, `Jarvis:McpToken`. The owner token is NOT accepted, so a leaked MCP client config is read-only. With no `McpToken` set (outside the mock environment) MCP is off: 403 `mcp_disabled`. Wrong or missing token: 401.
+- Limits: 64 KB request body; `Jarvis:McpCallsPerMinute` (default 120) then 429. Every `tools/call` is written to the audit log (actor `mcp_client`, tool name and outcome, never arguments or output).
+
+### Jarvis as an MCP client (built, no route)
+
+Outside servers are listed in `Jarvis:McpServers` (`Name`, `Url`, optional `TokenVar` which must be named `MCP_...`). Nothing is trusted by default. https only (http for localhost), no redirects, 256 KB reply cap, 10 s timeout. Each outside tool appears as `mcp.<server>.<tool>`, is always tier T2 (every call asks), and has its schema reduced to structure only.
 
 ## Later stages (shape reserved, not built in W1)
 

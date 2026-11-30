@@ -52,3 +52,51 @@ jobs:
       - name: Test
         if: steps.s.outputs.sln == 'true'
         run: dotnet test --no-build -c Release
+
+  # The .NET tests are plain console programs (xunit is not approved), so `dotnet test` above never ran them.
+  # This job builds and runs every suite and the agent eval; any failure exits non-zero and fails the PR.
+  # Windows, because the path-jail tests cover Windows behaviour (junctions, drive letters, device names).
+  dotnet-tests:
+    runs-on: windows-latest
+    timeout-minutes: 25
+    env:
+      DOTNET_NOLOGO: "1"
+      DOTNET_CLI_TELEMETRY_OPTOUT: "1"
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      # Free-tier minutes are small (rule 12e): a change that touches only Markdown or docs skips the build and the tests.
+      - name: Detect code changes
+        id: chg
+        shell: bash
+        run: |
+          # Safe by default: the tests are skipped ONLY when the diff was read successfully and every changed file is documentation.
+          # Any failure to read it (missing base, odd trigger) means the tests run.
+          echo "code=true" >> "$GITHUB_OUTPUT"
+          base="${{ github.event.pull_request.base.sha }}"
+          if [ -n "$base" ] && files=$(git diff --name-only "$base"...HEAD) && [ -n "$files" ] && ! echo "$files" | grep -qvE '(\.md$|^docs/)'; then
+            echo "code=false" >> "$GITHUB_OUTPUT"
+            echo "docs-only change: skipping build and tests"
+          fi
+      - uses: actions/setup-dotnet@v4
+        if: steps.chg.outputs.code == 'true'
+        with:
+          dotnet-version: 10.0.x
+      - name: Build
+        if: steps.chg.outputs.code == 'true'
+        shell: bash
+        run: dotnet build Jarvis.sln -c Release
+      - name: Test suites
+        if: steps.chg.outputs.code == 'true'
+        shell: bash
+        run: |
+          set -e
+          for p in Jarvis.AgentLoop.Tests Jarvis.Providers.Tests Jarvis.Providers.Live.Tests Jarvis.MockServer.Tests Jarvis.Api.Tests; do
+            echo "=== $p"
+            dotnet run --no-build -c Release --project "tests/$p"
+          done
+      - name: Agent eval (golden tasks, offline brain)
+        if: steps.chg.outputs.code == 'true'
+        shell: bash
+        run: dotnet run --no-build -c Release --project evals/agent --min-pass 1.0

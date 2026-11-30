@@ -17,3 +17,4 @@ Stage names S0–S7 in older docs map to waves: S0 = W0; S1 + runner part of S2 
 - 2026-11-27: Repos cloned into `jarvisv2.0`, `devlop01` created, agent team and `/start` set up, plan v4 written.
 - 2026-11-27: Voice design added to PLAN.md §4 and open decisions #17–21; orchestrator decision log started in `docs/orchestrator/`; guard hook tightened; S0 marked blocked on decisions 1–6.
 - 2026-11-27: 16 open decisions listed in [open-decisions.md](open-decisions.md), waiting for the owner.
+- 2026-11-30: MVP milestone and the release to `main` merged (API #1, #2; web #1, #2). W2 and W3 work (device secrets, signed grants, persistence, memory, document search, MCP server, speech to text, argument validation, agent eval, real CI) is in API PR #5 and web PRs #3, #4, waiting for the owner's merge. Nothing is deployed. See [orchestrator/pipeline-state.md](orchestrator/pipeline-state.md).

@@ -13,6 +13,8 @@ services:
         value: production
       - key: Jarvis__WorkspaceRoot
         value: /data/workspace
+      - key: Jarvis__DataDir               # finished runs are saved here; the free tier disk is erased on every deploy, so history lasts until the next deploy
+        value: /data/runs
       - key: Jarvis__AllowedOrigins        # the deployed web app, for example https://jarvis2-app.vercel.app
         sync: false
       - key: Jarvis__OwnerToken            # the login token you type into the web app
@@ -20,6 +22,8 @@ services:
       - key: Jarvis__TrustedDevices        # "laptop1:desktop;phone1:phone"
         sync: false
       - key: Jarvis__OwnerPin              # optional: PIN for the highest-risk approvals
+        sync: false
+      - key: Jarvis__McpToken              # optional: turns on POST /mcp (read-only tools) with its own token; the owner token is never accepted there
         sync: false
       - key: GROQ_API_KEY
         sync: false

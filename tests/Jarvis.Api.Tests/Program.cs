@@ -34,6 +34,8 @@ var routeTests = new (string Name, Func<HttpClient, string, IServiceProvider, Ta
     ("PIN approval cannot be approved by tap", SecurityFixTests.PinMethodCannotUseTap),
     ("allowed web origins come from configuration and never a wildcard", (_, _, _) => CorsTests.Run()),
     ("caller identity is checked, not claimed", (_, _, _) => CallerTests.Run()),
+    ("grants are signed and bound to tool and arguments", (_, _, _) => GrantVerifyTests.Run()),
+    ("finished runs survive a restart", async (_, _, _) => { if (await PersistenceTests.Run() > 0) throw new Exception("persistence tests failed (see FAIL lines)"); }),
     ("a wrong nonce does not cancel the approval", SecurityFixTests.WrongNonceDoesNotCancelTheApproval),
     ("parallel approvals mint exactly one grant", SecurityFixTests.ParallelApprovalsMintOneGrant),
     ("PIN lockout is per owner device and clock driven", (_, _, _) => SecurityFixTests.PinLockoutIsPerOwnerDeviceAndClockDriven()),
@@ -63,6 +65,12 @@ foreach (var (name, run) in routeTests)
 await app.StopAsync();
 failed += await AgentRunTests.RunAll();
 failed += await RunAccessTests.RunAll();
+failed += await RateLimitTests.RunAll();
+failed += await MemoryTests.RunAll();
+failed += await HardeningTests.RunAll();
+failed += await McpTests.RunAll();
+failed += await McpClientTests.RunAll();
+failed += await VoiceTests.RunAll();
 var total = tests.Length + routeTests.Length;
 Console.WriteLine($"{total - failed}/{total} passed");
 return failed == 0 ? 0 : 1;

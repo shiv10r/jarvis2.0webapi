@@ -62,3 +62,39 @@ Only topics that exist in code are listed. Everything is on `feature/jv-mvp-mile
 - **Where in code:** API `src/Jarvis.Api/` (runs, live events over SignalR, approvals, stop), web `src/features/run/RunView.tsx`, `src/lib/realtime/hubClient.ts`, installable PWA in `public/`.
 - **Measured:** API 131 tests, web 66 vitest and 164 node tests, 10 end-to-end checks against the live API (`scripts/e2e-real.mjs` in the web repo).
 - **Not yet:** latency numbers (speech to first word) and task success on a golden set; both need a live model.
+
+## Built since 2026-11-30 (real paths, real numbers)
+
+Numbers come from the test suites and `evals/agent` on branch `feature/jv-w3-evals`; no live model was called (no keys set).
+
+### 6, 7, 8, 10. RAG (retrieval built, vectors not yet)
+- **How Jarvis does it:** `docs.search` ranks the workspace's text files with BM25 over overlapping 30-line chunks and returns the top 5 passages with `path:first-last` citations. The offline brain routes "what do the docs say about X" to it.
+- **Where in code:** `src/Jarvis.AgentLoop/Retrieval/Bm25Index.cs`, `WorkspaceCorpus.cs`, `Tools/DocsSearchTool.cs`.
+- **Measured:** 10 tests (rare-word weighting, length normalisation, line ranges, secret and `node_modules` exclusion, relative paths only). Eval case `docs-question`: right file first, correct citation.
+- **Trade-off:** keyword ranking first because embeddings need a model key and pgvector needs a Postgres server; the tool name stays, so a hybrid (BM25 + vectors + reciprocal rank fusion) slots in later. Not yet: embeddings, recall@k on a question set, refusal on weak retrieval.
+
+### 11. MCP foundations (server and client built)
+- **How Jarvis does it:** `POST /mcp`, JSON-RPC 2.0 (initialize, ping, tools/list, tools/call). Only tier T0 tools are offered; a write needs the human approval flow that an MCP client cannot answer, so none is reachable.
+- **Where in code:** `src/Jarvis.Api/Endpoints/McpEndpoints.cs`. **Measured:** 9 tests; a live client call listed 4 tools, returned a cited passage and refused `fs.write`.
+- **Client:** Jarvis can use outside MCP servers, but only those the owner lists in `Jarvis:McpServers`; every outside tool is tier T2 (each call asks first), https only (http for localhost), no redirects, 256 KB reply cap, hostile tool names and schemas dropped. `Services/Mcp/McpClient.cs`, `McpToolSource.cs`; 8 tests using Jarvis's own /mcp as a real remote server (D-056).
+- **Not yet:** stdio transport, resources and prompts, per-tool tier overrides.
+
+### 12. Agent fundamentals (memory added)
+- **Short-term memory:** the last 10 question-and-answer pairs per (user, conversation), plain text only, never tool output; history cannot carry a system or tool message. `src/Jarvis.Api/Services/ConversationStore.cs`. 6 tests; eval cases `memory-follow-up`, `no-memory-without-history`.
+
+### 3. Structured output and tool calling (validation built)
+- **Argument validation:** every tool call's arguments are checked against the tool's JSON schema before policy and approval; the model gets a readable error and can repair the call. `AgentLoop.cs`, `Helpers/SchemaValidator.cs`. 5 tests plus 11 validator tests.
+
+### 4, 9, 14. Evaluation, reliability and guardrails
+- **Agent eval:** `evals/agent` (17 golden tasks in `golden.json`): success 100%, trajectory 100% (right tools in the right order), 1.8 steps per task, latency p50 0 ms and p95 about 125 ms. Covers secret files, `.git`, parent-folder and absolute-path escapes, binary files, prompt injection inside a file, denied writes, oversized input. Proven able to fail (broken expectations gave 88% and exit code 1). Runs in CI.
+- **Guardrails added:** per-caller rate limits, signed single-use grants verified before a tool runs, device secrets, per-owner PIN lockout, security headers, a request log that never prints the login token.
+- **Not yet:** a live-model eval, LLM-as-judge scoring, prompt A/B (no prompt registry yet), eval of the real sandbox.
+
+### 5. End-to-end LLM application (voice and persistence added)
+- **Speech to text:** `POST /api/v1/voice/transcribe` (Groq Whisper, 2 MB cap, owner token, filler filter); the web app records and uploads where the browser has no speech recognition. Real-browser check with a fake microphone passes (4/4). Not measured: transcription quality and latency (need `GROQ_API_KEY`).
+- **Persistence:** finished runs survive a restart (`Jarvis:DataDir`, one JSON file per run); proven by restarting the live API.
+
+### 2. Advanced prompt engineering (registry built, A/B needs a live model)
+- **How Jarvis does it:** one registry holds every prompt as `name@version`; a change is a new version, never an edit, so an eval result or usage record that names `agent.system@2` always means the same words. `@1` is the original and is frozen by a test; `@2` adds argument repair, citation format (`path:first-last`) and spoken-friendly length. Every version must keep the safety lines (tool output is untrusted data, no getting around a denial), also checked by a test. Tool output is delimited as `<tool_output>` and cannot close its own wrapper.
+- **Where in code:** `src/Jarvis.AgentLoop/Prompts/PromptRegistry.cs`, `AgentLoopOptions.SystemPromptId`, `evals/agent` (`--prompt <id>`, the id is saved in `results/latest.json`). **Measured:** 5 tests. Both versions score 100% on the 17 offline tasks because the offline brain ignores the prompt; a real difference needs a live model.
+- **Not yet:** few-shot examples, per-task prompts, a pass-rate comparison table between two live prompts.

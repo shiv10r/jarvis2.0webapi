@@ -1,7 +1,9 @@
 using System.Collections.Concurrent;
 using System.Security.Cryptography;
 using System.Text;
+using System.Text.Json;
 using System.Threading;
+using Jarvis.AgentLoop.Grants;
 using Jarvis.Contracts;
 
 namespace Jarvis.Api.Services;
@@ -20,12 +22,15 @@ public sealed class ApprovalStore
         public object Gate { get; } = new();
         public ApprovalRecord Record = record;
         public string? FirstDeviceId;
+        public string? GrantToken;
+        public string? GrantDevice;
         public readonly TaskCompletionSource<string> Done = new(TaskCreationOptions.RunContinuationsAsynchronously);
     }
 
     private sealed class PinState
     {
         public int Failures;
+        public int Locks; // how many times the owner has been locked out since the last correct PIN: each one doubles the next lock
         public DateTimeOffset? LockUntil;
     }
 
@@ -47,6 +52,8 @@ public sealed class ApprovalStore
         }
     }
 
+    private readonly GrantSigner _signer = GrantSigner.Create();
+    private readonly IGrantStore _usedGrants = new InMemoryGrantStore();
     private int _grantCount;
 
     public int GrantCount => Volatile.Read(ref _grantCount);
@@ -198,7 +205,8 @@ public sealed class ApprovalStore
             var left = until - _now();
             if (left <= TimeSpan.Zero)
             {
-                _pinStates.TryRemove(key, out _);
+                state.LockUntil = null; // the lock ended, but the lockout history stays: only a correct PIN resets it
+                state.Failures = 0;
                 return false;
             }
 
@@ -214,15 +222,50 @@ public sealed class ApprovalStore
         {
             var state = _pinStates.GetOrAdd(key, _ => new PinState());
             state.Failures++;
-            if (state.Failures >= 3) state.LockUntil = _now().AddMinutes(15);
+            if (state.Failures >= 3)
+            {
+                state.Locks++;
+                // 15 minutes, then 30, 60, ... up to a day: guessing a PIN gets slower every time, not a fresh 3 tries every 15 minutes.
+                state.LockUntil = _now().AddMinutes(Math.Min(24 * 60, 15 * Math.Pow(2, Math.Min(state.Locks - 1, 7))));
+            }
             return state.Failures;
         }
     }
 
-    public Grant MintGrant(ApprovalRecord record)
+    /// <summary>Mints an ECDSA-signed, single-use grant bound to this approval's tool, exact arguments and the deciding device.</summary>
+    public Grant MintGrant(ApprovalRecord record, string deviceId = "dev_unknown")
     {
         Interlocked.Increment(ref _grantCount);
-        return new Grant(Ids.New("grt"), Secrets.Token("grt"), _now().AddMinutes(5), record.RunId, record.CallId);
+        var id = Ids.New("grt");
+        var expires = _now().AddMinutes(5);
+        var token = _signer.Mint(new GrantClaims(id, record.Id, ToolOf(record), ArgsHashOf(ArgsOf(record)), deviceId, expires));
+        if (_items.TryGetValue(record.Id, out var e)) lock (e.Gate) { e.GrantToken = token; e.GrantDevice = deviceId; }
+        return new Grant(id, token, expires, record.RunId, record.CallId);
+    }
+
+    /// <summary>
+    /// Checks the grant minted for this approval against the tool and arguments about to run, then consumes it (a grant works once).
+    /// What this proves: the signature is ours, the grant is unexpired and unused, and the tool and exact arguments match what was approved.
+    /// The device recorded in the grant is the device that APPROVED; the check compares it with itself, so it is an audit field here, not a
+    /// second check. Binding a grant to the device that will RUN the action belongs with the runner (which verifies with the public key only).
+    /// </summary>
+    public bool VerifyGrant(string approvalId, string tool, string argsJson)
+    {
+        if (!_items.TryGetValue(approvalId, out var e)) return false;
+        string? token, device;
+        lock (e.Gate) { token = e.GrantToken; device = e.GrantDevice; }
+        if (token is null || device is null) return false;
+        return _signer.Verify(token, tool, ArgsHashOf(argsJson), device, _now(), _usedGrants) == GrantResult.Valid;
+    }
+
+    private static string ToolOf(ApprovalRecord r) => r.Preview.TryGetValue("tool", out var t) ? t?.ToString() ?? "" : "";
+
+    private static string ArgsOf(ApprovalRecord r) => r.Preview.TryGetValue("args", out var a) ? a?.ToString() ?? "{}" : "{}";
+
+    private static string ArgsHashOf(string argsJson)
+    {
+        try { using var d = JsonDocument.Parse(string.IsNullOrWhiteSpace(argsJson) ? "{}" : argsJson); return ArgsHash.Of(d.RootElement); }
+        catch (JsonException) { return "invalid"; }
     }
 
     private ApprovalRecord? Snapshot(Entry entry)

@@ -52,6 +52,7 @@ Status: W0 draft for architect review. Owner: architect (written early; ai-engin
 | Tool | Tier | Level | Approval | Runs in |
 |---|---|---|---|---|
 | `fs.read`, `fs.list` | T0 | - | none | runner |
+| `docs.search` (built) | T0 | - | none | API process (workspace jail) |
 | `fs.write`, `fs.patch` | T1 | - | none, snapshot | runner |
 | `fs.delete` | T1 | - | `tap` (1 file), `tap_count` (10+ or folder) | runner |
 | `shell.run` | T1; T2 if `network:true` | - | none; `tap_voice` | runner |

@@ -6,7 +6,7 @@ namespace Jarvis.Contracts;
 // REST DTOs (api-routes.md). Serialized camelCase with Json.Options.
 public sealed record HealthResponse(string Status, string Version, string Environment, DateTimeOffset Time);
 public sealed record RunInput(string Kind, string? Text = null, string? UtteranceId = null);
-public sealed record CreateRunRequest(string? ClientRequestId, string? ProjectId, string? Mode, RunInput? Input);
+public sealed record CreateRunRequest(string? ClientRequestId, string? ProjectId, string? Mode, RunInput? Input, string? ConversationId = null);
 public sealed record CreateRunResponse(string RunId, string Status, string? Mode, string HubGroup);
 public sealed record Usage(int InputTokens, int OutputTokens, double CostUsd, int LatencyMs);
 public sealed record RunSummary(string Id, string? ProjectId, string? Mode, string Status, string Title,
