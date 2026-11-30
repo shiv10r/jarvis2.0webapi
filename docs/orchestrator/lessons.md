@@ -2,6 +2,8 @@
 
 Newest first. Every correction or failed check adds a line here, updates the rule that was missing, and is logged in `decisions.md`.
 
+- 2026-11-30 · I stopped my turn to wait on a monitor for an OpenCode job that was producing nothing, and ended the turn with a status report. The owner asked why and said not to do this moving forward. Rule: never end a turn, or idle, waiting on OpenCode or any background job. If a job shows no change after one check, take it over at once and start the next lane item in the same turn; watchers only add alerts while I keep working. (Rule 14 already says this; it was not followed.)
+
 - 2026-11-28 · The .NET gate built `Jarvis.sln` but ran a test project that is not in the solution with `--no-build`, so approval tests passed against a stale DLL. Rule: every gate builds both the build target and the exact test project before it runs with `--no-build`.
 - 2026-11-28 · An agent reported a runner suite green from `dotnet run --no-build -c Release`; a fresh build showed 3 new failures. Rule: never accept a reported pass; reproduce it with a fresh build and a direct gate run, and never use `--no-build` as proof after edits.
 - 2026-11-28 · The dispatcher's in-memory state overwrote manual `state.json` edits and pushed a mock-server commit that the builder had been told not to push. Rule: create `tools/opencode/STOP` before any manual state/worktree repair; do not edit state while workers are in flight.
