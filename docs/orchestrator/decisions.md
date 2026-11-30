@@ -2,6 +2,11 @@
 
 Newest first. Format and rules: [README.md](README.md).
 
+## D-047 · 2026-11-30 · Owner re-confirms delegation; OpenCode restarted with 2 workers; proof of real operation
+- **Owner said:** use the recommended defaults for every pending item without waiting, use OpenCode in parallel, say when all is done, and show whether the work is real.
+- **Done:** applied rule 15 (recommended defaults, listed packages only). Still not delegated: merging or deploying (rule 4), keys, switches, unlisted packages. Dispatcher restarted (`OC_PARALLEL=2`), STOP file removed, one web test job queued.
+- **Proof it is real:** `node scripts/e2e-real.mjs` against the live API on port 5080: 10 of 10 checks pass (list, read, secret file refused, path escape refused, CORS). API tests 30 groups, zero failures; web 73 vitest + 164 node tests.
+
 ## D-046 · 2026-11-29 · Approvals now mint real ECDSA grants, and the driver verifies them before a tool runs
 - **What:** `ApprovalStore.MintGrant` signs a P-256 grant bound to the tool, the canonical argument hash and the deciding device (it was a random string). `AgentRunDriver` runs a tool only if the approval is approved AND `VerifyGrant` passes for the exact tool and arguments it is about to run; the grant is single-use and expires in 5 minutes.
 - **Tests:** `GrantVerifyTests` (signed token, key order does not matter, single use, different args or tool refused, unknown approval refused); the existing approve/deny/wrong-nonce/escape write tests still pass.
