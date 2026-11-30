@@ -2,6 +2,13 @@
 
 Newest first. Format and rules: [README.md](README.md).
 
+## D-056 · 2026-11-30 · Jarvis as an MCP client: recommended default is "trust nothing unless the owner lists it, and always ask"
+- **Decision (rule 15, recommended default):** outside MCP servers come ONLY from `Jarvis:McpServers` (name, https url, optional `TokenVar` naming the setting that holds the token). With no list there are no outside tools. Every outside tool is tier T2, so each call shows an approval card first. Outside tool output is untrusted data like any tool output.
+- **Safety rules, all tested:** https required (plain http only for localhost, no credentials in the URL); redirects never followed; replies capped at 256 KB; 10 s timeout; token only in the Authorization header; errors never echo the token, the URL or the server's text; tool names must match `[A-Za-z0-9._-]{1,40}`, schemas at most 8,000 characters, at most 20 tools per server; a server that fails is skipped; tool list cached for a minute; demo runs get no outside tools.
+- **Proof:** 8 tests using Jarvis's own `/mcp` as a real remote server, plus canned hostile servers.
+- **Not done:** stdio servers, per-tool tier overrides, resources and prompts, server-initiated requests.
+- **Applied in:** `Services/Mcp/McpClient.cs`, `McpToolSource.cs`, `AgentRunDriver.cs`, `McpClientTests.cs`.
+
 ## D-055 · 2026-11-30 · Prompt registry (versioned prompts) and a CI gap closed by the first real CI run
 - **Prompt registry (FDE topic 2):** `Prompts/PromptRegistry.cs` is the only place prompt text lives. Ids are `name@version`; a change is a new version, never an edit. `agent.system@1` is the original (frozen, tested); `@2` adds argument repair, citation format and spoken-friendly length. Both keep the safety lines (untrusted tool output, no getting around a denial), checked by a test. The loop takes `SystemPromptId`; an unknown id falls back to the default. The eval takes `--prompt <id>` and writes the id into its results, so the same 17 tasks can be run against two prompts. With the offline brain both score 100% (it ignores the prompt); a real difference needs a live model. 5 tests.
 - **CI gap:** the first run of the new `dotnet-tests` job passed AgentLoop, Providers and Live providers on a clean Windows machine and failed on MockServer: its test project was never in `Jarvis.sln`, so no CI build ever produced it. Added it to the solution; passes 7 of 7 in Release.

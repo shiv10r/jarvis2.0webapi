@@ -25,6 +25,9 @@ public static class JarvisApp
         builder.Services.AddSingleton(_ => new RunStore(builder.Configuration["Jarvis:DataDir"] is { Length: > 0 } dir ? new FileRunArchive(dir) : null));
         builder.Services.AddSingleton(new RateGate());
         builder.Services.AddSingleton(new ConversationStore());
+        // Outside MCP servers: only the ones in Jarvis:McpServers. No redirects are followed.
+        builder.Services.AddSingleton(sp => new Services.Mcp.McpToolSource(builder.Configuration,
+            new System.Net.Http.HttpClient(new System.Net.Http.HttpClientHandler { AllowAutoRedirect = false }) { Timeout = TimeSpan.FromSeconds(15) }));
         // Speech to text: Groq Whisper (key read when a request is made). Jarvis:Transcriber=stub is for tests and works in the mock environment only.
         builder.Services.AddSingleton<Jarvis.Providers.ITranscriber>(sp =>
             builder.Configuration["Jarvis:Transcriber"] == "stub" && (builder.Configuration["Jarvis:Environment"] ?? "mock") == "mock"
