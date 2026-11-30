@@ -2,6 +2,12 @@
 
 Newest first. Format and rules: [README.md](README.md).
 
+## D-061 · 2026-11-30 · Spoken answers to the approval card
+- **Decided by:** Claude under rule 15 (contract `approvals-policy.md` already defines the kinds).
+- **What:** "confirm" approves only an approval of kind `tap_voice` (T2); `tap`, `tap_count`, `pin` and `pin_second_device` need a tap. "cancel" denies any approval, "stop" stops the run. Only the exact phrases in `commands.ts` count, and a new spoken request while a run is going is refused with a message.
+- **Known gap:** the contract asks for speech confidence of at least 0.85; the browser recognition used here gives text only, so exact phrase match stands in until the server transcriber returns a confidence.
+- **Applied in:** web `src/features/run/RunView.tsx`, `src/features/approval/ApprovalCard.tsx`, `src/lib/run/runState.ts`.
+
 ## D-060 · 2026-11-30 · Voice out: Groq or ElevenLabs only (no Azure, no Kokoro)
 - **Decided by:** owner ("elevenlabs or groq or nathing else"). Open decision #19 closed.
 - **What:** `POST /api/v1/voice/speak` (owner token only, text 1 to 1,000 characters, rate limited by `Jarvis:SpeakCallsPerMinute`, default 60) returns audio. `Jarvis:TtsProvider` is `groq`, `elevenlabs` or `auto` (Groq first when `GROQ_API_KEY` is set, otherwise ElevenLabs when `ELEVENLABS_API_KEY` is set). With no key the answer is 503 `tts_unavailable` and the web app speaks with the browser voice instead. A provider failure is 502 `tts_failed` with no provider detail.
