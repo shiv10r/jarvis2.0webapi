@@ -139,7 +139,7 @@ A run is one spoken or typed request. Live progress comes from the AgentHub ([ag
 | `pin_second_device` | first call `pin` from desktop, second call `tap` from another trusted device |
 
 → 200 `{ "status": "approved", "approvalId": "apr_7Q", "grant": { "id": "grt_3", "expiresAt": "...", "singleUse": true } }` or `{ "status": "pending", "approvalId": "apr_7Q", "remaining": ["second_device"] }`. `remaining` uses the `ApprovalStep` enum (`tap` | `confirm` | `count` | `pin` | `second_device`) from approvals-policy.md, same as the `approval.requested` event.
-`"decision": "deny"` → 200 `{ "status": "denied", "approvalId": "apr_7Q" }`. Errors: 409 `approval_expired` / `approval_used`, 422 `pin_invalid` / `count_mismatch`, 403 `device_not_allowed`, 429 `rate_limited` during PIN lockout (3 wrong PINs in 15 min lock all PIN approvals for 15 min; full rule in approvals-policy.md).
+`"decision": "deny"` → 200 `{ "status": "denied", "approvalId": "apr_7Q" }`. Errors: 409 `approval_expired` / `approval_used`, 422 `pin_invalid` / `count_mismatch`, 403 `device_not_allowed`, 429 `rate_limited` during PIN lockout (3 wrong PINs lock all PIN approvals for 15 min, then 30, 60 ... up to 24 h; full rule in approvals-policy.md).
 The `nonce` comes from the approval event; it binds the decision to the exact preview the user saw. The grant token itself never goes to the client; the API passes it to the agent loop and runner.
 
 ## Policy (read-only)
