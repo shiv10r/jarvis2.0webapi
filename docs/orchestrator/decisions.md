@@ -2,6 +2,11 @@
 
 Newest first. Format and rules: [README.md](README.md).
 
+## D-064 · 2026-11-30 · Merged under rule 4: W5 History and Settings (web #10, #11; API docs #10, #11)
+- **Decided by:** Claude (standing approval, rule 4)
+- **What:** Milestone PRs merged into `devlop01`, then release PRs into `main`, in both repos. Conditions: code-reviewer clean (second pass), CI green on each PR, milestone PR. API side is docs only. Not deployed.
+- **Applied in:** web `main` and API `main`.
+
 ## D-063 · 2026-11-30 · History and Settings screens; OpenCode batch reviewed before merge
 - **Decided by:** Claude (rule 15 defaults)
 - **What:** The web app gets read-only History (runs by day, audit trail) and Settings (masked token, device id, cleaned origins) screens on branch `feature/jv-w5-oc-helpers`. They use ten small helpers written by OpenCode. Their code and 87 tests were run by Claude before use, because the dispatcher reports tokens 0 for every job and "done" alone proves nothing.
