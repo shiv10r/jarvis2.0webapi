@@ -25,6 +25,11 @@ public static class JarvisApp
         builder.Services.AddSingleton(_ => new RunStore(builder.Configuration["Jarvis:DataDir"] is { Length: > 0 } dir ? new FileRunArchive(dir) : null));
         builder.Services.AddSingleton(new RateGate());
         builder.Services.AddSingleton(new ConversationStore());
+        // Speech to text: Groq Whisper (key read when a request is made). Jarvis:Transcriber=stub is for tests and works in the mock environment only.
+        builder.Services.AddSingleton<Jarvis.Providers.ITranscriber>(sp =>
+            builder.Configuration["Jarvis:Transcriber"] == "stub" && (builder.Configuration["Jarvis:Environment"] ?? "mock") == "mock"
+                ? new StubTranscriber()
+                : new Jarvis.Providers.Live.GroqTranscriber(sp.GetRequiredService<System.Net.Http.HttpClient>(), () => builder.Configuration["GROQ_API_KEY"]));
         builder.Services.AddSingleton<RunStubDriver>();
         builder.Services.AddSingleton<IdempotencyStore>();
         builder.Services.AddSingleton<AuditStore>();
@@ -64,6 +69,7 @@ public static class JarvisApp
         app.MapPolicyEndpoints();
         app.MapAuditEndpoints();
         app.MapMcpEndpoints();
+        app.MapVoiceEndpoints();
         app.MapHub<AgentHub>("/hubs/agent");
         return app;
     }

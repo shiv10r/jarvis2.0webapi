@@ -2,6 +2,13 @@
 
 Newest first. Format and rules: [README.md](README.md).
 
+## D-053 · 2026-11-30 · Server-side speech to text (Groq Whisper) and a recording fallback in the web app
+- **What:** `ITranscriber` + `GroqTranscriber` (same rules as the chat providers: key only in the Authorization header, errors never echo key, URL or body; only a plain audio base type is forwarded). `POST /api/v1/voice/transcribe`: owner token required (demo refused), `audio/*` only (415), at most 2 MB (413), 30 calls a minute, recordings never stored, `TranscriptFilter` drops silence hallucinations, no key gives a clear 503 and the app falls back to nothing worse than before. Web: where the browser has no speech recognition but can record, the mic taps record then upload (`recorder.ts`, `transcribe.ts`); the mic starts only from a tap and is released the moment recording ends; speaking cuts off Jarvis's own speech.
+- **Bug the tests caught:** browsers send `audio/webm;codecs=opus`, which .NET's header parser rejects; only the base type is forwarded now.
+- **Proof:** 6 transcriber tests (fake HTTP), 5 endpoint tests, 5 web tests, and a real-browser run with a fake microphone: tap, tap, upload, 200.
+- **Not verified:** real transcription quality and latency need GROQ_API_KEY; the test used the stub transcriber. No wake word, no streaming, no text-to-speech beyond the browser's own voices.
+- **Applied in:** `ITranscriber.cs`, `GroqTranscriber.cs`, `VoiceEndpoints.cs`, `StubTranscriber.cs`, web `recorder.ts`, `transcribe.ts`, `scripts/e2e-voice.mjs`.
+
 ## D-052 · 2026-11-30 · MCP server: Jarvis's read-only tools for any MCP client
 - **What:** `POST /mcp`, JSON-RPC 2.0 (initialize, ping, tools/list, tools/call; notifications get 202). Offers only tier T0 tools (fs.read, fs.list, fs.search, docs.search). No write tool is reachable: a write needs the human approval flow, which an MCP client cannot answer. Owner token required (401 without, 403 for demo); 64 KB request cap; 120 calls a minute (`Jarvis:McpCallsPerMinute`); the workspace jail and secret-name rules apply unchanged.
 - **Proof:** 9 tests (protocol basics, no write tool listed or callable, jail holds, error codes, auth, size cap) and a live call.

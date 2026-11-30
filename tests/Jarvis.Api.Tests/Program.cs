@@ -69,6 +69,7 @@ failed += await RateLimitTests.RunAll();
 failed += await MemoryTests.RunAll();
 failed += await HardeningTests.RunAll();
 failed += await McpTests.RunAll();
+failed += await VoiceTests.RunAll();
 var total = tests.Length + routeTests.Length;
 Console.WriteLine($"{total - failed}/{total} passed");
 return failed == 0 ? 0 : 1;
