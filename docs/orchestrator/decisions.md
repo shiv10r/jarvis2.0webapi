@@ -2,6 +2,11 @@
 
 Newest first. Format and rules: [README.md](README.md).
 
+## D-062 · 2026-11-30 · Merged into devlop01 (rule 4): voice and the planned UI
+- **Merged:** API PR #8 (`feature/jv-w5-tts`: server voice, daily budget, D-060, D-061) and web PR #8 (`feature/jv-w5-planned-ui`: planned UI, natural voice with browser fallback, spoken approval answers) into `devlop01`, as normal merges.
+- **Conditions met:** web code-reviewer passes (two rounds, all findings fixed with tests; last re-check clean apart from one stale closure, fixed in `7772a6f`); API security-reviewer found no High or Critical and 2 Medium (fixed, tested); CI green on both (web `ci`, API `ci` and `dotnet-tests`); both are milestone PRs under rule 12.
+- **Next:** release PRs `devlop01` to `main` in both repos.
+
 ## D-061 · 2026-11-30 · Spoken answers to the approval card
 - **Decided by:** Claude under rule 15 (contract `approvals-policy.md` already defines the kinds).
 - **What:** "confirm" approves only an approval of kind `tap_voice` (T2); `tap`, `tap_count`, `pin` and `pin_second_device` need a tap. "cancel" denies any approval, "stop" stops the run. Only the exact phrases in `commands.ts` count, and a new spoken request while a run is going is refused with a message.
