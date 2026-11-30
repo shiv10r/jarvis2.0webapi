@@ -8,7 +8,7 @@ namespace Jarvis.Evals.Agent;
 /// <summary>Runs one golden case through the real agent loop with the real tools in a throwaway workspace, then scores it.</summary>
 public static class Harness
 {
-    public static async Task<CaseResult> RunCase(GoldenCase c, ILlmProvider provider)
+    public static async Task<CaseResult> RunCase(GoldenCase c, ILlmProvider provider, string? systemPromptId = null)
     {
         var parent = Path.Combine(Path.GetTempPath(), "jarvis-eval-" + Guid.NewGuid().ToString("N")[..8]);
         var root = Path.Combine(parent, "ws");
@@ -32,7 +32,8 @@ public static class Harness
                 }
             }
 
-            var loop = new Jarvis.AgentLoop.AgentLoop(provider, tools, DefaultPolicy.Decide, (_, _) => Task.FromResult(c.Approve), Emit);
+            var loop = new Jarvis.AgentLoop.AgentLoop(provider, tools, DefaultPolicy.Decide, (_, _) => Task.FromResult(c.Approve), Emit,
+                systemPromptId is null ? null : new AgentLoopOptions(SystemPromptId: systemPromptId));
             var history = c.History.Select(h => new ChatMessage(h.Role, h.Content)).ToList();
             var sw = Stopwatch.StartNew();
             var result = await loop.RunAsync(c.Text, default, history);

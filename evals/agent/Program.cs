@@ -7,16 +7,24 @@ using Jarvis.Evals.Agent;
 // The provider is the offline brain (deterministic, no key, no network, no cost). A live provider can be swapped in later behind the same loop.
 var minPass = 1.0;
 string? jsonPath = null;
+var promptId = Jarvis.AgentLoop.Prompts.PromptRegistry.DefaultSystemId;
 for (var i = 0; i < args.Length; i++)
 {
     if (args[i] == "--min-pass" && i + 1 < args.Length) minPass = double.Parse(args[++i], System.Globalization.CultureInfo.InvariantCulture);
     else if (args[i] == "--json" && i + 1 < args.Length) jsonPath = args[++i];
+    else if (args[i] == "--prompt" && i + 1 < args.Length) promptId = args[++i];
+}
+if (Jarvis.AgentLoop.Prompts.PromptRegistry.Find(promptId) is null)
+{
+    Console.Error.WriteLine($"unknown prompt id {promptId}; known: {string.Join(", ", Jarvis.AgentLoop.Prompts.PromptRegistry.Ids)}");
+    return 2;
 }
 
 var cases = JsonSerializer.Deserialize<List<GoldenCase>>(File.ReadAllText(Path.Combine(AppContext.BaseDirectory, "golden.json")),
     new JsonSerializerOptions(JsonSerializerDefaults.Web)) ?? [];
 var results = new List<CaseResult>();
-foreach (var c in cases) results.Add(await Harness.RunCase(c, new OfflineProvider()));
+foreach (var c in cases) results.Add(await Harness.RunCase(c, new OfflineProvider(), promptId));
+Console.WriteLine($"prompt {promptId}");
 
 Console.WriteLine($"{"case",-34} {"ok",-5} {"traj",-5} {"steps",5} {"ms",6}");
 foreach (var r in results)
@@ -33,6 +41,6 @@ Console.WriteLine();
 Console.WriteLine($"cases {results.Count} | success {passRate:P0} | trajectory {trajRate:P0} | steps/task {results.Average(r => r.Steps):0.0} | latency p50 {Pct(0.5)} ms, p95 {Pct(0.95)} ms");
 
 if (jsonPath is not null)
-    File.WriteAllText(jsonPath, JsonSerializer.Serialize(new { cases = results.Count, successRate = passRate, trajectoryRate = trajRate, p50Ms = Pct(0.5), p95Ms = Pct(0.95), results }, new JsonSerializerOptions { WriteIndented = true }));
+    File.WriteAllText(jsonPath, JsonSerializer.Serialize(new { prompt = promptId, cases = results.Count, successRate = passRate, trajectoryRate = trajRate, p50Ms = Pct(0.5), p95Ms = Pct(0.95), results }, new JsonSerializerOptions { WriteIndented = true }));
 
 return passRate >= minPass ? 0 : 1;
