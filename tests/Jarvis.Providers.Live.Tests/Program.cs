@@ -128,6 +128,7 @@ await T("registry: values are read through the function and never stored in a vi
 });
 
 failed += await Jarvis.Providers.Live.Tests.TranscriberTests.Run();
+failed += await Jarvis.Providers.Live.Tests.SpeakerTests.Run();
 
 Console.WriteLine($"\n{(failed == 0 ? "all passed" : failed + " failed")}");
 return failed == 0 ? 0 : 1;

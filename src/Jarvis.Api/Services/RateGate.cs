@@ -12,7 +12,8 @@ public sealed class RateGate(Func<DateTimeOffset>? clock = null)
     private readonly Dictionary<string, Window> _windows = new(StringComparer.Ordinal);
     private readonly object _gate = new();
 
-    public bool TryTake(string key, int limit, TimeSpan window, out int retryAfterSeconds)
+    /// <summary>Takes `cost` units (default 1) from the key's allowance for this window. A cost larger than what is left is refused whole.</summary>
+    public bool TryTake(string key, int limit, TimeSpan window, out int retryAfterSeconds, int cost = 1)
     {
         retryAfterSeconds = 0;
         var now = _now();
@@ -23,12 +24,12 @@ public sealed class RateGate(Func<DateTimeOffset>? clock = null)
 
             if (!_windows.TryGetValue(key, out var w) || now - w.Start >= window)
                 _windows[key] = w = new Window { Start = now };
-            if (w.Count >= limit)
+            if (w.Count + cost > limit)
             {
                 retryAfterSeconds = Math.Max(1, (int)Math.Ceiling((w.Start + window - now).TotalSeconds));
                 return false;
             }
-            w.Count++;
+            w.Count += cost;
             return true;
         }
     }

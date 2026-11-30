@@ -46,7 +46,7 @@ Preview page with playable samples: see the "Jarvis 2.0 Design and Voice" artifa
 |---|---|---|---|---|
 | 17 | Persona | Calm and short; butler ("Done, sir"); friendly and chatty | Calm and short | open |
 | 18 | Language | English only; English replies + Hindi/Hinglish understood; full Hindi replies too | English replies, Hinglish understood (Whisper handles it) | open |
-| 19 | Voice (text to speech) | Browser voice (robotic on many devices); Azure neural voices (human-like, same voices as Edge "Natural", free tier to be verified); local Kokoro or Piper on the runner (free, local); ElevenLabs (most natural, paid) | Owner wants a human voice: Azure neural (en-IN Neerja/Prabhat) with browser voice as fallback; Kokoro on the runner as the free local option. Needs a new key and a package approval | open |
+| 19 | Voice (text to speech) | Groq (default, same key as the chat models) or ElevenLabs (optional premium); browser voice as the fallback | Owner decided: "elevenlabs or groq or nothing else" (D-060). No Azure, no Kokoro. | decided |
 | 20 | Barge-in (talk over Jarvis to stop it) | On, off | On | open |
 | 21 | Spoken reply length | 1–2 sentences + screen; full answer read aloud | 1–2 sentences + screen | open |
 
