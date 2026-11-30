@@ -87,7 +87,8 @@ public static class JarvisApp
         app.Use(async (ctx, next) =>
         {
             var key = ctx.Request.Headers["Idempotency-Key"].ToString();
-            if (!IsMutation(ctx.Request.Method) || !Guid.TryParse(key, out _))
+            // Voice routes are never cached: a replayed audio reply would sit in memory for a day (up to 5 MB each).
+            if (!IsMutation(ctx.Request.Method) || !Guid.TryParse(key, out _) || ctx.Request.Path.StartsWithSegments("/api/v1/voice"))
             {
                 await next();
                 return;

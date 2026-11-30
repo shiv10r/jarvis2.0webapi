@@ -177,9 +177,9 @@ There is no route that changes policy, tiers, allow-lists or thresholds. Those a
 
 ### Text to speech (built)
 
-`POST /api/v1/voice/speak` with `{ "text": "One sentence." }` → 200 audio bytes (`audio/wav` from Groq, `audio/mpeg` from ElevenLabs). Nothing is stored.
+`POST /api/v1/voice/speak` with `{ "text": "One sentence." }` → 200 audio bytes (`audio/wav` from Groq, `audio/mpeg` from ElevenLabs). Nothing is stored, and an `Idempotency-Key` is ignored on `/api/v1/voice/*` (audio is never cached).
 - Auth: owner token (a demo caller gets 403 `mode_not_allowed`).
-- Errors: 400 `validation_failed` (no text); 413 `text_too_long` (over 1,000 characters or 8 KB body); 429 `rate_limited` (`Jarvis:SpeakCallsPerMinute`, default 60); 502 `tts_failed` (the provider failed; no provider detail is passed on); 503 `tts_unavailable` (no `GROQ_API_KEY` or `ELEVENLABS_API_KEY`: the web app uses the browser voice).
+- Errors: 400 `validation_failed` (no text); 413 `text_too_long` (over 1,000 characters or 8 KB body); 429 `rate_limited` (`Jarvis:SpeakCallsPerMinute`, default 30, and a daily budget `Jarvis:SpeakCharsPerDay`, default 20,000 characters per user); 502 `tts_failed` (the provider failed; no provider detail is passed on); 503 `tts_unavailable` (no `GROQ_API_KEY` or `ELEVENLABS_API_KEY`: the web app uses the browser voice).
 - Provider: `Jarvis:TtsProvider` = `groq` | `elevenlabs` | `auto` (decision D-060).
 
 ## MCP server (built)

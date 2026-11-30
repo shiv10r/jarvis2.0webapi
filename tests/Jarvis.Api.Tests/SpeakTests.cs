@@ -58,7 +58,7 @@ internal static class SpeakTests
             True(!b.Contains("groq") && !b.Contains("cannot reach"), "provider detail was passed on: " + b);
         });
 
-        var prod = JarvisApp.Build(["--urls", "http://127.0.0.1:0", "--Jarvis:Environment=production", $"--Jarvis:OwnerToken={Owner}", $"--Jarvis:DemoToken={Demo}", "--Jarvis:Speaker=stub", "--Jarvis:SpeakCallsPerMinute=3", "--GROQ_API_KEY=", "--ELEVENLABS_API_KEY="]); // blank keys: this test must never reach a real voice service
+        var prod = JarvisApp.Build(["--urls", "http://127.0.0.1:0", "--Jarvis:Environment=production", $"--Jarvis:OwnerToken={Owner}", $"--Jarvis:DemoToken={Demo}", "--Jarvis:Speaker=stub", "--Jarvis:SpeakCallsPerMinute=3", "--Jarvis:SpeakCharsPerDay=100", "--GROQ_API_KEY=", "--ELEVENLABS_API_KEY="]); // blank keys: this test must never reach a real voice service
         await prod.StartAsync();
         using var p = new HttpClient { BaseAddress = new Uri(prod.Urls.First()) };
 
@@ -83,6 +83,18 @@ internal static class SpeakTests
         });
 
         await prod.StopAsync();
+
+        await T("a daily character budget stops paid use even under the per-minute limit", async () =>
+        {
+            var b = JarvisApp.Build(["--urls", "http://127.0.0.1:0", "--Jarvis:Environment=production", $"--Jarvis:OwnerToken={Owner}", "--Jarvis:Speaker=stub", "--Jarvis:SpeakCharsPerDay=50", "--GROQ_API_KEY=", "--ELEVENLABS_API_KEY="]);
+            await b.StartAsync();
+            using var bh = new HttpClient { BaseAddress = new Uri(b.Urls.First()) };
+            var text = "{\"text\":\"" + new string('a', 30) + "\"}";
+            var first = await Send(bh, text, Owner);
+            var second = await Send(bh, text, Owner);
+            await b.StopAsync();
+            True(first.Status == 503 && second.Status == 429, $"first {first.Status}, second {second.Status}"); // 503: no key (budget not yet used up); 429: the budget of 50 characters is gone
+        });
         return failed;
     }
 }

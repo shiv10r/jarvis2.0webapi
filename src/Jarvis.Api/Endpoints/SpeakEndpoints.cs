@@ -6,7 +6,7 @@ namespace Jarvis.Api.Endpoints;
 
 /// <summary>
 /// POST /api/v1/voice/speak: one sentence of text in, audio out (Groq or ElevenLabs voice). Owner token only (each call costs a request),
-/// at most 1,000 characters, rate limited, nothing stored. With no voice key the answer is 503 and the web app speaks with the browser voice.
+/// at most 1,000 characters, rate limited per minute and by a daily character budget, nothing stored. With no voice key the answer is 503 and the web app speaks with the browser voice.
 /// </summary>
 public static class SpeakEndpoints
 {
@@ -22,7 +22,7 @@ public static class SpeakEndpoints
         if (caller.IsDemo) return Problems.Forbidden(ctx, "mode_not_allowed", "Voice needs the owner token");
         if (ctx.Request.ContentLength > MaxBodyBytes) return Problems.Make(ctx, 413, "text_too_long", "Text too long");
 
-        if ((config["Jarvis:Environment"] ?? "mock") != "mock" && !gate.TryTake("speak:" + caller.UserId, config.GetValue("Jarvis:SpeakCallsPerMinute", 60), TimeSpan.FromMinutes(1), out var wait))
+        if ((config["Jarvis:Environment"] ?? "mock") != "mock" && !gate.TryTake("speak:" + caller.UserId, config.GetValue("Jarvis:SpeakCallsPerMinute", 30), TimeSpan.FromMinutes(1), out var wait))
             return Problems.RateLimited(ctx, wait);
 
         using var buffer = new MemoryStream();
@@ -44,6 +44,10 @@ public static class SpeakEndpoints
         text = text?.Trim();
         if (string.IsNullOrEmpty(text)) return Problems.Make(ctx, 400, "validation_failed", "Send {\"text\": \"...\"}");
         if (text.Length > MaxChars) return Problems.Make(ctx, 413, "text_too_long", "Text too long", $"At most {MaxChars} characters per request.");
+
+        // A daily character budget: the per-minute limit alone would still allow millions of billed characters a day.
+        if ((config["Jarvis:Environment"] ?? "mock") != "mock" && !gate.TryTake("speakchars:" + caller.UserId, config.GetValue("Jarvis:SpeakCharsPerDay", 20000), TimeSpan.FromHours(24), out var budgetWait, text.Length))
+            return Problems.RateLimited(ctx, budgetWait);
 
         var speaker = speakers.Resolve();
         if (speaker is null)
