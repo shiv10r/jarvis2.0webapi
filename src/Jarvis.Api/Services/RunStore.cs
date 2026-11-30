@@ -51,6 +51,13 @@ public sealed class RunStore
 
     /// <summary>Records who started the run. A run nobody recorded (system runs) is visible to the owner role only.</summary>
     public void SetOwner(string runId, string userId, bool demo) => _owners[runId] = (userId, demo);
+    /// <summary>The user who started the run, or null for a system run.</summary>
+    public string? OwnerOf(string runId) => _owners.TryGetValue(runId, out var o) ? o.UserId : null;
+
+    private readonly ConcurrentDictionary<string, string> _conversations = new();
+    public void SetConversation(string runId, string conversationId) => _conversations[runId] = conversationId;
+    public string? ConversationOf(string runId) => _conversations.TryGetValue(runId, out var c) ? c : null;
+
     public bool IsDemoRun(string runId) => _owners.TryGetValue(runId, out var o) && o.Demo;
 
     /// <summary>The owner role can see every run; anyone else only the runs they started.</summary>
@@ -75,7 +82,7 @@ public sealed class RunStore
         if (excess <= 0) return;
         var victims = _runs.Where(kv => { lock (kv.Value.Gate) return RunStatus.IsTerminal(kv.Value.Detail.Status); })
             .OrderBy(kv => kv.Value.Detail.CreatedAt).Take(excess).Select(kv => kv.Key).ToList();
-        foreach (var v in victims) { _runs.TryRemove(v, out _); _owners.TryRemove(v, out _); _archive?.Delete(v); }
+        foreach (var v in victims) { _runs.TryRemove(v, out _); _owners.TryRemove(v, out _); _conversations.TryRemove(v, out _); _archive?.Delete(v); }
     }
 
     public RunDetail? Get(string id)

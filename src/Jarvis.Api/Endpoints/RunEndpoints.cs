@@ -44,6 +44,7 @@ public static class RunEndpoints
             return Problems.Make(ctx, 503, "runner_offline", "No runner is online");
         var run = store.Create(body);
         store.SetOwner(run.Id, caller.UserId, caller.IsDemo);
+        if (!caller.IsDemo && ConversationStore.IsValidId(body.ConversationId)) store.SetConversation(run.Id, body.ConversationId!); // demo callers get no memory
         driver.Start(run.Id, body.Input?.Text);
         return Results.Json(new CreateRunResponse(run.Id, RunStatus.Queued, mode, "run:" + run.Id),
             Json.Options, statusCode: 202);

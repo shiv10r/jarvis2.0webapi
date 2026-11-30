@@ -2,6 +2,13 @@
 
 Newest first. Format and rules: [README.md](README.md).
 
+## D-049 · 2026-11-30 · Conversation memory (short-term, per caller, plain text only)
+- **What:** optional `conversationId` on POST /runs (contract updated). `ConversationStore` keeps the last 10 question-and-answer pairs per (user, conversation), each cut to 2,000 characters, at most 500 conversations (least recently used dropped). The loop adds them before the new question and drops any system or tool message from history, so memory cannot carry an injected instruction. Tool output is never remembered. Demo callers get no memory. Only a finished answer is remembered.
+- **Offline proof without a model:** "what did I just ask?" is answered from memory by the offline brain.
+- **Tests:** 6 (bounds, truncation, unsafe ids, cross-user isolation, LRU eviction, loop drops smuggled roles, follow-up works, other conversation sees nothing, no id means no memory). API suite 31 of 31.
+- **Limit:** memory is in memory (lost on restart); persisting it belongs with the database wave.
+- **Applied in:** `ConversationStore.cs`, `AgentLoop.cs`, `OfflineProvider.cs`, `AgentRunDriver.cs`, `RunEndpoints.cs`, `Dtos.cs`, `docs/contracts/api-routes.md`.
+
 ## D-048 · 2026-11-30 · Run-start rate limit and a capped run store (gaps found while thinking beyond the plan)
 - **Gap:** nothing limited how fast a token could start runs (each can be a paid model call), and the in-memory run store never dropped anything.
 - **What:** `RateGate` (fixed window, no packages). Outside the mock environment, POST /runs allows `Jarvis:RunsPerMinute` (default 30) per owner and `Jarvis:DemoRunsPerMinute` (default 5) per demo caller; the rest get 429 with Retry-After. `RunStore` keeps at most 500 runs and drops the oldest finished ones, never a running one.

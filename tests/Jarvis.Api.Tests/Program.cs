@@ -66,6 +66,7 @@ await app.StopAsync();
 failed += await AgentRunTests.RunAll();
 failed += await RunAccessTests.RunAll();
 failed += await RateLimitTests.RunAll();
+failed += await MemoryTests.RunAll();
 var total = tests.Length + routeTests.Length;
 Console.WriteLine($"{total - failed}/{total} passed");
 return failed == 0 ? 0 : 1;
