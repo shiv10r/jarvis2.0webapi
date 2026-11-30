@@ -2,6 +2,11 @@
 
 Newest first. Format and rules: [README.md](README.md).
 
+## D-057 · 2026-11-30 · Merges into devlop01 and the release PRs to main
+- **Merged into `devlop01`** on the owner's explicit instruction ("merge from the branches to develop, then release PR to main"): API PR #5 (08:37 UTC) and web PR #5 (08:36 UTC). Both were consolidated milestone PRs (rule 12) with CI green (API: `ci` and `dotnet-tests`; web: `ci`), plain merge commits, no `--admin` or `--auto`. They superseded API #3 and #4 and web #3 and #4, which were closed with a pointer.
+- **Release PRs raised, not merged:** API #6 and web #6 (`devlop01` into `main`). Under rule 4 (standing approval, 2026-11-30) these merge only after a clean `code-reviewer` pass, a clean `security-reviewer` pass (this release touches auth, tools, MCP, voice, grants) and green CI. Reviews were started on 2026-11-30; the results and the merge go into the next entry.
+- **Not covered:** deploy.
+
 ## D-056 · 2026-11-30 · Jarvis as an MCP client: recommended default is "trust nothing unless the owner lists it, and always ask"
 - **Decision (rule 15, recommended default):** outside MCP servers come ONLY from `Jarvis:McpServers` (name, https url, optional `TokenVar` naming the setting that holds the token). With no list there are no outside tools. Every outside tool is tier T2, so each call shows an approval card first. Outside tool output is untrusted data like any tool output.
 - **Safety rules, all tested:** https required (plain http only for localhost, no credentials in the URL); redirects never followed; replies capped at 256 KB; 10 s timeout; token only in the Authorization header; errors never echo the token, the URL or the server's text; tool names must match `[A-Za-z0-9._-]{1,40}`, schemas at most 8,000 characters, at most 20 tools per server; a server that fails is skipped; tool list cached for a minute; demo runs get no outside tools.
