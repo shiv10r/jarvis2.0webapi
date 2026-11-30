@@ -43,8 +43,12 @@ public static class McpEndpoints
             if (expected.Length < MinTokenChars || expected == config["Jarvis:OwnerToken"] || expected == config["JARVIS_OWNER_TOKEN"] || expected == config["Jarvis:DemoToken"])
                 return Problems.Forbidden(ctx, "mcp_disabled", "MCP is not enabled", $"Jarvis:McpToken must be at least {MinTokenChars} characters and different from the owner and demo tokens.");
             if (!SameToken(BearerToken(ctx), expected)) return Problems.Unauthenticated(ctx);
+            // Two limits: one global ceiling (there is only one MCP token, so spreading calls over many addresses can never exceed it) and one
+            // per client address (so one noisy client cannot use up everyone's share).
+            var perMinute = config.GetValue("Jarvis:McpCallsPerMinute", 120);
+            if (!gate.TryTake("mcp", perMinute, TimeSpan.FromMinutes(1), out var wait)) return Problems.RateLimited(ctx, wait);
             var rateKey = "mcp:" + (ctx.Connection.RemoteIpAddress?.ToString() ?? "unknown");
-            if (!gate.TryTake(rateKey, config.GetValue("Jarvis:McpCallsPerMinute", 120), TimeSpan.FromMinutes(1), out var wait)) return Problems.RateLimited(ctx, wait);
+            if (!gate.TryTake(rateKey, perMinute, TimeSpan.FromMinutes(1), out wait)) return Problems.RateLimited(ctx, wait);
         }
 
         if (ctx.Request.ContentLength > MaxBodyBytes) return Rpc(null, error: (-32600, "request too large"));
