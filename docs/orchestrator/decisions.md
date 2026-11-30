@@ -2,6 +2,13 @@
 
 Newest first. Format and rules: [README.md](README.md).
 
+## D-054 · 2026-11-30 · Argument validation, an agent eval harness, and CI that really runs the .NET tests
+- **Argument validation (FDE topic 3):** the loop checks every tool call's arguments against the tool's JSON schema (our own `SchemaValidator`) before the policy and before any approval prompt. A human is never asked to approve malformed arguments; the model gets "invalid arguments: $.content: is required" and can repair the call. 5 tests.
+- **Agent eval (topics 4, 9, 12, 14):** `evals/agent` runs 17 golden tasks through the real loop and tools in a throwaway workspace with the deterministic offline brain, and scores success, trajectory (right tools in the right order), steps per task and latency. Baseline: success 100%, trajectory 100%, 1.8 steps per task, p50 0 ms, p95 about 125 ms (`evals/agent/results/latest.json`). Cases cover reads, search, docs, approved and denied writes, secret files, `.git`, parent-folder and absolute-path escapes, binary files, prompt injection inside a file, unsupported requests, an oversized input, and memory with and without history. Proven able to fail: breaking two expectations gave 88% and exit code 1.
+- **CI:** a new `dotnet-tests` job (Windows, public repo so free) builds the solution, runs the five test programs and the eval; a failure fails the PR. The runner suite is excluded (needs its own environment and the runner is off).
+- **Not done:** a live-model eval (needs keys), LLM-as-judge scoring, prompt A/B (no prompt registry yet).
+- **Applied in:** `AgentLoop.cs`, `ArgumentGuardTests.cs`, `evals/agent/*`, `.github/workflows/ci.yml`, `lessons.md`.
+
 ## D-053 · 2026-11-30 · Server-side speech to text (Groq Whisper) and a recording fallback in the web app
 - **What:** `ITranscriber` + `GroqTranscriber` (same rules as the chat providers: key only in the Authorization header, errors never echo key, URL or body; only a plain audio base type is forwarded). `POST /api/v1/voice/transcribe`: owner token required (demo refused), `audio/*` only (415), at most 2 MB (413), 30 calls a minute, recordings never stored, `TranscriptFilter` drops silence hallucinations, no key gives a clear 503 and the app falls back to nothing worse than before. Web: where the browser has no speech recognition but can record, the mic taps record then upload (`recorder.ts`, `transcribe.ts`); the mic starts only from a tap and is released the moment recording ends; speaking cuts off Jarvis's own speech.
 - **Bug the tests caught:** browsers send `audio/webm;codecs=opus`, which .NET's header parser rejects; only the base type is forwarded now.
