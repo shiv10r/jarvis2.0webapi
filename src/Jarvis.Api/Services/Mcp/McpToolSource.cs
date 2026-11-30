@@ -79,6 +79,14 @@ public sealed partial class McpToolSource(IConfiguration config, HttpClient http
                     }
                     else if (SchemaKeys.Contains(p.Name) && Clean(p.Value, depth + 1) is { } v) o[p.Name] = v;
                 }
+                // Keep the result valid after filtering: an enum that lost every value is dropped, and "required" may only name properties that survived.
+                if (o["enum"] is System.Text.Json.Nodes.JsonArray en && en.Count == 0) o.Remove("enum");
+                if (o["required"] is System.Text.Json.Nodes.JsonArray req)
+                {
+                    var kept = new System.Text.Json.Nodes.JsonArray();
+                    foreach (var r in req) if (r is not null && o["properties"] is System.Text.Json.Nodes.JsonObject pr && pr.ContainsKey(r.GetValue<string>())) kept.Add(r.GetValue<string>());
+                    if (kept.Count > 0) o["required"] = kept; else o.Remove("required");
+                }
                 return o;
             case JsonValueKind.Array:
                 var a = new System.Text.Json.Nodes.JsonArray();

@@ -39,10 +39,12 @@ public static class McpEndpoints
             var expected = config["Jarvis:McpToken"];
             if (string.IsNullOrEmpty(expected)) return Problems.Forbidden(ctx, "mcp_disabled", "MCP is not enabled", "Set Jarvis:McpToken to turn it on.");
             // The guarantee "a leaked MCP client config is read-only" holds only if the MCP token is its own, long secret.
-            if (expected.Length < MinTokenChars || expected == config["Jarvis:OwnerToken"] || expected == config["Jarvis:DemoToken"])
+            // The owner token can come from either setting (Caller.From reads both), so both are compared.
+            if (expected.Length < MinTokenChars || expected == config["Jarvis:OwnerToken"] || expected == config["JARVIS_OWNER_TOKEN"] || expected == config["Jarvis:DemoToken"])
                 return Problems.Forbidden(ctx, "mcp_disabled", "MCP is not enabled", $"Jarvis:McpToken must be at least {MinTokenChars} characters and different from the owner and demo tokens.");
             if (!SameToken(BearerToken(ctx), expected)) return Problems.Unauthenticated(ctx);
-            if (!gate.TryTake("mcp", config.GetValue("Jarvis:McpCallsPerMinute", 120), TimeSpan.FromMinutes(1), out var wait)) return Problems.RateLimited(ctx, wait);
+            var rateKey = "mcp:" + (ctx.Connection.RemoteIpAddress?.ToString() ?? "unknown");
+            if (!gate.TryTake(rateKey, config.GetValue("Jarvis:McpCallsPerMinute", 120), TimeSpan.FromMinutes(1), out var wait)) return Problems.RateLimited(ctx, wait);
         }
 
         if (ctx.Request.ContentLength > MaxBodyBytes) return Rpc(null, error: (-32600, "request too large"));
@@ -81,21 +83,39 @@ public static class McpEndpoints
                     list.Add(new JsonObject { ["name"] = t.Spec.Name, ["description"] = t.Spec.Description, ["inputSchema"] = JsonNode.Parse(t.Spec.ParametersSchemaJson) });
                 return Rpc(id, result: new JsonObject { ["tools"] = list });
             case "tools/call":
-                var name = Str(req["params"]?["name"]);
+                var p = req["params"] as JsonObject;
+                if (p is null)
+                {
+                    AuditCall(audit, null, null, "denied", "deny");
+                    return Rpc(id, error: (-32602, "invalid params"));
+                }
+                var name = Str(p["name"]);
+                if (name is null)
+                {
+                    AuditCall(audit, null, null, "denied", "deny");
+                    return Rpc(id, error: (-32602, "invalid params"));
+                }
                 var tool = tools.FirstOrDefault(t => t.Spec.Name == name);
-                if (tool is null) return Rpc(id, error: (-32602, "unknown tool"));
+                if (tool is null)
+                {
+                    AuditCall(audit, null, null, "unknown tool", "deny"); // the client-supplied name is never stored: it is arbitrary text of any size
+                    return Rpc(id, error: (-32602, "unknown tool"));
+                }
                 bool ok;
                 string output;
                 try
                 {
-                    using var argsDoc = JsonDocument.Parse(req["params"]?["arguments"]?.ToJsonString() ?? "{}");
+                    using var argsDoc = JsonDocument.Parse(p["arguments"]?.ToJsonString() ?? "{}");
                     var result = await tool.RunAsync(argsDoc.RootElement.Clone(), ct);
                     (ok, output) = (result.Ok, result.Output);
                 }
-                catch (OperationCanceledException) { throw; }
+                catch (OperationCanceledException)
+                {
+                    AuditCall(audit, tool.Spec.Name, tool.Tier, "cancelled", "deny");
+                    throw;
+                }
                 catch (Exception e) { (ok, output) = (false, "error: " + e.GetType().Name); } // only the type, like the agent loop
-                audit.Add(AuditStore.Entry("tool_call", new AuditActor("mcp_client", "mcp"), "mcp call " + tool.Spec.Name + (ok ? " ok" : " failed"),
-                    tool: tool.Spec.Name, tier: tool.Tier, decision: "allow"));
+                AuditCall(audit, tool.Spec.Name, tool.Tier, ok ? "ok" : "failed", "allow");
                 return Rpc(id, result: new JsonObject
                 {
                     ["content"] = new JsonArray(new JsonObject { ["type"] = "text", ["text"] = output }),
@@ -107,6 +127,10 @@ public static class McpEndpoints
     }
 
     private static string? Str(JsonNode? n) => n is JsonValue v && v.TryGetValue<string>(out var s) ? s : null;
+
+    private static void AuditCall(AuditStore audit, string? name, string? tier, string outcome, string decision) =>
+        audit.Add(AuditStore.Entry("tool_call", new AuditActor("mcp_client", "mcp"), "mcp call " + (name ?? "unknown") + " " + outcome,
+            tool: name ?? "unknown", tier: tier, decision: decision));
 
     private static string BearerToken(HttpContext ctx)
     {

@@ -137,6 +137,17 @@ internal static class McpClientTests
             return Task.CompletedTask;
         });
 
+        await T("filtering keeps the schema valid: an enum that lost every value is dropped, and required only names surviving properties", () =>
+        {
+            var s = McpToolSource.StructuralSchema("{\"type\":\"object\",\"properties\":{\"a\":{\"type\":\"string\",\"enum\":[\"has spaces\",\"more spaces\"]},\"b bad\":{\"type\":\"string\"}},\"required\":[\"a\",\"b bad\",\"missing\"]}");
+            using var doc = JsonDocument.Parse(s);
+            True(!doc.RootElement.GetProperty("properties").GetProperty("a").TryGetProperty("enum", out _), "an empty enum was kept: " + s);
+            True(doc.RootElement.GetProperty("required").GetArrayLength() == 1 && doc.RootElement.GetProperty("required")[0].GetString() == "a", "required names a dropped property: " + s);
+            var none = McpToolSource.StructuralSchema("{\"type\":\"object\",\"properties\":{\"x y\":{\"type\":\"string\"}},\"required\":[\"x y\"]}");
+            True(!none.Contains("required"), "an empty required list was kept: " + none);
+            return Task.CompletedTask;
+        });
+
         await T("a hostile root schema (not an object) or a name with a trailing newline cannot break the tool list", async () =>
         {
             True(McpToolSource.StructuralSchema("\"x\"") == "{\"type\":\"object\"}" && McpToolSource.StructuralSchema("[1,2]") == "{\"type\":\"object\"}", "a non-object root was passed on");

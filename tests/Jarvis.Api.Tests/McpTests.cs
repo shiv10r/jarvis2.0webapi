@@ -111,9 +111,11 @@ internal static class McpTests
 
         await T("a weak MCP token (short, or equal to the owner or demo token) switches MCP off instead of weakening it", async () =>
         {
-            foreach (var weak in new[] { "short-token", Owner, Demo })
+            const string AliasOwner = "owner-token-from-the-alias-setting-0123456789";
+            foreach (var weak in new[] { "short-token", Owner, Demo, AliasOwner })
             {
-                var cfg = JarvisApp.Build(["--urls", "http://127.0.0.1:0", "--Jarvis:Environment=production", $"--Jarvis:OwnerToken={Owner}", $"--Jarvis:DemoToken={Demo}", $"--Jarvis:McpToken={weak}", $"--Jarvis:WorkspaceRoot={ws}"]);
+                // The owner token may also be supplied as JARVIS_OWNER_TOKEN; reusing it as the MCP token must be refused too.
+                var cfg = JarvisApp.Build(["--urls", "http://127.0.0.1:0", "--Jarvis:Environment=production", $"--Jarvis:OwnerToken={Owner}", $"--JARVIS_OWNER_TOKEN={AliasOwner}", $"--Jarvis:DemoToken={Demo}", $"--Jarvis:McpToken={weak}", $"--Jarvis:WorkspaceRoot={ws}"]);
                 await cfg.StartAsync();
                 using var h = new HttpClient { BaseAddress = new Uri(cfg.Urls.First()) };
                 var req = new HttpRequestMessage(HttpMethod.Post, "/mcp") { Content = new StringContent("""{"jsonrpc":"2.0","id":1,"method":"ping"}""", Encoding.UTF8, "application/json") };
@@ -134,6 +136,16 @@ internal static class McpTests
             var last = entries[^1];
             True(last.Tool == "docs.search" && last.Tier == "T0" && last.Summary.Contains("ok"), "entry: " + last.Summary);
             True(!last.Summary.Contains("SECRETWORD") && !last.Summary.Contains("deployment checklist"), "arguments were audited");
+        });
+
+        await T("a call to an unknown tool is audited as a denial, but the client's text is never stored", async () =>
+        {
+            var audit = app.Services.GetRequiredService<Jarvis.Api.Services.AuditStore>();
+            var hugeName = "evil-tool-" + new string('x', 5000) + "-MARKER";
+            await Post("{\"jsonrpc\":\"2.0\",\"id\":40,\"method\":\"tools/call\",\"params\":{\"name\":\"" + hugeName + "\",\"arguments\":{}}}");
+            var denied = audit.List(null, "tool_call").Where(a => a.Actor.Kind == "mcp_client" && a.Decision == "deny").ToList();
+            True(denied.Count >= 1, "the denied call was not audited");
+            True(denied.All(a => !a.Summary.Contains("MARKER") && !a.Summary.Contains("evil-tool") && a.Summary.Length < 80 && a.Tool == "unknown"), "client text reached the audit log: " + denied[^1].Summary.Length + " chars");
         });
 
         await T("odd JSON-RPC shapes get a protocol error, never a 500", async () =>
