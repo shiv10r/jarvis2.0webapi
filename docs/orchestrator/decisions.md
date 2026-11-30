@@ -2,6 +2,12 @@
 
 Newest first. Format and rules: [README.md](README.md).
 
+## D-065 · 2026-11-30 · No merges until the end: code and test only
+- **Decided by:** owner (message: pause every merge until the end; now only coding and testing)
+- **What:** From now on no PR is opened or merged. Work stays on feature branches, pushed, with tests and reviews run as before. All merges (milestone PRs to `devlop01`, release to `main`) happen once at the end. This replaces the per-milestone merging of D-062 and D-064 for now.
+- **Why:** The owner wants to review and merge together at the end. Web PRs #12 and #13 had already merged just before this message arrived.
+- **Applied in:** Claude's working rule; lesson recorded in lessons.md.
+
 ## D-064 · 2026-11-30 · Merged under rule 4: W5 History and Settings (web #10, #11; API docs #10, #11)
 - **Decided by:** Claude (standing approval, rule 4)
 - **What:** Milestone PRs merged into `devlop01`, then release PRs into `main`, in both repos. Conditions: code-reviewer clean (second pass), CI green on each PR, milestone PR. API side is docs only. Not deployed.
