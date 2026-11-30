@@ -2,6 +2,12 @@
 
 Newest first. Format and rules: [README.md](README.md).
 
+## D-063 · 2026-11-30 · History and Settings screens; OpenCode batch reviewed before merge
+- **Decided by:** Claude (rule 15 defaults)
+- **What:** The web app gets read-only History (runs by day, audit trail) and Settings (masked token, device id, cleaned origins) screens on branch `feature/jv-w5-oc-helpers`. They use ten small helpers written by OpenCode. Their code and 87 tests were run by Claude before use, because the dispatcher reports tokens 0 for every job and "done" alone proves nothing.
+- **Why:** Rule 16 keeps OpenCode busy with small pure functions; rule 13 keeps review with Claude.
+- **Applied in:** web `src/lib/api/read.ts`, `src/lib/ui/*`, `src/features/history`, `src/features/settings`. No package or secret changes; nothing deployed.
+
 ## D-062 · 2026-11-30 · Merged into devlop01 (rule 4): voice and the planned UI
 - **Merged:** API PR #8 (`feature/jv-w5-tts`: server voice, daily budget, D-060, D-061) and web PR #8 (`feature/jv-w5-planned-ui`: planned UI, natural voice with browser fallback, spoken approval answers) into `devlop01`, as normal merges.
 - **Conditions met:** web code-reviewer passes (two rounds, all findings fixed with tests; last re-check clean apart from one stale closure, fixed in `7772a6f`); API security-reviewer found no High or Critical and 2 Medium (fixed, tested); CI green on both (web `ci`, API `ci` and `dotnet-tests`); both are milestone PRs under rule 12.
