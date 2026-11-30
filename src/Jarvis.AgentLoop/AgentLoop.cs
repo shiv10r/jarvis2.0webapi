@@ -81,6 +81,14 @@ public sealed class AgentLoop(
             return Wrap(call.Name, "error: unknown tool");
         }
 
+        // Model output that drives an action is checked against the tool's schema BEFORE anything else: a human is never asked to approve
+        // malformed arguments, and the model gets a readable error it can repair in its next step.
+        if (InvalidArguments(tool, call.Args) is { Count: > 0 } problems)
+        {
+            emit(new ToolDenied(callId, call.Name, "invalid_arguments"));
+            return Wrap(call.Name, "error: invalid arguments: " + string.Join("; ", problems.Take(5)));
+        }
+
         var decision = policy(call, tool);
         if (decision.Verdict == Verdict.NeedsApproval)
         {
@@ -111,6 +119,16 @@ public sealed class AgentLoop(
             emit(new ToolFinished(callId, call.Name, false, e.GetType().Name));
             return Wrap(call.Name, $"error: {e.GetType().Name}");
         }
+    }
+
+    private static IReadOnlyList<string>? InvalidArguments(IAgentTool tool, JsonElement args)
+    {
+        try
+        {
+            using var schema = JsonDocument.Parse(tool.Spec.ParametersSchemaJson);
+            return Helpers.SchemaValidator.Validate(args, schema.RootElement);
+        }
+        catch (JsonException) { return null; } // a tool with a broken schema is not blocked here
     }
 
     /// <summary>

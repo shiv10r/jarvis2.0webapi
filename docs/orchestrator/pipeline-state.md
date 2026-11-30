@@ -1,5 +1,8 @@
 # Pipeline state
 
+- **Autopilot:** on (CLAUDE.md rule 0; Stop hook .claude/hooks/autopilot.mjs). Standing merge approval for v2.0 per rule 4 (D-033).
+- **2026-11-30 status:** MVP milestone is MERGED to main (PR #1, #2 in both repos). Open: W2 PR #3 (into devlop01) and W3 PR #4 (stacked on #3) in both repos; CI green on #3. code-reviewer and security-reviewer passes on #3 are running; merge #3 only after both are clean (rule 4), then retarget and merge #4. OpenCode (rule 16): 10 easy helper jobs queued on feature/jv-oc-helpers, dispatcher running.
+
 Read first in every session. Flow: WORKFLOW.md, HANDOFF.md, OPENCODE-PLAN.md, REAL-MVP-PLAN.md, RUNNING.md. Updated 2026-11-29.
 
 ## Where we are
