@@ -2,6 +2,13 @@
 
 Newest first. Format and rules: [README.md](README.md).
 
+## D-048 · 2026-11-30 · Run-start rate limit and a capped run store (gaps found while thinking beyond the plan)
+- **Gap:** nothing limited how fast a token could start runs (each can be a paid model call), and the in-memory run store never dropped anything.
+- **What:** `RateGate` (fixed window, no packages). Outside the mock environment, POST /runs allows `Jarvis:RunsPerMinute` (default 30) per owner and `Jarvis:DemoRunsPerMinute` (default 5) per demo caller; the rest get 429 with Retry-After. `RunStore` keeps at most 500 runs and drops the oldest finished ones, never a running one.
+- **Tests:** four in `RateLimitTests` (window and reset, cap and keep-running, demo limited while owner is not, owner limited at the higher limit).
+- **Not done (listed gaps, in order):** runs are lost on restart (needs the database wave), no multi-turn memory, live Groq/Gemini tool calling is tested only against fakes, no security headers or request logging, Playwright gallery not in CI.
+- **Applied in:** `RateGate.cs`, `RunEndpoints.cs`, `RunStore.cs`, `JarvisApp.cs`.
+
 ## D-047 · 2026-11-30 · Owner re-confirms delegation; OpenCode restarted with 2 workers; proof of real operation
 - **Owner said:** use the recommended defaults for every pending item without waiting, use OpenCode in parallel, say when all is done, and show whether the work is real.
 - **Done:** applied rule 15 (recommended defaults, listed packages only). Still not delegated: merging or deploying (rule 4), keys, switches, unlisted packages. Dispatcher restarted (`OC_PARALLEL=2`), STOP file removed, one web test job queued.

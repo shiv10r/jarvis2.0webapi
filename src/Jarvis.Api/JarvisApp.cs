@@ -22,6 +22,7 @@ public static class JarvisApp
         });
         builder.Services.AddProblemDetails();
         builder.Services.AddSingleton<RunStore>();
+        builder.Services.AddSingleton(new RateGate());
         builder.Services.AddSingleton<RunStubDriver>();
         builder.Services.AddSingleton<IdempotencyStore>();
         builder.Services.AddSingleton<AuditStore>();

@@ -31,7 +31,20 @@ public sealed class RunStore
         var title = req.Input!.Kind == "text" ? Truncate(req.Input.Text!, 60) : "Voice request";
         var d = new RunDetail(id, req.ProjectId, req.Mode, RunStatus.Queued, title, DateTimeOffset.UtcNow, null, null, null, [], null);
         _runs[id] = new Entry(d);
+        EvictOldFinished();
         return d;
+    }
+
+    /// <summary>The store is in memory, so it is capped: when there are more than MaxRuns, the oldest FINISHED runs are dropped. Running runs are never dropped.</summary>
+    public const int MaxRuns = 500;
+
+    private void EvictOldFinished()
+    {
+        var excess = _runs.Count - MaxRuns;
+        if (excess <= 0) return;
+        var victims = _runs.Where(kv => { lock (kv.Value.Gate) return RunStatus.IsTerminal(kv.Value.Detail.Status); })
+            .OrderBy(kv => kv.Value.Detail.CreatedAt).Take(excess).Select(kv => kv.Key).ToList();
+        foreach (var v in victims) { _runs.TryRemove(v, out _); _owners.TryRemove(v, out _); }
     }
 
     public RunDetail? Get(string id)
