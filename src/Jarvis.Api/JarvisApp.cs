@@ -26,6 +26,8 @@ public static class JarvisApp
             sp.GetService<ILoggerFactory>()?.CreateLogger("Jarvis.RunStore")));
         builder.Services.AddSingleton(new RateGate());
         builder.Services.AddSingleton(new ConversationStore());
+        // Text to speech: Groq (default) or ElevenLabs (optional). Picked per request from the configured keys.
+        builder.Services.AddSingleton(sp => new SpeakerSelector(builder.Configuration, sp.GetRequiredService<System.Net.Http.HttpClient>()));
         // Outside MCP servers: only the ones in Jarvis:McpServers. No redirects are followed.
         builder.Services.AddSingleton(sp => new Services.Mcp.McpToolSource(builder.Configuration,
             new System.Net.Http.HttpClient(new System.Net.Http.HttpClientHandler { AllowAutoRedirect = false }) { Timeout = TimeSpan.FromSeconds(15) }));
@@ -74,6 +76,7 @@ public static class JarvisApp
         app.MapAuditEndpoints();
         app.MapMcpEndpoints();
         app.MapVoiceEndpoints();
+        app.MapSpeakEndpoints();
         app.MapHub<AgentHub>("/hubs/agent");
         return app;
     }
@@ -84,7 +87,8 @@ public static class JarvisApp
         app.Use(async (ctx, next) =>
         {
             var key = ctx.Request.Headers["Idempotency-Key"].ToString();
-            if (!IsMutation(ctx.Request.Method) || !Guid.TryParse(key, out _))
+            // Voice routes are never cached: a replayed audio reply would sit in memory for a day (up to 5 MB each).
+            if (!IsMutation(ctx.Request.Method) || !Guid.TryParse(key, out _) || ctx.Request.Path.StartsWithSegments("/api/v1/voice"))
             {
                 await next();
                 return;

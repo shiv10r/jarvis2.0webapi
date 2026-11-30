@@ -29,3 +29,5 @@ services:
         sync: false
       - key: GEMINI_API_KEY
         sync: false
+      - key: ELEVENLABS_API_KEY             # optional premium voice; without it Groq (or the browser voice) speaks
+        sync: false
