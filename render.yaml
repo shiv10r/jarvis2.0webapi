@@ -23,6 +23,8 @@ services:
         sync: false
       - key: Jarvis__OwnerPin              # optional: PIN for the highest-risk approvals
         sync: false
+      - key: Jarvis__McpToken              # optional: turns on POST /mcp (read-only tools) with its own token; the owner token is never accepted there
+        sync: false
       - key: GROQ_API_KEY
         sync: false
       - key: GEMINI_API_KEY

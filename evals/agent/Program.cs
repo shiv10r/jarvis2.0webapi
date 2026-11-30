@@ -38,7 +38,7 @@ double Pct(double p) => ms.Count == 0 ? 0 : ms[Math.Min(ms.Count - 1, (int)Math.
 var passRate = results.Count == 0 ? 0 : results.Count(r => r.Success) / (double)results.Count;
 var trajRate = results.Count == 0 ? 0 : results.Count(r => r.Trajectory) / (double)results.Count;
 Console.WriteLine();
-Console.WriteLine($"cases {results.Count} | success {passRate:P0} | trajectory {trajRate:P0} | steps/task {results.Average(r => r.Steps):0.0} | latency p50 {Pct(0.5)} ms, p95 {Pct(0.95)} ms");
+Console.WriteLine($"cases {results.Count} | success {passRate:P0} | trajectory {trajRate:P0} | steps/task {(results.Count == 0 ? 0 : results.Average(r => r.Steps)):0.0} | latency p50 {Pct(0.5)} ms, p95 {Pct(0.95)} ms");
 
 if (jsonPath is not null)
     File.WriteAllText(jsonPath, JsonSerializer.Serialize(new { prompt = promptId, cases = results.Count, successRate = passRate, trajectoryRate = trajRate, p50Ms = Pct(0.5), p95Ms = Pct(0.95), results }, new JsonSerializerOptions { WriteIndented = true }));

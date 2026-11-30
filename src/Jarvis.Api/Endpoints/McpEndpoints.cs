@@ -1,15 +1,20 @@
+using System.Security.Cryptography;
+using System.Text;
 using System.Text.Json;
 using System.Text.Json.Nodes;
 using Jarvis.AgentLoop;
 using Jarvis.AgentLoop.Tools;
 using Jarvis.Api.Services;
+using Jarvis.Contracts;
 
 namespace Jarvis.Api.Endpoints;
 
 /// <summary>
-/// A Model Context Protocol server (JSON-RPC 2.0 over HTTP, POST /mcp) so any MCP client can use Jarvis's tools.
-/// Only the read-only tools (tier T0) are offered: nothing that writes is reachable here, because a write needs the human approval
-/// flow and an MCP client has no way to answer it. The caller must hold the owner token; demo callers are refused.
+/// A Model Context Protocol server (JSON-RPC 2.0 over HTTP, POST /mcp) so any MCP client can use Jarvis's read-only tools.
+/// - Only tier T0 tools are offered: a write needs the human approval flow, which an MCP client cannot answer.
+/// - It has its OWN token (Jarvis:McpToken). The owner token is never accepted here, so a leaked MCP client config exposes read-only
+///   access to the workspace and nothing else. With no McpToken configured, MCP is off (outside the mock environment).
+/// - Every tools/call is written to the audit log (tool name and outcome only, never arguments or output).
 /// </summary>
 public static class McpEndpoints
 {
@@ -18,13 +23,23 @@ public static class McpEndpoints
 
     public static void MapMcpEndpoints(this IEndpointRouteBuilder app) => app.MapPost("/mcp", Handle);
 
-    private static async Task<IResult> Handle(HttpContext ctx, IConfiguration config, Workspace workspace, RateGate gate, CancellationToken ct)
+    private static async Task<IResult> Handle(HttpContext ctx, IConfiguration config, Workspace workspace, RateGate gate, AuditStore audit, CancellationToken ct)
     {
-        var caller = Caller.From(ctx, config);
-        if (caller is null) return Problems.Unauthenticated(ctx);
-        if (caller.IsDemo) return Problems.Forbidden(ctx, "mode_not_allowed", "MCP needs the owner token");
-        if ((config["Jarvis:Environment"] ?? "mock") != "mock" && !gate.TryTake("mcp:" + caller.UserId, config.GetValue("Jarvis:McpCallsPerMinute", 120), TimeSpan.FromMinutes(1), out var wait))
-            return Problems.RateLimited(ctx, wait);
+        var mock = (config["Jarvis:Environment"] ?? "mock") == "mock";
+        if (mock)
+        {
+            // The mock environment (tests, fixtures) keeps its permissive caller; a demo caller is still refused.
+            var caller = Caller.From(ctx, config);
+            if (caller is null) return Problems.Unauthenticated(ctx);
+            if (caller.IsDemo) return Problems.Forbidden(ctx, "mode_not_allowed", "MCP needs the MCP token");
+        }
+        else
+        {
+            var expected = config["Jarvis:McpToken"];
+            if (string.IsNullOrEmpty(expected)) return Problems.Forbidden(ctx, "mcp_disabled", "MCP is not enabled", "Set Jarvis:McpToken to turn it on.");
+            if (!SameToken(BearerToken(ctx), expected)) return Problems.Unauthenticated(ctx);
+            if (!gate.TryTake("mcp", config.GetValue("Jarvis:McpCallsPerMinute", 120), TimeSpan.FromMinutes(1), out var wait)) return Problems.RateLimited(ctx, wait);
+        }
 
         if (ctx.Request.ContentLength > MaxBodyBytes) return Rpc(null, error: (-32600, "request too large"));
         using var buffer = new MemoryStream();
@@ -39,7 +54,7 @@ public static class McpEndpoints
         JsonNode? root;
         try { root = JsonNode.Parse(buffer.ToArray()); }
         catch (JsonException) { return Rpc(null, error: (-32700, "parse error")); }
-        if (root is not JsonObject req || req["method"]?.GetValue<string>() is not { } method) return Rpc(null, error: (-32600, "invalid request"));
+        if (root is not JsonObject req || Str(req["method"]) is not { } method) return Rpc(null, error: (-32600, "invalid request"));
 
         var id = req["id"]?.DeepClone();
         if (id is null) return Results.StatusCode(202); // a notification (for example notifications/initialized) gets no reply
@@ -62,22 +77,41 @@ public static class McpEndpoints
                     list.Add(new JsonObject { ["name"] = t.Spec.Name, ["description"] = t.Spec.Description, ["inputSchema"] = JsonNode.Parse(t.Spec.ParametersSchemaJson) });
                 return Rpc(id, result: new JsonObject { ["tools"] = list });
             case "tools/call":
-                var name = req["params"]?["name"]?.GetValue<string>();
+                var name = Str(req["params"]?["name"]);
                 var tool = tools.FirstOrDefault(t => t.Spec.Name == name);
                 if (tool is null) return Rpc(id, error: (-32602, "unknown tool"));
-                using (var argsDoc = JsonDocument.Parse(req["params"]?["arguments"]?.ToJsonString() ?? "{}"))
+                bool ok;
+                string output;
+                try
                 {
+                    using var argsDoc = JsonDocument.Parse(req["params"]?["arguments"]?.ToJsonString() ?? "{}");
                     var result = await tool.RunAsync(argsDoc.RootElement.Clone(), ct);
-                    return Rpc(id, result: new JsonObject
-                    {
-                        ["content"] = new JsonArray(new JsonObject { ["type"] = "text", ["text"] = result.Output }),
-                        ["isError"] = !result.Ok,
-                    });
+                    (ok, output) = (result.Ok, result.Output);
                 }
+                catch (OperationCanceledException) { throw; }
+                catch (Exception e) { (ok, output) = (false, "error: " + e.GetType().Name); } // only the type, like the agent loop
+                audit.Add(AuditStore.Entry("tool_call", new AuditActor("mcp_client", "mcp"), "mcp call " + tool.Spec.Name + (ok ? " ok" : " failed"),
+                    tool: tool.Spec.Name, tier: tool.Tier, decision: "allow"));
+                return Rpc(id, result: new JsonObject
+                {
+                    ["content"] = new JsonArray(new JsonObject { ["type"] = "text", ["text"] = output }),
+                    ["isError"] = !ok,
+                });
             default:
                 return Rpc(id, error: (-32601, "method not found"));
         }
     }
+
+    private static string? Str(JsonNode? n) => n is JsonValue v && v.TryGetValue<string>(out var s) ? s : null;
+
+    private static string BearerToken(HttpContext ctx)
+    {
+        var h = ctx.Request.Headers.Authorization.ToString();
+        return h.StartsWith("Bearer ", StringComparison.OrdinalIgnoreCase) ? h[7..].Trim() : "";
+    }
+
+    private static bool SameToken(string given, string expected) =>
+        given.Length > 0 && CryptographicOperations.FixedTimeEquals(Encoding.UTF8.GetBytes(given), Encoding.UTF8.GetBytes(expected));
 
     private static IResult Rpc(JsonNode? id, JsonNode? result = null, (int Code, string Message)? error = null)
     {

@@ -29,8 +29,8 @@ public sealed class McpClient(HttpClient http, Uri endpoint, Func<string?> token
         if (result["tools"] is not JsonArray arr) return tools;
         foreach (var t in arr)
         {
-            if (t?["name"]?.GetValue<string>() is not { } name) continue;
-            tools.Add(new RemoteTool(name, t["description"]?.GetValue<string>() ?? "", (t["inputSchema"] ?? new JsonObject { ["type"] = "object" }).ToJsonString()));
+            if (Str(t?["name"]) is not { } name) continue;
+            tools.Add(new RemoteTool(name, Str(t?["description"]) ?? "", (t?["inputSchema"] ?? new JsonObject { ["type"] = "object" }).ToJsonString()));
         }
         return tools;
     }
@@ -41,9 +41,12 @@ public sealed class McpClient(HttpClient http, Uri endpoint, Func<string?> token
         var result = await RpcAsync("tools/call", new JsonObject { ["name"] = name, ["arguments"] = JsonNode.Parse(args.GetRawText()) }, ct);
         var text = new StringBuilder();
         if (result["content"] is JsonArray parts)
-            foreach (var p in parts) if (p?["type"]?.GetValue<string>() == "text") text.Append(p["text"]?.GetValue<string>()).Append('\n');
-        return (result["isError"]?.GetValue<bool>() ?? false, text.ToString().TrimEnd());
+            foreach (var p in parts) if (Str(p?["type"]) == "text") text.Append(Str(p?["text"])).Append('\n');
+        var isError = result["isError"] is JsonValue v && v.TryGetValue<bool>(out var b) && b;
+        return (isError, text.ToString().TrimEnd());
     }
+
+    private static string? Str(JsonNode? n) => n is JsonValue v && v.TryGetValue<string>(out var s) ? s : null;
 
     private async Task EnsureInitializedAsync(CancellationToken ct)
     {
@@ -70,20 +73,26 @@ public sealed class McpClient(HttpClient http, Uri endpoint, Func<string?> token
             if (res.StatusCode is HttpStatusCode.Unauthorized or HttpStatusCode.Forbidden) throw new McpException("the MCP server refused the token");
             if (!res.IsSuccessStatusCode) throw new McpException($"the MCP server answered {(int)res.StatusCode}");
 
-            await using var stream = await res.Content.ReadAsStreamAsync(timeout.Token);
             using var buffer = new MemoryStream();
-            var chunk = new byte[16 * 1024];
-            int n;
-            while ((n = await stream.ReadAsync(chunk, timeout.Token)) > 0)
+            try
             {
-                buffer.Write(chunk, 0, n);
-                if (buffer.Length > MaxResponseBytes) throw new McpException("the MCP server's reply was too large");
+                await using var stream = await res.Content.ReadAsStreamAsync(timeout.Token);
+                var chunk = new byte[16 * 1024];
+                int n;
+                while ((n = await stream.ReadAsync(chunk, timeout.Token)) > 0)
+                {
+                    buffer.Write(chunk, 0, n);
+                    if (buffer.Length > MaxResponseBytes) throw new McpException("the MCP server's reply was too large");
+                }
             }
+            catch (IOException) { throw new McpException("the MCP server dropped the connection"); } // a reset in the middle of the body
+            catch (OperationCanceledException) when (!ct.IsCancellationRequested) { throw new McpException("the MCP server did not answer in time"); }
 
             JsonNode? root;
             try { root = JsonNode.Parse(buffer.ToArray()); }
             catch (JsonException) { throw new McpException("the MCP server sent invalid JSON"); }
-            if (root?["error"] is JsonNode err) throw new McpException("the MCP server returned an error (code " + (err["code"]?.ToString() ?? "?") + ")");
+            // Only an integer error code is shown; anything else the server sent is dropped (it is untrusted text).
+            if (root?["error"] is JsonNode err) throw new McpException("the MCP server returned an error (code " + (err["code"] is JsonValue c && c.TryGetValue<int>(out var code) ? code.ToString() : "?") + ")");
             return root?["result"] ?? throw new McpException("the MCP server sent no result");
         }
     }

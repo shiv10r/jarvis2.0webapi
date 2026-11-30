@@ -46,6 +46,7 @@ Local mode (the default, `Jarvis__Environment` unset) accepts requests without a
 | `GROQ_API_KEY`, `GEMINI_API_KEY` | live models; `GROQ_API_KEY` also enables speech to text | offline brain |
 | `Jarvis__RunsPerMinute`, `Jarvis__DemoRunsPerMinute` | run-start rate limits | 30 and 5 |
 | `Jarvis__VoiceCallsPerMinute`, `Jarvis__McpCallsPerMinute` | speech-to-text and MCP rate limits | 30 and 120 |
-| `Jarvis__McpServers__0__Name`, `__Url`, `__TokenVar` | outside MCP servers Jarvis may use (https only; every outside tool asks first). `TokenVar` is the NAME of the setting holding that server's token | none (nothing trusted) |
+| `Jarvis__McpToken` | turns on `POST /mcp` (Jarvis's read-only tools for MCP clients) with its OWN token; the owner token is never accepted there, so a leaked MCP client config is read-only | off (403 `mcp_disabled`) |
+| `Jarvis__McpServers__0__Name`, `__Url`, `__TokenVar` | outside MCP servers Jarvis may use (https only; every outside tool asks first). `TokenVar` is the NAME of a setting that must start with `MCP_` and holds that server's token | none (nothing trusted) |
 
 Other endpoints to know: `POST /mcp` (Jarvis's read-only tools for MCP clients, owner token), `POST /api/v1/voice/transcribe` (speech to text, owner token, 2 MB cap).

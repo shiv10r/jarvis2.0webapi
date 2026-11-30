@@ -43,8 +43,18 @@ public sealed partial class AgentRunDriver(RunStore store, IHubContext<AgentHub>
     {
         var messageId = Ids.New("msg");
         // A demo caller gets no tools at all: it must never read or write the owner's workspace.
-        // Outside MCP tools (only those the owner listed, always asking first) join the built-in ones.
-        IReadOnlyList<IAgentTool> tools = store.IsDemoRun(runId) ? [] : ReadOnlyTools.Create(workspace).Concat(WriteTools.Create(workspace)).Concat(await mcp.GetToolsAsync(cts.Token)).ToList();
+        // Outside MCP tools (only those the owner listed, always asking first) join the built-in ones. If discovering them fails for ANY reason
+        // the run goes on with the built-in tools only; a slow or broken outside server can never strand a run.
+        IReadOnlyList<IAgentTool> tools = [];
+        if (!store.IsDemoRun(runId))
+        {
+            var builtIn = ReadOnlyTools.Create(workspace).Concat(WriteTools.Create(workspace)).ToList();
+            IReadOnlyList<IAgentTool> outside = [];
+            try { outside = await mcp.GetToolsAsync(cts.Token); }
+            catch (OperationCanceledException) when (cts.IsCancellationRequested) { /* stopped while loading: the loop below ends the run as cancelled */ }
+            catch (Exception) { /* outside tools are optional */ }
+            tools = builtIn.Concat(outside).ToList();
+        }
         var loop = new AgentLoop.AgentLoop(provider, tools, DefaultPolicy.Decide,
             (ask, ct) => AskHumanAsync(runId, ask, ct), e => Handle(runId, messageId, e));
         var owner = store.OwnerOf(runId);

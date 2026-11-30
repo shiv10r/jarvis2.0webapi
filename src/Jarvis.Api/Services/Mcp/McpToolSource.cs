@@ -19,6 +19,7 @@ public sealed class McpRemoteTool(McpClient client, string remoteName, ToolSpec 
             return new ToolResult(!isError, text);
         }
         catch (McpException e) { return new ToolResult(false, e.Message); }
+        catch (Exception e) when (e is JsonException or InvalidOperationException or FormatException or ArgumentException) { return new ToolResult(false, "the MCP server sent something unexpected"); }
     }
 }
 
@@ -38,6 +39,53 @@ public sealed partial class McpToolSource(IConfiguration config, HttpClient http
 
     [GeneratedRegex("^[a-z0-9-]{1,20}$")] private static partial Regex ServerName();
     [GeneratedRegex("^[A-Za-z0-9._-]{1,40}$")] private static partial Regex ToolName();
+    // A token setting must be named MCP_...: a typo or copy-paste can never send GROQ_API_KEY or the owner token to a third-party server.
+    [GeneratedRegex("^MCP_[A-Z0-9_]{1,40}$")] private static partial Regex TokenSetting();
+
+    private static readonly HashSet<string> SchemaKeys = new(StringComparer.Ordinal)
+        { "type", "properties", "required", "items", "enum", "minimum", "maximum", "minLength", "maxLength" };
+
+    /// <summary>
+    /// An outside server's schema reaches the model's tool list, so only its structure is kept: free text (titles, descriptions, examples,
+    /// defaults) is dropped, because it could carry instructions. Property names are kept only if they are plain identifiers.
+    /// </summary>
+    public static string StructuralSchema(string schemaJson)
+    {
+        using var doc = JsonDocument.Parse(schemaJson);
+        return Clean(doc.RootElement, 0)?.ToJsonString() ?? "{\"type\":\"object\"}";
+    }
+
+    private static System.Text.Json.Nodes.JsonNode? Clean(JsonElement e, int depth)
+    {
+        if (depth > 6) return null;
+        switch (e.ValueKind)
+        {
+            case JsonValueKind.Object:
+                var o = new System.Text.Json.Nodes.JsonObject();
+                foreach (var p in e.EnumerateObject())
+                {
+                    if (p.NameEquals("properties") && p.Value.ValueKind == JsonValueKind.Object)
+                    {
+                        var props = new System.Text.Json.Nodes.JsonObject();
+                        foreach (var q in p.Value.EnumerateObject().Take(40))
+                            if (System.Text.RegularExpressions.Regex.IsMatch(q.Name, "^[A-Za-z_][A-Za-z0-9_]{0,40}$") && Clean(q.Value, depth + 1) is { } c) props[q.Name] = c;
+                        o["properties"] = props;
+                    }
+                    else if (SchemaKeys.Contains(p.Name) && Clean(p.Value, depth + 1) is { } v) o[p.Name] = v;
+                }
+                return o;
+            case JsonValueKind.Array:
+                var a = new System.Text.Json.Nodes.JsonArray();
+                foreach (var x in e.EnumerateArray().Take(40))
+                    if (x.ValueKind is JsonValueKind.String or JsonValueKind.Number or JsonValueKind.True or JsonValueKind.False or JsonValueKind.Object)
+                        if (Clean(x, depth + 1) is { } c) a.Add(c);
+                return a;
+            case JsonValueKind.String: return e.GetString() is { Length: <= 60 } s ? s : null; // short enum values and type names only
+            case JsonValueKind.Number: return System.Text.Json.Nodes.JsonNode.Parse(e.GetRawText());
+            case JsonValueKind.True or JsonValueKind.False: return e.GetBoolean();
+            default: return null;
+        }
+    }
 
     public static bool IsAllowedUrl(string? url) =>
         Uri.TryCreate(url, UriKind.Absolute, out var u) && string.IsNullOrEmpty(u.UserInfo) &&
@@ -57,6 +105,7 @@ public sealed partial class McpToolSource(IConfiguration config, HttpClient http
                 var name = s["Name"];
                 if (name is null || !ServerName().IsMatch(name) || !IsAllowedUrl(s["Url"])) continue;
                 var tokenVar = s["TokenVar"]; // the NAME of the setting that holds the token; the value is read at call time and never stored
+                if (!string.IsNullOrEmpty(tokenVar) && !TokenSetting().IsMatch(tokenVar)) continue; // only MCP_... names: never another secret by mistake
                 var client = new McpClient(http, new Uri(s["Url"]!), () => string.IsNullOrEmpty(tokenVar) ? null : config[tokenVar]);
                 try
                 {
@@ -64,7 +113,7 @@ public sealed partial class McpToolSource(IConfiguration config, HttpClient http
                     {
                         if (!ToolName().IsMatch(t.Name) || t.SchemaJson.Length > MaxSchemaChars) continue;
                         var description = "(outside tool from " + name + ") " + (t.Description.Length > 300 ? t.Description[..300] : t.Description);
-                        tools.Add(new McpRemoteTool(client, t.Name, new ToolSpec($"mcp.{name}.{t.Name}", description, t.SchemaJson)));
+                        tools.Add(new McpRemoteTool(client, t.Name, new ToolSpec($"mcp.{name}.{t.Name}", description, StructuralSchema(t.SchemaJson))));
                     }
                 }
                 catch (Exception e) when (e is McpException or JsonException or InvalidOperationException or FormatException or ArgumentException)

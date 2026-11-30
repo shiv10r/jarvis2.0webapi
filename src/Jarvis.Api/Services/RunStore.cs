@@ -21,9 +21,10 @@ public sealed class RunStore
     private readonly IRunArchive? _archive;
 
     /// <param name="archive">Where finished runs are kept so history survives a restart; null keeps everything in memory only.</param>
-    public RunStore(IRunArchive? archive = null)
+    public RunStore(IRunArchive? archive = null, ILogger? log = null)
     {
         _archive = archive;
+        _log = log;
         if (archive is null) return;
         foreach (var a in archive.LoadAll().OrderBy(a => a.Detail.CreatedAt))
         {
@@ -38,16 +39,25 @@ public sealed class RunStore
     private void Persist(string id)
     {
         if (_archive is null || !_runs.TryGetValue(id, out var e)) return;
-        ArchivedRun snapshot;
-        lock (e.Gate)
+        // One save at a time, with the snapshot taken INSIDE the save lock: two near-simultaneous saves (the final status and a late
+        // voice event) can never write in the wrong order, so the file always ends up holding the newest state.
+        lock (_persistGate)
         {
-            if (!RunStatus.IsTerminal(e.Detail.Status)) return; // only finished runs are archived
-            var owner = _owners.TryGetValue(id, out var o) ? o : default;
-            snapshot = new ArchivedRun(e.Detail, [.. e.Events], owner.UserId, owner.Demo);
+            ArchivedRun snapshot;
+            lock (e.Gate)
+            {
+                if (!RunStatus.IsTerminal(e.Detail.Status)) return; // only finished runs are archived
+                var owner = _owners.TryGetValue(id, out var o) ? o : default;
+                snapshot = new ArchivedRun(e.Detail, [.. e.Events.Select(RunArchiveRedaction.Redact)], owner.UserId, owner.Demo);
+            }
+            // A disk problem must never break a run. It is logged (the error type only, never run content) so it is not invisible.
+            try { _archive.Save(snapshot); }
+            catch (Exception ex) { _log?.LogWarning("could not save a finished run to the archive ({Error})", ex.GetType().Name); }
         }
-        try { _archive.Save(snapshot); }
-        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or ArgumentException) { }
     }
+
+    private readonly object _persistGate = new();
+    private readonly ILogger? _log;
 
     /// <summary>Records who started the run. A run nobody recorded (system runs) is visible to the owner role only.</summary>
     public void SetOwner(string runId, string userId, bool demo) => _owners[runId] = (userId, demo);

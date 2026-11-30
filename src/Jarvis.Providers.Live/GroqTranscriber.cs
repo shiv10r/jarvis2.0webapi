@@ -30,6 +30,7 @@ public sealed class GroqTranscriber(HttpClient http, Func<string?> apiKey, strin
         HttpResponseMessage res;
         try { res = await http.SendAsync(msg, ct); }
         catch (HttpRequestException) { throw HttpFailures.Network("groq"); }
+        catch (OperationCanceledException) when (!ct.IsCancellationRequested) { throw HttpFailures.Network("groq"); } // the HTTP client's own timeout
         using (res)
         {
             if (HttpFailures.FromStatus("groq", res.StatusCode) is { } err) throw err;
@@ -39,6 +40,8 @@ public sealed class GroqTranscriber(HttpClient http, Func<string?> apiKey, strin
                 return doc.RootElement.TryGetProperty("text", out var t) && t.ValueKind == JsonValueKind.String ? t.GetString()!.Trim() : "";
             }
             catch (JsonException) { throw new ProviderException(ErrorCodes.InvalidJson, "groq sent invalid JSON", failover: false); }
+            catch (IOException) { throw HttpFailures.Network("groq"); } // the connection dropped while the reply was being read
+            catch (OperationCanceledException) when (!ct.IsCancellationRequested) { throw HttpFailures.Network("groq"); }
         }
     }
 

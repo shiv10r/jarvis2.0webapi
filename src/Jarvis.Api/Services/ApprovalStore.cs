@@ -30,6 +30,7 @@ public sealed class ApprovalStore
     private sealed class PinState
     {
         public int Failures;
+        public int Locks; // how many times the owner has been locked out since the last correct PIN: each one doubles the next lock
         public DateTimeOffset? LockUntil;
     }
 
@@ -204,7 +205,8 @@ public sealed class ApprovalStore
             var left = until - _now();
             if (left <= TimeSpan.Zero)
             {
-                _pinStates.TryRemove(key, out _);
+                state.LockUntil = null; // the lock ended, but the lockout history stays: only a correct PIN resets it
+                state.Failures = 0;
                 return false;
             }
 
@@ -220,7 +222,12 @@ public sealed class ApprovalStore
         {
             var state = _pinStates.GetOrAdd(key, _ => new PinState());
             state.Failures++;
-            if (state.Failures >= 3) state.LockUntil = _now().AddMinutes(15);
+            if (state.Failures >= 3)
+            {
+                state.Locks++;
+                // 15 minutes, then 30, 60, ... up to a day: guessing a PIN gets slower every time, not a fresh 3 tries every 15 minutes.
+                state.LockUntil = _now().AddMinutes(Math.Min(24 * 60, 15 * Math.Pow(2, Math.Min(state.Locks - 1, 7))));
+            }
             return state.Failures;
         }
     }
@@ -236,7 +243,12 @@ public sealed class ApprovalStore
         return new Grant(id, token, expires, record.RunId, record.CallId);
     }
 
-    /// <summary>Checks the grant minted for this approval against the tool and arguments about to run, then consumes it (a grant works once).</summary>
+    /// <summary>
+    /// Checks the grant minted for this approval against the tool and arguments about to run, then consumes it (a grant works once).
+    /// What this proves: the signature is ours, the grant is unexpired and unused, and the tool and exact arguments match what was approved.
+    /// The device recorded in the grant is the device that APPROVED; the check compares it with itself, so it is an audit field here, not a
+    /// second check. Binding a grant to the device that will RUN the action belongs with the runner (which verifies with the public key only).
+    /// </summary>
     public bool VerifyGrant(string approvalId, string tool, string argsJson)
     {
         if (!_items.TryGetValue(approvalId, out var e)) return false;

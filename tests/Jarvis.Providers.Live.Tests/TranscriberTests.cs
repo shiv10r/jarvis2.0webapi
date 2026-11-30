@@ -10,7 +10,7 @@ internal static class TranscriberTests
 {
     private const string Key = "SECRET-KEY-VALUE-123";
 
-    private sealed class Handler(HttpStatusCode status, string body, string? throwMessage = null) : HttpMessageHandler
+    private sealed class Handler(HttpStatusCode status, string body, string? throwMessage = null, bool timeout = false, bool resetWhileReading = false) : HttpMessageHandler
     {
         public HttpRequestMessage? Last { get; private set; }
         public string LastBody { get; private set; } = "";
@@ -19,8 +19,17 @@ internal static class TranscriberTests
             Last = request;
             LastBody = request.Content is null ? "" : Encoding.Latin1.GetString(await request.Content.ReadAsByteArrayAsync(ct));
             if (throwMessage is not null) throw new HttpRequestException(throwMessage);
+            if (timeout) throw new TaskCanceledException("the HTTP client's timeout"); // not caused by the caller's token
+            if (resetWhileReading) return new HttpResponseMessage(status) { Content = new ThrowingContent() };
             return new HttpResponseMessage(status) { Content = new StringContent(body, Encoding.UTF8, "application/json") };
         }
+    }
+
+    private sealed class ThrowingContent : HttpContent
+    {
+        protected override Task SerializeToStreamAsync(Stream stream, System.Net.TransportContext? context) => throw new IOException("reset");
+        protected override bool TryComputeLength(out long length) { length = -1; return false; }
+        protected override Task<Stream> CreateContentReadStreamAsync() => throw new IOException("connection reset");
     }
 
     public static async Task<int> Run()
@@ -85,6 +94,14 @@ internal static class TranscriberTests
         {
             True((await Fails(new Handler(HttpStatusCode.OK, "not json"))).Code == ErrorCodes.InvalidJson, "invalid json");
             True(await new GroqTranscriber(new HttpClient(new Handler(HttpStatusCode.OK, "{}")), () => Key).TranscribeAsync([1], "audio/webm", default) == "", "missing text");
+        });
+
+        await T("a timeout or a connection reset while reading becomes a provider error, so the API answers 502 and not 500", async () =>
+        {
+            var timeout = await Fails(new Handler(HttpStatusCode.OK, "", timeout: true));
+            True(timeout.Code == ErrorCodes.ProviderUnavailable && !timeout.Message.Contains("api.groq.com"), "timeout: " + timeout.Code + " " + timeout.Message);
+            var reset = await Fails(new Handler(HttpStatusCode.OK, "", resetWhileReading: true));
+            True(reset.Code == ErrorCodes.ProviderUnavailable, "reset: " + reset.Code);
         });
 
         return failed;

@@ -85,6 +85,63 @@ internal static class PersistenceTests
             True(Directory.GetFiles(dir, "run_*.json").Length <= RunStore.MaxRuns + 1, "files not cleaned: " + Directory.GetFiles(dir, "run_*.json").Length);
         });
 
+        T("file contents never reach the archive: approval previews and tool result summaries are dropped, the conversation stays", () =>
+        {
+            var dir = Dir();
+            var first = new RunStore(new FileRunArchive(dir));
+            var run = first.Create(Req("write notes.txt: top-secret-body"));
+            first.Append(run.Id, "approval.requested", new { approvalId = "apr_1", title = "Allow fs.write?", preview = new { tool = "fs.write", args = "{\"content\":\"top-secret-body\"}" } });
+            first.Append(run.Id, "tool.call", new { callId = "c1", phase = "finished", tool = "fs.read", resultSummary = "API_KEY=hunter2" });
+            first.Append(run.Id, "reply.final", new { markdown = "Done." });
+            first.AppendStatus(run.Id, "succeeded");
+            var onDisk = File.ReadAllText(Directory.GetFiles(dir, "run_*.json").Single());
+            using var saved = System.Text.Json.JsonDocument.Parse(onDisk);
+            var events = saved.RootElement.GetProperty("events").EnumerateArray().ToList();
+            var approval = events.Single(e => e.GetProperty("type").GetString() == "approval.requested").GetProperty("data");
+            True(approval.GetProperty("preview").EnumerateObject().Count() == 0, "the approval preview (full write arguments) reached the archive");
+            var call = events.Single(e => e.GetProperty("type").GetString() == "tool.call").GetProperty("data");
+            True(call.GetProperty("resultSummary").ValueKind == System.Text.Json.JsonValueKind.Null && !onDisk.Contains("hunter2"), "a tool result summary reached the archive");
+            True(onDisk.Contains("Done.") && onDisk.Contains("fs.read") && onDisk.Contains("Allow fs.write?"), "the conversation or the step list was lost");
+            True(first.EventsAfter(run.Id, 0).Any(e => e.Data.GetRawText().Contains("hunter2")), "the live run lost its own data (only the file must be redacted)");
+        });
+
+        T("a failing archive never breaks a run and is logged (error type only, no run content)", () =>
+        {
+            var log = new CapturingLogger();
+            var store = new RunStore(new BrokenArchive(), log);
+            var run = store.Create(Req("secret-text-xyz"));
+            store.AppendStatus(run.Id, "succeeded"); // must not throw
+            True(store.Get(run.Id)?.Status == "succeeded", "the run did not finish");
+            True(log.Lines.Count == 1 && log.Lines[0].Contains("IOException") && !log.Lines[0].Contains("secret-text-xyz"), "log: " + string.Join("|", log.Lines));
+        });
+
+        T("two saves racing leave the newest state on disk", () =>
+        {
+            var dir = Dir();
+            var store = new RunStore(new FileRunArchive(dir));
+            var run = store.Create(Req("race"));
+            store.AppendStatus(run.Id, "succeeded");
+            Parallel.For(0, 40, i => store.Append(run.Id, "voice.state", new { state = "idle", n = i }));
+            var restored = new RunStore(new FileRunArchive(dir));
+            True(restored.EventsAfter(run.Id, 0).Count == store.EventsAfter(run.Id, 0).Count, $"restored {restored.EventsAfter(run.Id, 0).Count} of {store.EventsAfter(run.Id, 0).Count} events");
+        });
+
         return Task.FromResult(failed);
+    }
+
+    private sealed class BrokenArchive : IRunArchive
+    {
+        public void Save(ArchivedRun run) => throw new IOException("disk full");
+        public IReadOnlyList<ArchivedRun> LoadAll() => [];
+        public void Delete(string runId) { }
+    }
+
+    private sealed class CapturingLogger : Microsoft.Extensions.Logging.ILogger
+    {
+        public List<string> Lines { get; } = [];
+        public IDisposable? BeginScope<TState>(TState state) where TState : notnull => null;
+        public bool IsEnabled(Microsoft.Extensions.Logging.LogLevel logLevel) => true;
+        public void Log<TState>(Microsoft.Extensions.Logging.LogLevel logLevel, Microsoft.Extensions.Logging.EventId eventId, TState state, Exception? exception, Func<TState, Exception?, string> formatter) =>
+            Lines.Add(formatter(state, exception));
     }
 }

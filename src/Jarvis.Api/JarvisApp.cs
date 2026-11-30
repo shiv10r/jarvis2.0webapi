@@ -22,7 +22,8 @@ public static class JarvisApp
         });
         builder.Services.AddProblemDetails();
         // Jarvis:DataDir set = finished runs are saved there and restored after a restart. Unset = memory only.
-        builder.Services.AddSingleton(_ => new RunStore(builder.Configuration["Jarvis:DataDir"] is { Length: > 0 } dir ? new FileRunArchive(dir) : null));
+        builder.Services.AddSingleton(sp => new RunStore(builder.Configuration["Jarvis:DataDir"] is { Length: > 0 } dir ? new FileRunArchive(dir) : null,
+            sp.GetService<ILoggerFactory>()?.CreateLogger("Jarvis.RunStore")));
         builder.Services.AddSingleton(new RateGate());
         builder.Services.AddSingleton(new ConversationStore());
         // Outside MCP servers: only the ones in Jarvis:McpServers. No redirects are followed.
