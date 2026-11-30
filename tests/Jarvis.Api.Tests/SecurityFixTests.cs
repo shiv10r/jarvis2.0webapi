@@ -81,6 +81,19 @@ internal static class SecurityFixTests
         now = now.AddMinutes(15);
         Check.True(!store.PinLocked("usr_owner", "dev_lock_a", out retryAfter), "clock expiry unlocks");
         Check.Equal(0, retryAfter, "expired lock has no retry delay");
+
+        // Escalation: the second lockout is twice as long, the third twice again, and only a correct PIN resets it.
+        for (var i = 0; i < 3; i++) store.RecordPinFailure("usr_owner", "dev_lock_a");
+        Check.True(store.PinLocked("usr_owner", "dev_lock_a", out var second), "second lockout");
+        Check.True(second > 25 * 60 && second <= 30 * 60, "the second lock is about 30 minutes, was " + second + " s");
+        now = now.AddMinutes(30);
+        Check.True(!store.PinLocked("usr_owner", "dev_lock_a", out _), "second lock expires");
+        for (var i = 0; i < 3; i++) store.RecordPinFailure("usr_owner", "dev_lock_a");
+        Check.True(store.PinLocked("usr_owner", "dev_lock_a", out var third) && third > 55 * 60, "the third lock is about 60 minutes, was " + third + " s");
+        now = now.AddMinutes(60);
+        store.ClearPinFailures("usr_owner", "dev_lock_a"); // a correct PIN
+        for (var i = 0; i < 3; i++) store.RecordPinFailure("usr_owner", "dev_lock_a");
+        Check.True(store.PinLocked("usr_owner", "dev_lock_a", out var reset) && reset <= 15 * 60, "a correct PIN resets the escalation, lock was " + reset + " s");
         return Task.CompletedTask;
     }
 

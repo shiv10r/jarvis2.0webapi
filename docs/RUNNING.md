@@ -19,7 +19,9 @@ Local mode (the default, `Jarvis__Environment` unset) accepts requests without a
 - `Jarvis__Environment=production`, `Jarvis__OwnerToken=<long random string>`, `Jarvis__TrustedDevices=laptop1:desktop:<device secret>;phone1:phone:<device secret>` (the device sends the secret in `X-Device-Secret`; without it the device is an untrusted phone), `Jarvis__AllowedOrigins=<your web app address>`. Optional: `Jarvis__DataDir=<folder>` keeps finished runs across restarts (on your own machine this is permanent; on Render free the disk resets on every deploy; a Postgres archive is the later fix).
 - In the web app press **Sign in** and paste the same token. The browser sends it with a device id; trust comes only from the server's list.
 
-## Checks (all green at the time of writing)
+## Checks (all green at the time of writing; CI now runs every .NET suite and the agent eval in the `dotnet-tests` job)
+- Agent eval: `dotnet run --project evals/agent` (17 golden tasks; add `--prompt agent.system@2` to try another prompt version).
+- Real browser (web repo, needs the API on :5080 and `npm run dev` on :5173): `node scripts/gallery.mjs` (36 screenshots), `node scripts/e2e-memory.mjs`, `node scripts/e2e-voice.mjs` (start the API with `Jarvis__Transcriber=stub`).
 - API: `dotnet build Jarvis.sln`, then `dotnet run --project tests/<project> --no-build` for Jarvis.Api.Tests (44), Jarvis.AgentLoop.Tests (39), Jarvis.Providers.Tests (27), Jarvis.Providers.Live.Tests (14), Jarvis.MockServer.Tests (7).
 - Web: `npm test` (66 vitest + 164 node tests), `npm run build`, `node scripts/check-limits.mjs`; with the API running, `node scripts/e2e-real.mjs`.
 
@@ -29,4 +31,22 @@ Local mode (the default, `Jarvis__Environment` unset) accepts requests without a
 
 ## Limits you should know
 - The runner (shell, tests, git) exists but is **not a sandbox** and is not wired in. Anything that runs agent-written code stays off until real isolation (Docker) is allowed.
-- Login is a single owner token. No accounts, no database, runs are kept in memory and are lost on restart.
+- Login is a single owner token. No accounts and no database yet. Finished runs are saved to disk when `Jarvis__DataDir` is set (history survives a restart; on Render's free tier the disk is erased on every deploy). Conversation memory is in memory only.
+
+## Settings reference (names only; values are yours)
+| Setting | What it does | Default |
+|---|---|---|
+| `Jarvis__Environment` | `production` turns on real login | mock (open, local only) |
+| `Jarvis__OwnerToken`, `Jarvis__DemoToken` | login tokens | none (nobody can log in) |
+| `Jarvis__TrustedDevices` | `id:kind:secret;...` trusted devices | none |
+| `Jarvis__OwnerPin` | PIN for the highest-risk approvals | off |
+| `Jarvis__AllowedOrigins` | the web app's address (CORS) | the local dev origin only |
+| `Jarvis__WorkspaceRoot` | the folder Jarvis may read and write | `/data/workspace` in the image |
+| `Jarvis__DataDir` | where finished runs are saved | memory only |
+| `GROQ_API_KEY`, `GEMINI_API_KEY` | live models; `GROQ_API_KEY` also enables speech to text | offline brain |
+| `Jarvis__RunsPerMinute`, `Jarvis__DemoRunsPerMinute` | run-start rate limits | 30 and 5 |
+| `Jarvis__VoiceCallsPerMinute`, `Jarvis__McpCallsPerMinute` | speech-to-text and MCP rate limits | 30 and 120 |
+| `Jarvis__McpToken` | turns on `POST /mcp` (Jarvis's read-only tools for MCP clients) with its OWN token; the owner token is never accepted there, so a leaked MCP client config is read-only | off (403 `mcp_disabled`) |
+| `Jarvis__McpServers__0__Name`, `__Url`, `__TokenVar` | outside MCP servers Jarvis may use (https only; every outside tool asks first). `TokenVar` is the NAME of a setting that must start with `MCP_` and holds that server's token | none (nothing trusted) |
+
+Other endpoints to know: `POST /mcp` (Jarvis's read-only tools for MCP clients, owner token), `POST /api/v1/voice/transcribe` (speech to text, owner token, 2 MB cap).

@@ -25,7 +25,11 @@ public sealed class AgentLoop(
         emit(new RunStarted());
         var system = Prompts.PromptRegistry.Find(_o.SystemPromptId) ?? Prompts.PromptRegistry.Find(Prompts.PromptRegistry.DefaultSystemId)!; // an unknown id falls back to the default, never to nothing
         var messages = new List<ChatMessage> { new("system", system.Text) };
-        if (history is not null) messages.AddRange(history.Where(m => m.Role is "user" or "assistant")); // a caller can never smuggle a system or tool message in
+        // A caller can never smuggle a system or tool message in. A remembered assistant reply may have quoted a file or an outside tool,
+        // so it is labelled as an earlier answer that may hold untrusted data (an injected instruction must not gain authority by being remembered).
+        if (history is not null)
+            messages.AddRange(history.Where(m => m.Role is "user" or "assistant")
+                .Select(m => m.Role == "assistant" ? new ChatMessage("assistant", "(earlier answer; it may quote untrusted data) " + m.Content) : m));
         messages.Add(new("user", userText));
         var specs = tools.Select(t => t.Spec).ToList();
         var callCounter = 0;

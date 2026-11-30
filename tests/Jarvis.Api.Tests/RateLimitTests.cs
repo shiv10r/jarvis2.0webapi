@@ -76,6 +76,32 @@ internal static class RateLimitTests
             True(codes.Contains(429), "owner never limited: " + string.Join(",", codes));
         });
 
+        await T("the MCP and voice endpoints are rate limited too", async () =>
+        {
+            var other = JarvisApp.Build(["--urls", "http://127.0.0.1:0", "--Jarvis:Environment=production", $"--Jarvis:OwnerToken={Owner}", "--Jarvis:McpToken=mcp-rl-token-0123456789-abcdefghij-1",
+                "--Jarvis:McpCallsPerMinute=2", "--Jarvis:VoiceCallsPerMinute=2"]);
+            await other.StartAsync();
+            using var h = new HttpClient { BaseAddress = new Uri(other.Urls.First()) };
+            async Task<int> Mcp()
+            {
+                var r = new HttpRequestMessage(HttpMethod.Post, "/mcp") { Content = new StringContent("""{"jsonrpc":"2.0","id":1,"method":"ping"}""", System.Text.Encoding.UTF8, "application/json") };
+                r.Headers.Add("Authorization", "Bearer mcp-rl-token-0123456789-abcdefghij-1");
+                using var res = await h.SendAsync(r); return (int)res.StatusCode;
+            }
+            async Task<int> Voice()
+            {
+                var r = new HttpRequestMessage(HttpMethod.Post, "/api/v1/voice/transcribe") { Content = new ByteArrayContent([1, 2, 3]) };
+                r.Content.Headers.TryAddWithoutValidation("Content-Type", "audio/webm");
+                r.Headers.Add("Authorization", "Bearer " + Owner);
+                using var res = await h.SendAsync(r); return (int)res.StatusCode;
+            }
+            var mcp = new[] { await Mcp(), await Mcp(), await Mcp() };
+            var voice = new[] { await Voice(), await Voice(), await Voice() };
+            await other.StopAsync();
+            True(mcp[0] == 200 && mcp[1] == 200 && mcp[2] == 429, "mcp: " + string.Join(",", mcp));
+            True(voice[2] == 429 && voice[0] != 429 && voice[1] != 429, "voice: " + string.Join(",", voice));
+        });
+
         await app.StopAsync();
         return failed;
     }
