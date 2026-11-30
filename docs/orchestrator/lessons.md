@@ -2,6 +2,8 @@
 
 Newest first. Every correction or failed check adds a line here, updates the rule that was missing, and is logged in `decisions.md`.
 
+- 2026-11-30 · The web app had never been opened in a real browser; 73 jsdom tests were green while light mode was unreadable (CSS used `--color-*` names that tokens.css never defined), there was no global font or background, and the input row ran off the screen at 360 and 393 px. Rule: a UI change is not done until `node scripts/gallery.mjs` (Playwright, real app, 6 sizes, dark and light) shows no horizontal scroll and no console errors and the screenshots are looked at. Unit tests cannot catch CSS.
+
 - 2026-11-30 · I stopped my turn to wait on a monitor for an OpenCode job that was producing nothing, and ended the turn with a status report. The owner asked why and said not to do this moving forward. Rule: never end a turn, or idle, waiting on OpenCode or any background job. If a job shows no change after one check, take it over at once and start the next lane item in the same turn; watchers only add alerts while I keep working. (Rule 14 already says this; it was not followed.)
 
 - 2026-11-28 · The .NET gate built `Jarvis.sln` but ran a test project that is not in the solution with `--no-build`, so approval tests passed against a stale DLL. Rule: every gate builds both the build target and the exact test project before it runs with `--no-build`.
