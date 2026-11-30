@@ -8,8 +8,8 @@ Read first in every session. Flow: WORKFLOW.md, HANDOFF.md, OPENCODE-PLAN.md, RE
 
 The MVP milestone is merged into `devlop01` (API PR #1, web PR #1). `devlop01` was promoted to `main` (API #2, web #2 merged). Everything since is on feature branches in open PRs, waiting for the owner's "merge" (rule 4):
 
-- **API PR #5** (`feature/jv-w3-evals` into `devlop01`): the consolidated W2 + W3 work. It supersedes API #3 and #4, which are subsets.
-- **Web PR #3** (W2) and **web PR #4** (W3 voice, stacked on #3).
+- **API PR #5** (`feature/jv-w3-evals` into `devlop01`): the consolidated W2 + W3 work. It supersedes API #3 and #4 (closed).
+- **Web PR #5** (`feature/jv-w3-voice` into `devlop01`): the consolidated web work. It supersedes web #3 and #4 (closed).
 - Nothing is deployed. Render has no Jarvis service yet.
 
 ## What the product does today
@@ -25,13 +25,13 @@ Type or speak a request. An agent loop (Groq, then Gemini, then an offline brain
 
 ## Decisions logged this stretch
 
-D-045 device secrets and PIN lockout, D-046 signed grants verified, D-047 delegation, D-048 rate limit and capped store, D-049 memory, D-050 headers and safe logging, D-051 document search, D-052 MCP server, D-053 speech to text, D-054 argument validation, eval and CI.
+D-045 device secrets and PIN lockout, D-046 signed grants verified, D-047 delegation, D-048 rate limit and capped store, D-049 memory, D-050 headers and safe logging, D-051 document search, D-052 MCP server, D-053 speech to text, D-054 argument validation, eval and CI, D-055 prompt registry and the MockServer CI gap.
 
 ## Next (Claude lane)
 
 1. Confirm CI is green on API PR #5, fix whatever the new `dotnet-tests` job finds.
-2. Prompt registry (versioned prompts, A/B in the eval).
-3. Update FDE-TOPICS.md and STATUS.md with the new numbers.
+2. Prompt registry is built (D-055); a live A/B needs model keys.
+3. FDE-TOPICS.md and STATUS.md are updated; add the prompt registry note to topic 2.
 4. Parked: work drawer (needs the runner), device screenshots (owner).
 
 ## Needs the owner (rule 15 never delegates these)

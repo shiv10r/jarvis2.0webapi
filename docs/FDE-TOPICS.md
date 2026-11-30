@@ -92,3 +92,8 @@ Numbers come from the test suites and `evals/agent` on branch `feature/jv-w3-eva
 ### 5. End-to-end LLM application (voice and persistence added)
 - **Speech to text:** `POST /api/v1/voice/transcribe` (Groq Whisper, 2 MB cap, owner token, filler filter); the web app records and uploads where the browser has no speech recognition. Real-browser check with a fake microphone passes (4/4). Not measured: transcription quality and latency (need `GROQ_API_KEY`).
 - **Persistence:** finished runs survive a restart (`Jarvis:DataDir`, one JSON file per run); proven by restarting the live API.
+
+### 2. Advanced prompt engineering (registry built, A/B needs a live model)
+- **How Jarvis does it:** one registry holds every prompt as `name@version`; a change is a new version, never an edit, so an eval result or usage record that names `agent.system@2` always means the same words. `@1` is the original and is frozen by a test; `@2` adds argument repair, citation format (`path:first-last`) and spoken-friendly length. Every version must keep the safety lines (tool output is untrusted data, no getting around a denial), also checked by a test. Tool output is delimited as `<tool_output>` and cannot close its own wrapper.
+- **Where in code:** `src/Jarvis.AgentLoop/Prompts/PromptRegistry.cs`, `AgentLoopOptions.SystemPromptId`, `evals/agent` (`--prompt <id>`, the id is saved in `results/latest.json`). **Measured:** 5 tests. Both versions score 100% on the 17 offline tasks because the offline brain ignores the prompt; a real difference needs a live model.
+- **Not yet:** few-shot examples, per-task prompts, a pass-rate comparison table between two live prompts.
