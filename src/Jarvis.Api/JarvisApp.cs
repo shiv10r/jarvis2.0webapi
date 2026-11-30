@@ -63,6 +63,7 @@ public static class JarvisApp
         app.MapApprovalEndpoints();
         app.MapPolicyEndpoints();
         app.MapAuditEndpoints();
+        app.MapMcpEndpoints();
         app.MapHub<AgentHub>("/hubs/agent");
         return app;
     }

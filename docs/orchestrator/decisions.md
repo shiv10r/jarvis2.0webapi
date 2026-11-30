@@ -2,6 +2,12 @@
 
 Newest first. Format and rules: [README.md](README.md).
 
+## D-052 · 2026-11-30 · MCP server: Jarvis's read-only tools for any MCP client
+- **What:** `POST /mcp`, JSON-RPC 2.0 (initialize, ping, tools/list, tools/call; notifications get 202). Offers only tier T0 tools (fs.read, fs.list, fs.search, docs.search). No write tool is reachable: a write needs the human approval flow, which an MCP client cannot answer. Owner token required (401 without, 403 for demo); 64 KB request cap; 120 calls a minute (`Jarvis:McpCallsPerMinute`); the workspace jail and secret-name rules apply unchanged.
+- **Proof:** 9 tests (protocol basics, no write tool listed or callable, jail holds, error codes, auth, size cap) and a live call.
+- **Not done:** Jarvis as an MCP client (using other servers' tools) needs a decision on which servers to trust and an approval tier per tool; stdio transport; streaming and sessions.
+- **Applied in:** `Endpoints/McpEndpoints.cs`, `JarvisApp.cs`, `McpTests.cs`.
+
 ## D-051 · 2026-11-30 · Document search (RAG-lite): BM25 with citations, no database and no model needed
 - **Why this shape:** a vector database needs a Postgres server (Npgsql is approved, no server exists yet) and an embedding model (needs keys). Keyword ranking over the workspace works now, runs offline, and sits behind the same tool name, so embeddings and pgvector can be added later as a hybrid without changing the tool or the UI.
 - **What:** `docs.search` (T0, read only): BM25 over overlapping 30-line chunks of the workspace's text files, top 5 passages with `path:first-last` citations. Same safety rules as the other read tools: hidden, secret and credential names skipped, links not followed, depth 8, 500 KB per file, 2,000 files, 5 MB total. The offline brain routes "what do the docs say about X".
