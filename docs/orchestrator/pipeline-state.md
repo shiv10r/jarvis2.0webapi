@@ -2,15 +2,16 @@
 
 Read first in every session. Flow: WORKFLOW.md, HANDOFF.md, OPENCODE-PLAN.md, REAL-MVP-PLAN.md, RUNNING.md. Updated 2026-11-30.
 
-- **Autopilot:** blocked - everything left needs the owner (rule 15): say "merge" for API PR #5 and web PR #5 (then "deploy" if wanted); set GROQ_API_KEY / GEMINI_API_KEY; choose a Postgres host before the database wave; flip the Docker switch before the sandbox wave. All other planned work is built, tested and in those PRs. CI is green on both.
+- **Autopilot:** blocked - all planned work that does not need the owner is built, reviewed, merged and on main. Needs the owner (rule 15): say "deploy" (and set the env vars in the host dashboards); set GROQ_API_KEY / GEMINI_API_KEY for the first real model call; choose a Postgres host before the database and accounts wave; flip the Docker switch in jv2-allow.json before the sandbox wave.
 
 ## Where we are
 
 The MVP milestone is merged into `devlop01` (API PR #1, web PR #1). `devlop01` was promoted to `main` (API #2, web #2 merged). Everything since is on feature branches in open PRs, waiting for the owner's "merge" (rule 4):
 
-- **API PR #5** (`feature/jv-w3-evals` into `devlop01`): the consolidated W2 + W3 work. It supersedes API #3 and #4 (closed).
-- **Web PR #5** (`feature/jv-w3-voice` into `devlop01`): the consolidated web work. It supersedes web #3 and #4 (closed).
-- Nothing is deployed. Render has no Jarvis service yet.
+Everything is merged. `main` and `devlop01` hold the same code (2026-11-30 09:20 UTC):
+
+- API: PRs #1 and #5 (milestones), #7 (review fixes) into `devlop01`, then #6 (release) into `main`. Web: PRs #1, #5, #7 into `devlop01`, then #6 into `main`.
+- Nothing is deployed. Render has no Jarvis service yet. Deploy is not covered by the standing merge approval.
 
 ## What the product does today
 
@@ -29,7 +30,7 @@ D-045 device secrets and PIN lockout, D-046 signed grants verified, D-047 delega
 
 ## Next (Claude lane)
 
-1. CI is green on API PR #5 (ci and dotnet-tests) and web PR #5. The new dotnet-tests job found and fixed one gap (MockServer tests missing from the solution).
+1. Done: CI is green on the merged PRs; was: CI is green on API PR #5 (ci and dotnet-tests) and web PR #5. The new dotnet-tests job found and fixed one gap (MockServer tests missing from the solution).
 2. Prompt registry is built (D-055); a live A/B needs model keys.
 3. FDE-TOPICS.md and STATUS.md are updated; add the prompt registry note to topic 2.
 4. Parked: work drawer (needs the runner), device screenshots (owner).
