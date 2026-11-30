@@ -2,7 +2,7 @@
 
 Read first in every session. Flow: WORKFLOW.md, HANDOFF.md, OPENCODE-PLAN.md, REAL-MVP-PLAN.md, RUNNING.md. Updated 2026-11-30.
 
-- **Autopilot:** on
+- **Autopilot:** blocked - everything left needs the owner (rule 15): say "merge" for API PR #5 and web PR #5 (then "deploy" if wanted); set GROQ_API_KEY / GEMINI_API_KEY; choose a Postgres host before the database wave; flip the Docker switch before the sandbox wave. All other planned work is built, tested and in those PRs. CI is green on both.
 
 ## Where we are
 
@@ -25,11 +25,11 @@ Type or speak a request. An agent loop (Groq, then Gemini, then an offline brain
 
 ## Decisions logged this stretch
 
-D-045 device secrets and PIN lockout, D-046 signed grants verified, D-047 delegation, D-048 rate limit and capped store, D-049 memory, D-050 headers and safe logging, D-051 document search, D-052 MCP server, D-053 speech to text, D-054 argument validation, eval and CI, D-055 prompt registry and the MockServer CI gap.
+D-045 device secrets and PIN lockout, D-046 signed grants verified, D-047 delegation, D-048 rate limit and capped store, D-049 memory, D-050 headers and safe logging, D-051 document search, D-052 MCP server, D-053 speech to text, D-054 argument validation, eval and CI, D-055 prompt registry and the MockServer CI gap, D-056 MCP client.
 
 ## Next (Claude lane)
 
-1. Confirm CI is green on API PR #5, fix whatever the new `dotnet-tests` job finds.
+1. CI is green on API PR #5 (ci and dotnet-tests) and web PR #5. The new dotnet-tests job found and fixed one gap (MockServer tests missing from the solution).
 2. Prompt registry is built (D-055); a live A/B needs model keys.
 3. FDE-TOPICS.md and STATUS.md are updated; add the prompt registry note to topic 2.
 4. Parked: work drawer (needs the runner), device screenshots (owner).

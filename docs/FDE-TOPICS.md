@@ -73,10 +73,11 @@ Numbers come from the test suites and `evals/agent` on branch `feature/jv-w3-eva
 - **Measured:** 10 tests (rare-word weighting, length normalisation, line ranges, secret and `node_modules` exclusion, relative paths only). Eval case `docs-question`: right file first, correct citation.
 - **Trade-off:** keyword ranking first because embeddings need a model key and pgvector needs a Postgres server; the tool name stays, so a hybrid (BM25 + vectors + reciprocal rank fusion) slots in later. Not yet: embeddings, recall@k on a question set, refusal on weak retrieval.
 
-### 11. MCP foundations (server built, client not yet)
+### 11. MCP foundations (server and client built)
 - **How Jarvis does it:** `POST /mcp`, JSON-RPC 2.0 (initialize, ping, tools/list, tools/call). Only tier T0 tools are offered; a write needs the human approval flow that an MCP client cannot answer, so none is reachable.
 - **Where in code:** `src/Jarvis.Api/Endpoints/McpEndpoints.cs`. **Measured:** 9 tests; a live client call listed 4 tools, returned a cited passage and refused `fs.write`.
-- **Not yet:** Jarvis as an MCP client (needs a trust decision per server), stdio transport.
+- **Client:** Jarvis can use outside MCP servers, but only those the owner lists in `Jarvis:McpServers`; every outside tool is tier T2 (each call asks first), https only (http for localhost), no redirects, 256 KB reply cap, hostile tool names and schemas dropped. `Services/Mcp/McpClient.cs`, `McpToolSource.cs`; 8 tests using Jarvis's own /mcp as a real remote server (D-056).
+- **Not yet:** stdio transport, resources and prompts, per-tool tier overrides.
 
 ### 12. Agent fundamentals (memory added)
 - **Short-term memory:** the last 10 question-and-answer pairs per (user, conversation), plain text only, never tool output; history cannot carry a system or tool message. `src/Jarvis.Api/Services/ConversationStore.cs`. 6 tests; eval cases `memory-follow-up`, `no-memory-without-history`.
