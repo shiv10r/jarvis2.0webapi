@@ -43,7 +43,9 @@ Local mode (the default, `Jarvis__Environment` unset) accepts requests without a
 | `Jarvis__AllowedOrigins` | the web app's address (CORS) | the local dev origin only |
 | `Jarvis__WorkspaceRoot` | the folder Jarvis may read and write | `/data/workspace` in the image |
 | `Jarvis__DataDir` | where finished runs are saved | memory only |
-| `GROQ_API_KEY`, `GEMINI_API_KEY` | live models; `GROQ_API_KEY` also enables speech to text | offline brain |
+| `GROQ_API_KEY`, `GEMINI_API_KEY` | live models; `GROQ_API_KEY` also enables speech to text and the default server voice | offline brain |
+| `ELEVENLABS_API_KEY` | optional premium voice for `POST /api/v1/voice/speak` | browser voice |
+| `Jarvis:TtsProvider` | `groq`, `elevenlabs` or `auto` (Groq first) | `auto` |
 | `Jarvis__RunsPerMinute`, `Jarvis__DemoRunsPerMinute` | run-start rate limits | 30 and 5 |
 | `Jarvis__VoiceCallsPerMinute`, `Jarvis__McpCallsPerMinute` | speech-to-text and MCP rate limits | 30 and 120 |
 | `Jarvis__McpToken` | turns on `POST /mcp` (Jarvis's read-only tools for MCP clients) with its OWN token; the owner token is never accepted there, so a leaked MCP client config is read-only | off (403 `mcp_disabled`) |

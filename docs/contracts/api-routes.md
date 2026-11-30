@@ -175,6 +175,13 @@ There is no route that changes policy, tiers, allow-lists or thresholds. Those a
 - Auth: owner token (a demo caller gets 403 `mode_not_allowed`). Recordings are never stored.
 - Errors: 400 empty body; 413 `audio_too_large` (limit 2 MB); 415 `unsupported_media` (not `audio/*`); 429 `rate_limited` (`Jarvis:VoiceCallsPerMinute`, default 30); 502 `transcription_failed` (the speech service failed or timed out; no provider detail is passed on); 503 `transcription_unavailable` (no `GROQ_API_KEY`; the web app then uses the browser's own recognition).
 
+### Text to speech (built)
+
+`POST /api/v1/voice/speak` with `{ "text": "One sentence." }` → 200 audio bytes (`audio/wav` from Groq, `audio/mpeg` from ElevenLabs). Nothing is stored.
+- Auth: owner token (a demo caller gets 403 `mode_not_allowed`).
+- Errors: 400 `validation_failed` (no text); 413 `text_too_long` (over 1,000 characters or 8 KB body); 429 `rate_limited` (`Jarvis:SpeakCallsPerMinute`, default 60); 502 `tts_failed` (the provider failed; no provider detail is passed on); 503 `tts_unavailable` (no `GROQ_API_KEY` or `ELEVENLABS_API_KEY`: the web app uses the browser voice).
+- Provider: `Jarvis:TtsProvider` = `groq` | `elevenlabs` | `auto` (decision D-060).
+
 ## MCP server (built)
 
 `POST /mcp`: JSON-RPC 2.0 over HTTP (Model Context Protocol, version 2025-03-26): `initialize`, `ping`, `tools/list`, `tools/call`. A request without an `id` (a notification) gets 202 and no body. Errors use the standard codes (-32700 parse, -32600 invalid request or too large, -32601 method not found, -32602 unknown tool).
