@@ -71,8 +71,14 @@ jobs:
         id: chg
         shell: bash
         run: |
+          # Safe by default: the tests are skipped ONLY when the diff was read successfully and every changed file is documentation.
+          # Any failure to read it (missing base, odd trigger) means the tests run.
+          echo "code=true" >> "$GITHUB_OUTPUT"
           base="${{ github.event.pull_request.base.sha }}"
-          if git diff --name-only "$base"...HEAD | grep -qvE '(\.md$|^docs/|^\.github/ISSUE_TEMPLATE/)'; then echo "code=true" >> "$GITHUB_OUTPUT"; else echo "code=false" >> "$GITHUB_OUTPUT"; echo "docs-only change: skipping build and tests"; fi
+          if [ -n "$base" ] && files=$(git diff --name-only "$base"...HEAD) && [ -n "$files" ] && ! echo "$files" | grep -qvE '(\.md$|^docs/)'; then
+            echo "code=false" >> "$GITHUB_OUTPUT"
+            echo "docs-only change: skipping build and tests"
+          fi
       - uses: actions/setup-dotnet@v4
         if: steps.chg.outputs.code == 'true'
         with:

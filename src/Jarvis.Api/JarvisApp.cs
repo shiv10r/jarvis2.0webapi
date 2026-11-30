@@ -31,8 +31,8 @@ public static class JarvisApp
             new System.Net.Http.HttpClient(new System.Net.Http.HttpClientHandler { AllowAutoRedirect = false }) { Timeout = TimeSpan.FromSeconds(15) }));
         // Speech to text: Groq Whisper (key read when a request is made). Jarvis:Transcriber=stub is for tests and works in the mock environment only.
         builder.Services.AddSingleton<Jarvis.Providers.ITranscriber>(sp =>
-            builder.Configuration["Jarvis:Transcriber"] == "stub" && (builder.Configuration["Jarvis:Environment"] ?? "mock") == "mock"
-                ? new StubTranscriber()
+            builder.Configuration["Jarvis:Transcriber"] is "stub" or "stub-fail" && (builder.Configuration["Jarvis:Environment"] ?? "mock") == "mock"
+                ? new StubTranscriber(fail: builder.Configuration["Jarvis:Transcriber"] == "stub-fail")
                 : new Jarvis.Providers.Live.GroqTranscriber(sp.GetRequiredService<System.Net.Http.HttpClient>(), () => builder.Configuration["GROQ_API_KEY"]));
         builder.Services.AddSingleton<RunStubDriver>();
         builder.Services.AddSingleton<IdempotencyStore>();

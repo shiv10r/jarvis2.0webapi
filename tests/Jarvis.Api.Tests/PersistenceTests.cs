@@ -115,18 +115,30 @@ internal static class PersistenceTests
             True(log.Lines.Count == 1 && log.Lines[0].Contains("IOException") && !log.Lines[0].Contains("secret-text-xyz"), "log: " + string.Join("|", log.Lines));
         });
 
-        T("two saves racing leave the newest state on disk", () =>
+        T("saves are strictly ordered: a slow save can never be overtaken by an older snapshot, so the newest state is always last", () =>
         {
-            var dir = Dir();
-            var store = new RunStore(new FileRunArchive(dir));
+            var archive = new SlowRecordingArchive();
+            var store = new RunStore(archive);
             var run = store.Create(Req("race"));
             store.AppendStatus(run.Id, "succeeded");
             Parallel.For(0, 40, i => store.Append(run.Id, "voice.state", new { state = "idle", n = i }));
-            var restored = new RunStore(new FileRunArchive(dir));
-            True(restored.EventsAfter(run.Id, 0).Count == store.EventsAfter(run.Id, 0).Count, $"restored {restored.EventsAfter(run.Id, 0).Count} of {store.EventsAfter(run.Id, 0).Count} events");
+            var counts = archive.EventCounts.ToList();
+            True(counts.Count >= 2, "expected several saves, got " + counts.Count);
+            True(counts.Zip(counts.Skip(1)).All(p => p.First <= p.Second), "an older snapshot was saved after a newer one: " + string.Join(",", counts));
+            True(counts[^1] == store.EventsAfter(run.Id, 0).Count, $"the last save held {counts[^1]} events, the run has {store.EventsAfter(run.Id, 0).Count}");
         });
 
         return Task.FromResult(failed);
+    }
+
+    /// <summary>Takes a few milliseconds per save (so saves overlap) and records how many events each saved snapshot held, in the order saved.</summary>
+    private sealed class SlowRecordingArchive : IRunArchive
+    {
+        private readonly System.Collections.Concurrent.ConcurrentQueue<int> _counts = new();
+        public IEnumerable<int> EventCounts => _counts;
+        public void Save(ArchivedRun run) { Thread.Sleep(3); _counts.Enqueue(run.Events.Count); }
+        public IReadOnlyList<ArchivedRun> LoadAll() => [];
+        public void Delete(string runId) { }
     }
 
     private sealed class BrokenArchive : IRunArchive

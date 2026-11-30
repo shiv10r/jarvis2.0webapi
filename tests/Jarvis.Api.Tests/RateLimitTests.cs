@@ -78,14 +78,14 @@ internal static class RateLimitTests
 
         await T("the MCP and voice endpoints are rate limited too", async () =>
         {
-            var other = JarvisApp.Build(["--urls", "http://127.0.0.1:0", "--Jarvis:Environment=production", $"--Jarvis:OwnerToken={Owner}", "--Jarvis:McpToken=mcp-rl-token-1",
+            var other = JarvisApp.Build(["--urls", "http://127.0.0.1:0", "--Jarvis:Environment=production", $"--Jarvis:OwnerToken={Owner}", "--Jarvis:McpToken=mcp-rl-token-0123456789-abcdefghij-1",
                 "--Jarvis:McpCallsPerMinute=2", "--Jarvis:VoiceCallsPerMinute=2"]);
             await other.StartAsync();
             using var h = new HttpClient { BaseAddress = new Uri(other.Urls.First()) };
             async Task<int> Mcp()
             {
                 var r = new HttpRequestMessage(HttpMethod.Post, "/mcp") { Content = new StringContent("""{"jsonrpc":"2.0","id":1,"method":"ping"}""", System.Text.Encoding.UTF8, "application/json") };
-                r.Headers.Add("Authorization", "Bearer mcp-rl-token-1");
+                r.Headers.Add("Authorization", "Bearer mcp-rl-token-0123456789-abcdefghij-1");
                 using var res = await h.SendAsync(r); return (int)res.StatusCode;
             }
             async Task<int> Voice()

@@ -54,6 +54,17 @@ internal static class VoiceTests
 
         await mock.StopAsync();
 
+        await T("a provider failure or timeout is a 502 transcription_failed that passes on no provider detail (not a 500)", async () =>
+        {
+            var failing = JarvisApp.Build(["--urls", "http://127.0.0.1:0", "--Jarvis:Transcriber=stub-fail"]);
+            await failing.StartAsync();
+            using var fh = new HttpClient { BaseAddress = new Uri(failing.Urls.First()) };
+            var (s, b) = await Send(fh, [1, 2, 3, 4]);
+            await failing.StopAsync();
+            True(s == 502 && b.Contains("transcription_failed"), $"{s} {b}");
+            True(!b.Contains("groq") && !b.Contains("cannot reach"), "provider detail was passed on: " + b);
+        });
+
         var prod = JarvisApp.Build(["--urls", "http://127.0.0.1:0", "--Jarvis:Environment=production", $"--Jarvis:OwnerToken={Owner}", $"--Jarvis:DemoToken={Demo}", "--Jarvis:Transcriber=stub"]);
         await prod.StartAsync();
         using var p = new HttpClient { BaseAddress = new Uri(prod.Urls.First()) };

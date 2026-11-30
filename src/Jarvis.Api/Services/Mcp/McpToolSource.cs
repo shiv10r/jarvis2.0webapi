@@ -37,10 +37,12 @@ public sealed partial class McpToolSource(IConfiguration config, HttpClient http
     private IReadOnlyList<IAgentTool> _cached = [];
     private DateTimeOffset _loadedAt = DateTimeOffset.MinValue;
 
-    [GeneratedRegex("^[a-z0-9-]{1,20}$")] private static partial Regex ServerName();
-    [GeneratedRegex("^[A-Za-z0-9._-]{1,40}$")] private static partial Regex ToolName();
+    // \z (not $): in .NET, $ also matches before a final newline, so "read\n" would pass a $-anchored check.
+    [GeneratedRegex(@"^[a-z0-9-]{1,20}\z")] private static partial Regex ServerName();
+    [GeneratedRegex(@"^[A-Za-z0-9._-]{1,40}\z")] private static partial Regex ToolName();
     // A token setting must be named MCP_...: a typo or copy-paste can never send GROQ_API_KEY or the owner token to a third-party server.
-    [GeneratedRegex("^MCP_[A-Z0-9_]{1,40}$")] private static partial Regex TokenSetting();
+    [GeneratedRegex(@"^MCP_[A-Z0-9_]{1,40}\z")] private static partial Regex TokenSetting();
+    [GeneratedRegex(@"^[A-Za-z0-9_.-]{1,40}\z")] private static partial Regex Identifier();
 
     private static readonly HashSet<string> SchemaKeys = new(StringComparer.Ordinal)
         { "type", "properties", "required", "items", "enum", "minimum", "maximum", "minLength", "maxLength" };
@@ -52,7 +54,11 @@ public sealed partial class McpToolSource(IConfiguration config, HttpClient http
     public static string StructuralSchema(string schemaJson)
     {
         using var doc = JsonDocument.Parse(schemaJson);
-        return Clean(doc.RootElement, 0)?.ToJsonString() ?? "{\"type\":\"object\"}";
+        // The root of a tool's input schema must be an object schema; anything else (a string, an array) would make the model provider
+        // reject the whole tool list. Whatever the server sent, the root we hand on is always {"type":"object", ...}.
+        if (doc.RootElement.ValueKind != JsonValueKind.Object || Clean(doc.RootElement, 0) is not System.Text.Json.Nodes.JsonObject root) return "{\"type\":\"object\"}";
+        root["type"] = "object";
+        return root.ToJsonString();
     }
 
     private static System.Text.Json.Nodes.JsonNode? Clean(JsonElement e, int depth)
@@ -68,7 +74,7 @@ public sealed partial class McpToolSource(IConfiguration config, HttpClient http
                     {
                         var props = new System.Text.Json.Nodes.JsonObject();
                         foreach (var q in p.Value.EnumerateObject().Take(40))
-                            if (System.Text.RegularExpressions.Regex.IsMatch(q.Name, "^[A-Za-z_][A-Za-z0-9_]{0,40}$") && Clean(q.Value, depth + 1) is { } c) props[q.Name] = c;
+                            if (System.Text.RegularExpressions.Regex.IsMatch(q.Name, @"^[A-Za-z_][A-Za-z0-9_]{0,40}\z") && Clean(q.Value, depth + 1) is { } c) props[q.Name] = c;
                         o["properties"] = props;
                     }
                     else if (SchemaKeys.Contains(p.Name) && Clean(p.Value, depth + 1) is { } v) o[p.Name] = v;
@@ -80,7 +86,8 @@ public sealed partial class McpToolSource(IConfiguration config, HttpClient http
                     if (x.ValueKind is JsonValueKind.String or JsonValueKind.Number or JsonValueKind.True or JsonValueKind.False or JsonValueKind.Object)
                         if (Clean(x, depth + 1) is { } c) a.Add(c);
                 return a;
-            case JsonValueKind.String: return e.GetString() is { Length: <= 60 } s ? s : null; // short enum values and type names only
+            // Only identifier-like strings survive (type names, required property names, enum values): no spaces, so no sentences and no instructions.
+            case JsonValueKind.String: return e.GetString() is { } s && Identifier().IsMatch(s) ? s : null;
             case JsonValueKind.Number: return System.Text.Json.Nodes.JsonNode.Parse(e.GetRawText());
             case JsonValueKind.True or JsonValueKind.False: return e.GetBoolean();
             default: return null;

@@ -9,7 +9,7 @@ namespace Jarvis.Api.Tests;
 internal static class McpTests
 {
     private const string Owner = "owner-secret-mcp-63e8";
-    private const string McpToken = "mcp-only-token-77aa";
+    private const string McpToken = "mcp-only-token-0123456789-abcdef-77aa";
     private const string Demo = "demo-token-mcp-1a77";
 
     public static async Task<int> RunAll()
@@ -107,6 +107,21 @@ internal static class McpTests
             var text = await res.Content.ReadAsStringAsync();
             await off.StopAsync();
             True((int)res.StatusCode == 403 && text.Contains("mcp_disabled"), $"{(int)res.StatusCode} {text}");
+        });
+
+        await T("a weak MCP token (short, or equal to the owner or demo token) switches MCP off instead of weakening it", async () =>
+        {
+            foreach (var weak in new[] { "short-token", Owner, Demo })
+            {
+                var cfg = JarvisApp.Build(["--urls", "http://127.0.0.1:0", "--Jarvis:Environment=production", $"--Jarvis:OwnerToken={Owner}", $"--Jarvis:DemoToken={Demo}", $"--Jarvis:McpToken={weak}", $"--Jarvis:WorkspaceRoot={ws}"]);
+                await cfg.StartAsync();
+                using var h = new HttpClient { BaseAddress = new Uri(cfg.Urls.First()) };
+                var req = new HttpRequestMessage(HttpMethod.Post, "/mcp") { Content = new StringContent("""{"jsonrpc":"2.0","id":1,"method":"ping"}""", Encoding.UTF8, "application/json") };
+                req.Headers.Add("Authorization", "Bearer " + weak);
+                using var res = await h.SendAsync(req);
+                await cfg.StopAsync();
+                True((int)res.StatusCode == 403, $"token '{weak}' opened MCP ({(int)res.StatusCode})");
+            }
         });
 
         await T("every tools/call is audited with the tool name and outcome, never the arguments or the output", async () =>

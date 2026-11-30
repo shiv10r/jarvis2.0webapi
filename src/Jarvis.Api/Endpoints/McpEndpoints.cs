@@ -20,6 +20,7 @@ public static class McpEndpoints
 {
     private const string ProtocolVersion = "2025-03-26";
     private const int MaxBodyBytes = 64 * 1024;
+    private const int MinTokenChars = 32;
 
     public static void MapMcpEndpoints(this IEndpointRouteBuilder app) => app.MapPost("/mcp", Handle);
 
@@ -37,6 +38,9 @@ public static class McpEndpoints
         {
             var expected = config["Jarvis:McpToken"];
             if (string.IsNullOrEmpty(expected)) return Problems.Forbidden(ctx, "mcp_disabled", "MCP is not enabled", "Set Jarvis:McpToken to turn it on.");
+            // The guarantee "a leaked MCP client config is read-only" holds only if the MCP token is its own, long secret.
+            if (expected.Length < MinTokenChars || expected == config["Jarvis:OwnerToken"] || expected == config["Jarvis:DemoToken"])
+                return Problems.Forbidden(ctx, "mcp_disabled", "MCP is not enabled", $"Jarvis:McpToken must be at least {MinTokenChars} characters and different from the owner and demo tokens.");
             if (!SameToken(BearerToken(ctx), expected)) return Problems.Unauthenticated(ctx);
             if (!gate.TryTake("mcp", config.GetValue("Jarvis:McpCallsPerMinute", 120), TimeSpan.FromMinutes(1), out var wait)) return Problems.RateLimited(ctx, wait);
         }
