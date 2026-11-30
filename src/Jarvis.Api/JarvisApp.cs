@@ -26,6 +26,8 @@ public static class JarvisApp
             sp.GetService<ILoggerFactory>()?.CreateLogger("Jarvis.RunStore")));
         builder.Services.AddSingleton(new RateGate());
         builder.Services.AddSingleton(new ConversationStore());
+        // Text to speech: Groq (default) or ElevenLabs (optional). Picked per request from the configured keys.
+        builder.Services.AddSingleton(sp => new SpeakerSelector(builder.Configuration, sp.GetRequiredService<System.Net.Http.HttpClient>()));
         // Outside MCP servers: only the ones in Jarvis:McpServers. No redirects are followed.
         builder.Services.AddSingleton(sp => new Services.Mcp.McpToolSource(builder.Configuration,
             new System.Net.Http.HttpClient(new System.Net.Http.HttpClientHandler { AllowAutoRedirect = false }) { Timeout = TimeSpan.FromSeconds(15) }));
@@ -74,6 +76,7 @@ public static class JarvisApp
         app.MapAuditEndpoints();
         app.MapMcpEndpoints();
         app.MapVoiceEndpoints();
+        app.MapSpeakEndpoints();
         app.MapHub<AgentHub>("/hubs/agent");
         return app;
     }
