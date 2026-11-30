@@ -45,7 +45,12 @@ public static class JarvisApp
         // Jarvis:Driver=stub keeps the status-only walk (contract tests); the default is the real agent loop.
         builder.Services.AddSingleton<IRunDriver>(sp => builder.Configuration["Jarvis:Driver"] == "stub" ? sp.GetRequiredService<RunStubDriver>() : sp.GetRequiredService<AgentRunDriver>());
 
+        // ASP.NET's own request log prints the full URL, and the live-stream URL carries ?access_token=. Ours (UseRequestLog) prints the path only.
+        builder.Logging.AddFilter("Microsoft.AspNetCore.Hosting.Diagnostics", LogLevel.Warning);
+
         var app = builder.Build();
+        app.UseSecurityHeaders();
+        app.UseRequestLog();
         app.UseExceptionHandler();
         app.UseCors();
         app.UseIdempotency();

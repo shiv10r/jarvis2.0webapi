@@ -1,0 +1,51 @@
+using System.Diagnostics;
+
+namespace Jarvis.Api.Services;
+
+/// <summary>Response headers for a JSON API, and a request log line that never contains a secret.</summary>
+public static class HttpHardening
+{
+    /// <summary>
+    /// The API only returns JSON, so the browser is told not to sniff, frame, cache or run anything from it.
+    /// HSTS is sent only on a secure request (Render and Vercel terminate TLS and set X-Forwarded-Proto).
+    /// </summary>
+    public static void UseSecurityHeaders(this WebApplication app)
+    {
+        app.Use(async (ctx, next) =>
+        {
+            ctx.Response.OnStarting(() =>
+            {
+                var h = ctx.Response.Headers;
+                h["X-Content-Type-Options"] = "nosniff";
+                h["X-Frame-Options"] = "DENY";
+                h["Referrer-Policy"] = "no-referrer";
+                h["Content-Security-Policy"] = "default-src 'none'; frame-ancestors 'none'";
+                h["Permissions-Policy"] = "camera=(), microphone=(), geolocation=()";
+                if (ctx.Request.Path.StartsWithSegments("/api")) h["Cache-Control"] = "no-store"; // runs and approvals are never cached
+                var secure = ctx.Request.IsHttps || string.Equals(ctx.Request.Headers["X-Forwarded-Proto"], "https", StringComparison.OrdinalIgnoreCase);
+                if (secure) h["Strict-Transport-Security"] = "max-age=31536000";
+                return Task.CompletedTask;
+            });
+            await next();
+        });
+    }
+
+    /// <summary>
+    /// One line per request: method, path, status, milliseconds. The query string is never logged (the live-stream connection carries
+    /// the login token in it), and neither are headers or bodies.
+    /// </summary>
+    public static void UseRequestLog(this WebApplication app)
+    {
+        var log = app.Services.GetRequiredService<ILoggerFactory>().CreateLogger("Jarvis.Request");
+        app.Use(async (ctx, next) =>
+        {
+            var watch = Stopwatch.StartNew();
+            try { await next(); }
+            finally
+            {
+                if (ctx.Request.Path != "/health") // health checks are noise
+                    log.LogInformation("{Method} {Path} -> {Status} in {Ms} ms", ctx.Request.Method, ctx.Request.Path.Value, ctx.Response.StatusCode, watch.ElapsedMilliseconds);
+            }
+        });
+    }
+}

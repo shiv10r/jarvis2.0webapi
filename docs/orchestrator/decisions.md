@@ -2,6 +2,12 @@
 
 Newest first. Format and rules: [README.md](README.md).
 
+## D-050 · 2026-11-30 · Security headers and a request log that cannot leak the login token
+- **Found:** ASP.NET's default request log printed the full URL, and the live-stream connection carries `?access_token=<owner token>`, so the token would have been written to the host's logs (seen in test output).
+- **What:** the default request log is raised to Warning; our own `UseRequestLog` writes method, path (no query), status and milliseconds only. `UseSecurityHeaders` adds nosniff, frame DENY, no-referrer, a deny-all CSP, a Permissions-Policy, `Cache-Control: no-store` on /api, and HSTS only on a secure request.
+- **Proof:** a request with `?access_token=LEAKTEST123` left 0 occurrences of the token in the live API log; headers seen on a live response; 4 tests; live checks (10 of 10 e2e, 3 of 3 memory) still pass.
+- **Applied in:** `HttpHardening.cs`, `JarvisApp.cs`, `HardeningTests.cs`.
+
 ## D-049 · 2026-11-30 · Conversation memory (short-term, per caller, plain text only)
 - **What:** optional `conversationId` on POST /runs (contract updated). `ConversationStore` keeps the last 10 question-and-answer pairs per (user, conversation), each cut to 2,000 characters, at most 500 conversations (least recently used dropped). The loop adds them before the new question and drops any system or tool message from history, so memory cannot carry an injected instruction. Tool output is never remembered. Demo callers get no memory. Only a finished answer is remembered.
 - **Offline proof without a model:** "what did I just ask?" is answered from memory by the offline brain.
