@@ -21,7 +21,8 @@ public static class JarvisApp
             o.PayloadSerializerOptions.DictionaryKeyPolicy = Json.Options.DictionaryKeyPolicy;
         });
         builder.Services.AddProblemDetails();
-        builder.Services.AddSingleton<RunStore>();
+        // Jarvis:DataDir set = finished runs are saved there and restored after a restart. Unset = memory only.
+        builder.Services.AddSingleton(_ => new RunStore(builder.Configuration["Jarvis:DataDir"] is { Length: > 0 } dir ? new FileRunArchive(dir) : null));
         builder.Services.AddSingleton(new RateGate());
         builder.Services.AddSingleton<RunStubDriver>();
         builder.Services.AddSingleton<IdempotencyStore>();

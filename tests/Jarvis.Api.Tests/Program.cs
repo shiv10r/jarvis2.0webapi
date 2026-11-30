@@ -35,6 +35,7 @@ var routeTests = new (string Name, Func<HttpClient, string, IServiceProvider, Ta
     ("allowed web origins come from configuration and never a wildcard", (_, _, _) => CorsTests.Run()),
     ("caller identity is checked, not claimed", (_, _, _) => CallerTests.Run()),
     ("grants are signed and bound to tool and arguments", (_, _, _) => GrantVerifyTests.Run()),
+    ("finished runs survive a restart", async (_, _, _) => { if (await PersistenceTests.Run() > 0) throw new Exception("persistence tests failed (see FAIL lines)"); }),
     ("a wrong nonce does not cancel the approval", SecurityFixTests.WrongNonceDoesNotCancelTheApproval),
     ("parallel approvals mint exactly one grant", SecurityFixTests.ParallelApprovalsMintOneGrant),
     ("PIN lockout is per owner device and clock driven", (_, _, _) => SecurityFixTests.PinLockoutIsPerOwnerDeviceAndClockDriven()),

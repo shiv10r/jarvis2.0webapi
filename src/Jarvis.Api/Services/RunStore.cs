@@ -18,6 +18,37 @@ public sealed class RunStore
 
     private readonly ConcurrentDictionary<string, (string UserId, bool Demo)> _owners = new();
 
+    private readonly IRunArchive? _archive;
+
+    /// <param name="archive">Where finished runs are kept so history survives a restart; null keeps everything in memory only.</param>
+    public RunStore(IRunArchive? archive = null)
+    {
+        _archive = archive;
+        if (archive is null) return;
+        foreach (var a in archive.LoadAll().OrderBy(a => a.Detail.CreatedAt))
+        {
+            var entry = new Entry(a.Detail) { Cancelled = a.Detail.Status == RunStatus.Cancelled };
+            entry.Events.AddRange(a.Events);
+            _runs[a.Detail.Id] = entry;
+            if (a.OwnerId is not null) _owners[a.Detail.Id] = (a.OwnerId, a.Demo);
+        }
+    }
+
+    /// <summary>Writes a finished run to the archive. A disk problem must never break a run, so failures are swallowed.</summary>
+    private void Persist(string id)
+    {
+        if (_archive is null || !_runs.TryGetValue(id, out var e)) return;
+        ArchivedRun snapshot;
+        lock (e.Gate)
+        {
+            if (!RunStatus.IsTerminal(e.Detail.Status)) return; // only finished runs are archived
+            var owner = _owners.TryGetValue(id, out var o) ? o : default;
+            snapshot = new ArchivedRun(e.Detail, [.. e.Events], owner.UserId, owner.Demo);
+        }
+        try { _archive.Save(snapshot); }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or ArgumentException) { }
+    }
+
     /// <summary>Records who started the run. A run nobody recorded (system runs) is visible to the owner role only.</summary>
     public void SetOwner(string runId, string userId, bool demo) => _owners[runId] = (userId, demo);
     public bool IsDemoRun(string runId) => _owners.TryGetValue(runId, out var o) && o.Demo;
@@ -44,7 +75,7 @@ public sealed class RunStore
         if (excess <= 0) return;
         var victims = _runs.Where(kv => { lock (kv.Value.Gate) return RunStatus.IsTerminal(kv.Value.Detail.Status); })
             .OrderBy(kv => kv.Value.Detail.CreatedAt).Take(excess).Select(kv => kv.Key).ToList();
-        foreach (var v in victims) { _runs.TryRemove(v, out _); _owners.TryRemove(v, out _); }
+        foreach (var v in victims) { _runs.TryRemove(v, out _); _owners.TryRemove(v, out _); _archive?.Delete(v); }
     }
 
     public RunDetail? Get(string id)
@@ -57,17 +88,19 @@ public sealed class RunStore
     public EventEnvelope? AppendStatus(string id, string status, string? reason = null)
     {
         if (!_runs.TryGetValue(id, out var e)) return null;
+        EventEnvelope env;
         lock (e.Gate)
         {
             var d = e.Detail;
             if (e.Cancelled || RunStatus.IsTerminal(d.Status)) return null; // ended runs never change again
             var terminal = RunStatus.IsTerminal(status);
             e.Detail = d with { Status = status, EndedAt = terminal ? DateTimeOffset.UtcNow : null };
-            var env = EventEnvelope.Create(EventTypes.RunStatus, id, e.Events.Count + 1,
+            env = EventEnvelope.Create(EventTypes.RunStatus, id, e.Events.Count + 1,
                 new RunStatusData(status, d.Mode, d.ProjectId, reason));
             e.Events.Add(env);
-            return env;
         }
+        Persist(id); // a no-op until the run is finished
+        return env;
     }
 
     /// <summary>All runs, newest first, optionally filtered.</summary>
@@ -107,12 +140,14 @@ public sealed class RunStore
     public EventEnvelope? Append(string id, string type, object data)
     {
         if (!_runs.TryGetValue(id, out var e)) return null;
+        EventEnvelope env;
         lock (e.Gate)
         {
-            var env = EventEnvelope.Create(type, id, e.Events.Count + 1, data);
+            env = EventEnvelope.Create(type, id, e.Events.Count + 1, data);
             e.Events.Add(env);
-            return env;
         }
+        Persist(id); // late events after the final status (voice idle) are kept too
+        return env;
     }
 
     public bool Cancel(string id)
@@ -125,8 +160,9 @@ public sealed class RunStore
             e.Detail = e.Detail with { Status = RunStatus.Cancelled, EndedAt = DateTimeOffset.UtcNow };
             e.Events.Add(EventEnvelope.Create(EventTypes.RunStatus, id, e.Events.Count + 1,
                 new RunStatusData(RunStatus.Cancelled, e.Detail.Mode, e.Detail.ProjectId, "stop")));
-            return true;
         }
+        Persist(id);
+        return true;
     }
 
     private static string Truncate(string s, int n) => s.Length <= n ? s : s[..n];
