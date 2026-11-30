@@ -110,7 +110,7 @@ Vocabulary: the approval kind for A2 is always `tap` (in this file, in `GET /pol
 
 ### PIN lockout
 
-Three wrong PINs (422 `pin_invalid`) within 15 minutes lock every `pin` and `pin_second_device` approval for that user for 15 minutes. While locked, the decision route returns 429 `rate_limited` with `Retry-After`, pending PIN approvals expire normally, and the lockout is audited (`kind: approval`). The counter resets after a correct PIN or when the 15 minutes pass.
+Three wrong PINs (422 `pin_invalid`) lock every `pin` and `pin_second_device` approval for that user for 15 minutes. Each further lockout doubles the time (15, 30, 60 ... minutes, at most 24 hours), so guessing gets slower every time rather than giving a fresh three tries every 15 minutes. While locked, the decision route returns 429 `rate_limited` with `Retry-After`, pending PIN approvals expire normally, and the lockout is audited (`kind: approval`). The failure counter and the escalation reset only after a correct PIN.
 
 Rules for every approval:
 - Created by the API from a `require_approval` decision; sent as `approval.requested` with a `nonce` and the exact `preview`.
