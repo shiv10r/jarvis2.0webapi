@@ -10,6 +10,7 @@ Read first in every session. Flow: WORKFLOW.md, HANDOFF.md, OPENCODE-PLAN.md, RE
 - The local `feature/jv-mvp` branches were fast-forwarded to `origin/devlop01` (they were 97 web / 119 API commits behind), so the wave branch matches what shipped.
 - **W1 UI takeover (2026-12-02):** the dispatcher produced nothing in three rounds for L5-7, L5-13 and L4-9, so Claude took them over. Built test-first and pushed: `feature/jv-w1-oc-l5-7` (changes panel + `parseDiff`, 7 tests), `feature/jv-w1-oc-l5-13` (stop/undo controls, 5 tests), `feature/jv-w1-oc-l4-9` (hands-free orb view, 4 tests). Not merged: the shipped W2/W3 UI supersedes the W1 drawer components, and the work drawer stays parked until the runner is wired (RUNNING.md: the runner exists but is not a sandbox and is not wired in).
 - The API `h-*` helper branches are stale duplicates: `SchemaValidator`, `StepStateMachine`, `TranscriptFilter` and `UsageTracker` are already in `devlop01`. The `dm-*` demo branches are superseded by the real app. Do not merge either set.
+- **Lite runner merged (2026-12-02):** `feature/jv-w1-l3-runner` (7 commits: path/process/output hardening and the 61-test escape + functional suite) was rebased onto `devlop01`, verified (solution builds with 0 warnings; escape 49/49, functional 12/12) and merged into the local `feature/jv-mvp` wave branch. It is still not wired in and not a sandbox (D-034): enabling it waits on the owner's Docker switch. The pending policy engine source is preserved on `feature/jv-w1-l2-policy` (compiles; L2-10/11/12 tests and the security review are still missing).
 
 ## What the product does today
 
@@ -17,7 +18,7 @@ Type or speak a request. An agent loop (Groq, then Gemini, then an offline brain
 
 ## Evidence
 
-- 2026-12-02: the three W1 branches pass their suites (7 / 5 / 4 tests) and the full web suite passed on their base (115 vitest + 196 node); the ticket acceptance command exits 0. No open PRs in either repo.
+- 2026-12-02: the three W1 branches pass their suites (7 / 5 / 4 tests) and the full web suite passed on their base (115 vitest + 196 node); the ticket acceptance command exits 0. No open PRs in either repo. The lite runner branch was rebased and merged into the wave branch: solution build 0 warnings, runner suite escape 49/49 and functional 12/12.
 - 2026-11-30: API suite no failures; AgentLoop 110 tests; Providers 27; Live providers 20; MockServer 7. Web 79 vitest + 174 node tests; typecheck, build, limits ok.
 - Agent eval: 17 golden tasks, success 100%, trajectory 100%, 1.8 steps per task, p95 about 125 ms (`evals/agent/results/latest.json`); proven able to fail.
 - Real-browser checks (Playwright, `.cache/playwright`): gallery 36 screenshots (6 sizes x dark/light), memory 3/3, voice 4/4, live API 10/10.
@@ -29,8 +30,8 @@ D-045 device secrets and PIN lockout, D-046 signed grants verified, D-047 delega
 
 ## Next (Claude lane)
 
-1. Done (2026-12-02): prompt registry note added to FDE-TOPICS topic 2 (D-055).
-2. Parked: work drawer (needs the runner wired; waits on the Docker/sandbox gate), device screenshots (owner).
+1. Done (2026-12-02): prompt registry note added to FDE-TOPICS topic 2 (D-055); lite runner rebased, tested and merged into the wave branch; pending policy source committed and pushed on `feature/jv-w1-l2-policy`.
+2. Parked: work drawer (needs the runner wired; waits on the Docker/sandbox gate), device screenshots (owner), policy engine tests and security review (L2-10/11/12).
 3. Everything else needs the owner (below).
 
 ## Needs the owner (rule 15 never delegates these)
