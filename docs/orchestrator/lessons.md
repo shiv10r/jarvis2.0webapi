@@ -49,3 +49,4 @@ Read before every wave (CLAUDE.md rule 11). Newest first. Format: what happened 
 
 - 2026-11-30: I kept opening and merging milestone PRs under rule 4 after each stage. The owner wants all merges held to the end. Rule: when the owner says to stop merging, no PR is opened or merged until they say so; keep pushing feature branches and testing.
 - 2026-12-01: I pushed a commit after running only the tests of the folder I changed; the full run then showed an older test broke (it used a past expiry date). Rule: run the FULL test suite before every commit, not just the nearby folder.
+- 2026-12-02: I tightened the preview sandbox for security and did not re-run the live build tests; the new rule blocked localStorage, so every app Jarvis built showed a blank page. Rule: after any change to what generated apps run inside (policy, sandbox, headers), run the live loop (`scripts/improve-loop.mjs`) again before saying it works.

@@ -127,7 +127,7 @@ public sealed partial class AgentRunDriver(RunStore store, IHubContext<AgentHub>
             case ToolFinished f:
                 Send(runId, "tool.call", new ToolCallData(f.CallId, "finished", Tool: f.Name, Ok: f.Ok, ResultSummary: f.Summary));
                 if (f.Ok && f.Name.StartsWith("web.", StringComparison.Ordinal)) _tainted[runId] = true; // web text is untrusted: it may carry instructions meant for the model
-                if (f.Ok && f.Name == "fs.write" && System.Text.RegularExpressions.Regex.Match(f.Summary, @"bytes to (.+)$") is { Success: true } wrote) RememberWrite(runId, wrote.Groups[1].Value.Trim());
+                if (f.Ok && f.Name == "fs.write" && System.Text.RegularExpressions.Regex.Match(f.Summary, @"bytes to ([^\r\n]+)") is { Success: true } wrote) RememberWrite(runId, wrote.Groups[1].Value.Trim());
                 break;
             case ToolDenied d:
                 Send(runId, "tool.call", new ToolCallData(d.CallId, "denied", Tool: d.Name, Decision: new ToolDecision("deny", d.Reason, null)));

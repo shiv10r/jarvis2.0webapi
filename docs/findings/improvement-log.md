@@ -1,5 +1,17 @@
 # Improvement log (newest first)
 
+## Round 5 · 2026-12-02 · owner opened a built app: blank page
+
+| What broke | Why | Fix | Status |
+|---|---|---|---|
+| Every built app showed a blank page (owner screenshot: "nothing here") | My own security fix for the preview page (a sandbox without `allow-same-origin`) blocks `localStorage`, and the apps Jarvis builds use `localStorage`, so React crashed on load. The last test round ran BEFORE that fix, so my tests never saw it | Preview policy now allows same-origin storage; still no calls to the API or other servers (connect-src), scripts only from itself and esm.sh, no forms, no popups, no top navigation | fixed; live loop (dashboard, todo, memory) passes with real clicks |
+| Todo app crashed again with React error 62 although the prompt forbids string styles | A language model forgets a rule now and then | The write tool now says so at once: a `.js` file that sets `style="..."` gets a WARNING line in the write result, and the model rewrites the file in the same turn (tested) | fixed |
+| A dashboard was only a counter ("Simple React Dashboard") | The prompt did not ask for a finished-looking app | Prompt: clear title, realistic sample data, responsive layout, stat cards, a simple chart and a table for dashboards, a form builder with add, rename, reorder, remove and live preview | in place; UI polish is the next phase |
+
+**Security review of the web tools (one High, four Medium), all fixed and tested:** a web page could have made Jarvis write files silently, so once a request has read the web every write asks again; automatic writes are limited to plain web and text files (no package or build files, tests, scripts or dot-folders); one time limit covers the whole web call; the connect-time address guard has its own tests and error mapping; searches must be a short topic and are shown in the result.
+
+**Lesson:** after ANY change to what generated apps run inside (a policy, a sandbox, a header), run the live loop again before saying it works.
+
 ## Round 4 part 1 · 2026-12-02 · web research and the feedback tracker
 
 | What | Result |
