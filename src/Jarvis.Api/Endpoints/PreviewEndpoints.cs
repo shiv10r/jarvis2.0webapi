@@ -18,8 +18,9 @@ public static class PreviewEndpoints
         [".jpeg"] = "image/jpeg", [".gif"] = "image/gif", [".webp"] = "image/webp", [".ico"] = "image/x-icon", [".txt"] = "text/plain; charset=utf-8",
     };
 
-    // sandbox without allow-same-origin and allow-top-navigation: the page gets no access to this server's origin and cannot navigate the owner away. Scripts only from itself and esm.sh.
-    private const string Csp = "sandbox allow-scripts allow-forms; default-src 'none'; script-src 'self' 'unsafe-inline' https://esm.sh; " +
+    // A built app must be able to keep its data in the browser (localStorage), which needs allow-same-origin; a sandbox without it made every app crash on load (found by the owner, 2026-12-02).
+    // What still holds: scripts only from this server and esm.sh, connect-src limited to esm.sh (so the page cannot call this API or any other server), no external images, forms cannot submit, no popups, no top navigation.
+    private const string Csp = "sandbox allow-scripts allow-same-origin; default-src 'none'; script-src 'self' 'unsafe-inline' https://esm.sh; " +
         "style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; connect-src https://esm.sh; base-uri 'none'; form-action 'none'";
 
     public static void MapPreviewEndpoints(this WebApplication app)

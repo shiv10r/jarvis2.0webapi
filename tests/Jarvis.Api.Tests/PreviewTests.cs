@@ -68,7 +68,7 @@ internal static class PreviewTests
                 using var res = await http.GetAsync("/preview/app/index.html");
                 True((int)res.StatusCode == 200 && (await res.Content.ReadAsStringAsync()).Contains("Forms dashboard"), "status " + (int)res.StatusCode);
                 var csp = string.Join(";", res.Headers.GetValues("Content-Security-Policy"));
-                True(csp.Contains("sandbox allow-scripts") && !csp.Contains("allow-same-origin") && !csp.Contains("allow-top-navigation") && csp.Contains("script-src 'self' 'unsafe-inline' https://esm.sh") && !csp.Contains("unpkg") && csp.Contains("connect-src https://esm.sh") && !csp.Contains("connect-src 'self'"), csp);
+                True(csp.Contains("sandbox allow-scripts allow-same-origin") && !csp.Contains("allow-top-navigation") && !csp.Contains("allow-popups") && !csp.Contains("allow-forms") && csp.Contains("form-action 'none'") && csp.Contains("script-src 'self' 'unsafe-inline' https://esm.sh") && !csp.Contains("unpkg") && csp.Contains("connect-src https://esm.sh") && !csp.Contains("connect-src 'self'"), csp);
                 True(res.Headers.GetValues("X-Content-Type-Options").Contains("nosniff"), "nosniff");
                 using var js = await http.GetAsync("/preview/app/app.js");
                 True((int)js.StatusCode == 200 && js.Content.Headers.ContentType!.MediaType == "text/javascript", "js type");
