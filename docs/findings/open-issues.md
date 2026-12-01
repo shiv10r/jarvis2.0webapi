@@ -2,6 +2,8 @@
 
 Updated after every test round. Remove a line when it is fixed and tested.
 
+**Biggest gaps against the original plan** (full list in [plan-vs-reality.md](plan-vs-reality.md)): no workflow engine, no undo, runner not wired, no RAG (no Python service, no embeddings, no vector database), no Postgres, no Docker sandbox, no LLM-as-judge or RAG eval, no pull-request tool. 6 of the 14 FDE topics are not built.
+
 - [ ] Web research: search works live (Bing News RSS, real headlines with sources). `web.read` of full article pages often fails (news sites block bots or need scripts); the security review of the web tools is pending.
 - [ ] The end-to-end replay of the owner's sessions (`scripts/ui-replay.mjs`) has not passed yet: the free model quota ran out during the last run. Re-run it when the quota is back.
 - [ ] Files from an earlier conversation still ask before being overwritten (two approval cards for "get me react dashboard").
