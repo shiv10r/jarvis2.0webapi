@@ -51,7 +51,7 @@ public sealed partial class AgentRunDriver(RunStore store, IHubContext<AgentHub>
         IReadOnlyList<IAgentTool> tools = [];
         if (!store.IsDemoRun(runId))
         {
-            var builtIn = ReadOnlyTools.Create(workspace).Concat(WriteTools.Create(workspace)).Concat(config.GetValue("Jarvis:EnableCodeTools", false) && store.Get(runId)?.Mode == "owner" ? CodeTools.Create(workspace, guard: _plans) : []).ToList(); // running code: off unless the owner switches it on, and then only in Owner mode (which a desktop alone can start)
+            var builtIn = ReadOnlyTools.Create(workspace).Concat(WriteTools.Create(workspace)).Concat(config.GetValue("Jarvis:EnableWeb", true) ? WebTools.Create(WebHttp) : []).Concat(config.GetValue("Jarvis:EnableCodeTools", false) && store.Get(runId)?.Mode == "owner" ? CodeTools.Create(workspace, guard: _plans) : []).ToList(); // running code: off unless the owner switches it on, and then only in Owner mode (which a desktop alone can start)
             IReadOnlyList<IAgentTool> outside = [];
             try { outside = await mcp.GetToolsAsync(cts.Token); }
             catch (OperationCanceledException) when (cts.IsCancellationRequested) { /* stopped while loading: the loop below ends the run as cancelled */ }
@@ -160,6 +160,7 @@ public sealed partial class AgentRunDriver(RunStore store, IHubContext<AgentHub>
     }
 
     private const int MaxNewFilesPerRun = 30;
+    private static readonly HttpClient WebHttp = WebTools.CreateClient(); // read-only web research: public addresses only, no cookies, no redirects followed by the client itself
 
     private static string Norm(string path) => path.Replace('\\', '/').Trim().ToLowerInvariant();
 

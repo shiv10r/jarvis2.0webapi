@@ -1,5 +1,17 @@
 # Improvement log (newest first)
 
+## Round 4 part 1 · 2026-12-02 · web research and the feedback tracker
+
+| What | Result |
+|---|---|
+| "Did that work?" bar on the screen; every loop task is also recorded as good or bad with the failed rules as the note | built, tested (140 component tests, 31 API tests) |
+| Read-only web research (`web.search`, `web.read`), 11 unit tests with a fake network | pass |
+| Live news task, first try with GDELT | FAIL: the model said the search timed out. GDELT answered in 16 s, my limit was 12 s. The model told the truth, which is the honesty rule working |
+| Switched the news source to Bing News RSS (0.5 s, direct publisher links inside each item) | live news task passes: real headlines with sources, no approval, no files |
+| `web.read` of full articles | often fails (news sites block bots or need scripts); headlines are enough for a good answer. Logged as open |
+
+**Security:** the web tools can only read: https, public addresses (checked again at connect time), only links the search returned, no downloads, no cookies, 8 calls per run. A security review is running; nothing merges until it is clean.
+
 ## Round 3 · 2026-12-01 · all five tasks, with pauses between them · 19 of 20 checks passed
 
 **Result:** dashboard, todo, memory, list and chat all pass. The one failing check was too strict (a fresh dashboard shows one button, not two); the rule is now "at least one control" and the button is clicked and shown to work.

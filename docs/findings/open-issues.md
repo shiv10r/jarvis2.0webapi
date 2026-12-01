@@ -2,10 +2,10 @@
 
 Updated after every test round. Remove a line when it is fixed and tested.
 
-- [ ] Web research (read-only news and page reading, no downloads) is not built yet.
-- [ ] Training-data tracker: a "this did not work" button and a feedback log are not built yet.
-- [ ] The built apps are plain (no styling polish); UI polish is next, now that the functions pass.
+- [ ] Web research: search works live (Bing News RSS, real headlines with sources). `web.read` of full article pages often fails (news sites block bots or need scripts); the security review of the web tools is pending.
+- [ ] UI polish: the built apps and the Jarvis screens are functional but plain. Next, now that the functions pass.
 - [ ] The free tiers rate-limit when many requests come quickly; Jarvis falls back across 3 Groq models and Gemini, then says "busy" honestly. A retry-with-wait on 429 is not built.
 - [ ] Natural server voice stays off (paid); the browser's most natural voice is used. Open Jarvis in Microsoft Edge.
 - [ ] Previews are local only (404 on a hosted server) until they have a proper sign-in.
+- [ ] Feedback is saved (in memory, and to `feedback.jsonl` when `Jarvis__DataDir` is set); nothing yet turns it into eval cases automatically.
 - [ ] Real phone check (iPhone and Android) not done.
