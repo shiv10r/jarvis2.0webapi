@@ -41,6 +41,7 @@ public static class JarvisApp
         builder.Services.AddSingleton<AuditStore>();
         builder.Services.AddSingleton<ProjectStore>();
         builder.Services.AddSingleton<RunnerStore>();
+        builder.Services.AddSingleton(new FeedbackStore(builder.Configuration["Jarvis:DataDir"]));
         builder.Services.AddSingleton<PairingStore>();
         builder.Services.AddSingleton<ApprovalStore>();
         builder.Services.AddSingleton<PolicyService>();
@@ -82,6 +83,7 @@ public static class JarvisApp
         app.MapMcpEndpoints();
         app.MapVoiceEndpoints();
         app.MapSpeakEndpoints();
+        app.MapFeedbackEndpoints();
         app.MapHub<AgentHub>("/hubs/agent");
         return app;
     }
