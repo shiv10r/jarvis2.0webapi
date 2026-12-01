@@ -18,7 +18,7 @@ public sealed class SpeakerSelector(IConfiguration config, HttpClient http)
 
         var hasGroq = !string.IsNullOrWhiteSpace(config["GROQ_API_KEY"]);
         var hasEleven = !string.IsNullOrWhiteSpace(config["ELEVENLABS_API_KEY"]);
-        return (config["Jarvis:TtsProvider"] ?? "auto") switch
+        return (config["Jarvis:TtsProvider"] ?? "off") switch // off by default: server voices are paid per character, so they run only when the owner sets Jarvis:TtsProvider (groq, elevenlabs or auto); the free browser voice speaks otherwise
         {
             "groq" when hasGroq => Groq(),
             "elevenlabs" when hasEleven => Eleven(),
