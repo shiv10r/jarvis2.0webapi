@@ -18,7 +18,8 @@ public static class PreviewEndpoints
         [".jpeg"] = "image/jpeg", [".gif"] = "image/gif", [".webp"] = "image/webp", [".ico"] = "image/x-icon", [".txt"] = "text/plain; charset=utf-8",
     };
 
-    private const string Csp = "default-src 'none'; script-src 'self' 'unsafe-inline' https://esm.sh https://unpkg.com https://cdn.jsdelivr.net; " +
+    // sandbox without allow-same-origin and allow-top-navigation: the page gets no access to this server's origin and cannot navigate the owner away. Scripts only from itself and esm.sh.
+    private const string Csp = "sandbox allow-scripts allow-forms; default-src 'none'; script-src 'self' 'unsafe-inline' https://esm.sh; " +
         "style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; connect-src https://esm.sh; base-uri 'none'; form-action 'none'";
 
     public static void MapPreviewEndpoints(this WebApplication app)
@@ -38,6 +39,7 @@ public static class PreviewEndpoints
             ctx.Response.Headers["X-Content-Type-Options"] = "nosniff";
             ctx.Response.Headers["Referrer-Policy"] = "no-referrer";
             ctx.Response.Headers["Cache-Control"] = "no-store";
+            ctx.Response.Headers["Access-Control-Allow-Origin"] = "*"; // a sandboxed page has an opaque origin, so its own module scripts are fetched cross-origin; these are public read-only files
             return Results.File(File.ReadAllBytes(full), type);
         });
     }

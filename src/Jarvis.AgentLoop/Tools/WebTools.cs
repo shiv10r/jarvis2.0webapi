@@ -36,9 +36,9 @@ public static class WebTools
     }) { Timeout = Timeout };
 
     /// <summary>One set of tools per run: the list of readable links lives in it and is gone when the run ends.</summary>
-    public static IReadOnlyList<IAgentTool> Create(HttpClient http, string searchBase = "https://" + SearchHost)
+    public static IReadOnlyList<IAgentTool> Create(HttpClient http, string searchBase = "https://" + SearchHost, TimeSpan? timeout = null)
     {
-        var state = new State();
+        var state = new State { Timeout = timeout ?? WebTools.Timeout };
         return [new Search(http, state, searchBase), new Read(http, state)];
     }
 
@@ -46,6 +46,7 @@ public static class WebTools
     {
         public readonly HashSet<string> Allowed = new(StringComparer.Ordinal);
         public int Calls;
+        public TimeSpan Timeout;
     }
 
     private static string? Str(JsonElement a, string name) =>
@@ -73,13 +74,18 @@ public static class WebTools
             """{"type":"object","properties":{"query":{"type":"string"}},"required":["query"]}""");
         public string Tier => "T0";
 
-        public async Task<ToolResult> RunAsync(JsonElement args, CancellationToken ct)
+        public async Task<ToolResult> RunAsync(JsonElement args, CancellationToken outer)
         {
+            var ct = outer;
             var query = Plain(Str(args, "query"), 200);
             if (query.Length == 0) return new(false, "query_required");
             if (query.Length > 120) return new(false, "query_too_long");
+            if (!LooksLikeATopic(query)) return new(false, "query_not_a_topic: use a short topic in plain words, not data, code or a path");
             if (Interlocked.Increment(ref state.Calls) > MaxCallsPerRun) return new(false, "web_limit: at most 8 web calls per request");
             var url = $"{baseUrl.TrimEnd('/')}/news/search?q={Uri.EscapeDataString(query)}&format=rss";
+            using var limit = CancellationTokenSource.CreateLinkedTokenSource(ct);
+            limit.CancelAfter(state.Timeout); // one limit over connecting, headers AND the body: a page that trickles bytes cannot hold the run
+            ct = limit.Token;
             try
             {
                 using var msg = new HttpRequestMessage(HttpMethod.Get, url);
@@ -91,7 +97,7 @@ public static class WebTools
                 var settings = new XmlReaderSettings { DtdProcessing = DtdProcessing.Prohibit, XmlResolver = null, MaxCharactersInDocument = 700_000 };
                 using var reader = XmlReader.Create(new StringReader(body), settings);
                 var items = XDocument.Load(reader).Descendants("item").ToList();
-                var sb = new StringBuilder();
+                var sb = new StringBuilder("Search: \"" + query + "\"\n"); // the query is shown, so what left the computer is visible in the timeline and the audit
                 var i = 0;
                 foreach (var item in items)
                 {
@@ -104,9 +110,9 @@ public static class WebTools
                     var date = Plain(item.Element("pubDate")?.Value, 32);
                     sb.Append(++i).Append(". ").Append(title).Append(" (").Append(source.Length > 0 ? source : new Uri(link).Host).Append(date.Length > 0 ? ", " + date : "").Append(")\n   ").Append(link).Append('\n');
                 }
-                return new(true, i == 0 ? "No news found for that topic." : sb.ToString().TrimEnd());
+                return new(true, i == 0 ? $"Search: \"{query}\"\nNo news found for that topic." : sb.ToString().TrimEnd());
             }
-            catch (OperationCanceledException) when (!ct.IsCancellationRequested) { return new(false, "search_timed_out"); }
+            catch (OperationCanceledException) when (limit.IsCancellationRequested && !outer.IsCancellationRequested) { return new(false, "search_timed_out"); }
             catch (Exception e) when (e is HttpRequestException or XmlException or IOException) { return new(false, "search_unavailable"); }
         }
 
@@ -128,12 +134,15 @@ public static class WebTools
             """{"type":"object","properties":{"url":{"type":"string"}},"required":["url"]}""");
         public string Tier => "T0";
 
-        public async Task<ToolResult> RunAsync(JsonElement args, CancellationToken ct)
+        public async Task<ToolResult> RunAsync(JsonElement args, CancellationToken outer)
         {
             var url = Normalize(Str(args, "url"));
             if (url is null) return new(false, "url_invalid: only https links from web.search can be read");
             if (!state.Allowed.Contains(url)) return new(false, "not_from_search: read only links that web.search returned");
             if (Interlocked.Increment(ref state.Calls) > MaxCallsPerRun) return new(false, "web_limit: at most 8 web calls per request");
+            using var limit = CancellationTokenSource.CreateLinkedTokenSource(outer);
+            limit.CancelAfter(state.Timeout); // one limit over every redirect hop AND the body
+            var ct = limit.Token;
             try
             {
                 var current = url;
@@ -160,10 +169,25 @@ public static class WebTools
                 }
                 return new(false, "too_many_redirects");
             }
-            catch (OperationCanceledException) when (!ct.IsCancellationRequested) { return new(false, "read_timed_out"); }
-            catch (HttpRequestException e) when (e.Message == "blocked_address") { return new(false, "blocked_address: that site resolves to a private address"); }
+            catch (OperationCanceledException) when (limit.IsCancellationRequested && !outer.IsCancellationRequested) { return new(false, "read_timed_out"); }
+            catch (Exception e) when (HasBlockedAddress(e)) { return new(false, "blocked_address: that site resolves to a private address"); }
             catch (Exception e) when (e is HttpRequestException or IOException or UriFormatException) { return new(false, "read_unavailable"); }
         }
+    }
+
+    /// <summary>The connection layer wraps what the address guard throws, so look through the whole chain.</summary>
+    private static bool HasBlockedAddress(Exception? e)
+    {
+        for (var depth = 0; e is not null && depth < 8; depth++, e = e.InnerException) if (e is BlockedAddressException) return true;
+        return false;
+    }
+
+    /// <summary>A topic is a few plain words. Data, code, paths, tokens and long unbroken strings are refused, so the search cannot be used to carry workspace content out.</summary>
+    public static bool LooksLikeATopic(string query)
+    {
+        if (query.IndexOfAny(new[] { '=', '{', '}', ';', '/', '\\', '@', '<', '>', '|', '\"' }) >= 0) return false;
+        var words = query.Split(' ', StringSplitOptions.RemoveEmptyEntries);
+        return words.Length is >= 1 and <= 12 && words.All(w => w.Length <= 24);
     }
 
     /// <summary>Reads at most maxBytes of a response body and ignores the rest (a huge or endless response can never fill memory).</summary>

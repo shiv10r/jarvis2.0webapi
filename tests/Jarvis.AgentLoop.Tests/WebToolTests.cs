@@ -88,8 +88,8 @@ internal static class WebToolTests
             var t = WebTools.Create(new HttpClient(fake))[0];
             True((await t.RunAsync(json("""{"query":"   "}"""), default)).Output == "query_required", "empty");
             True((await t.RunAsync(json("""{"query":"%s"}""".Replace("%s", new string('a', 130))), default)).Output == "query_too_long", "long");
-            await t.RunAsync(json("""{"query":"x&maxrecords=500 #@evil.com/"}"""), default);
-            True(fake.Urls.Single().StartsWith("https://www.bing.com/news/search?q=x%26maxrecords%3D500") && !fake.Urls[0].Contains("evil.com/&"), "encoded: " + fake.Urls[0]);
+            await t.RunAsync(json("""{"query":"x&maxrecords 500 #evil"}"""), default);
+            True(fake.Urls.Single().StartsWith("https://www.bing.com/news/search?q=x%26maxrecords%20500%20%23evil&format=rss"), "encoded: " + fake.Urls[0]);
         });
 
         await T("read works only for a link the search returned, and returns clean text without scripts or menus", async () =>
@@ -163,6 +163,53 @@ internal static class WebToolTests
             True(!r.Ok && r.Output == "search_unavailable" && !r.Output.Contains("win.ini"), r.Output);
         });
 
+        await T("more address forms are refused: NAT64, IPv4-compatible, 0.x, and names that resolve inside (localhost) are blocked at connect time", async () =>
+        {
+            foreach (var bad in new[] { "64:ff9b::a00:1", "::a00:1", "0.1.2.3", "::ffff:192.168.0.1" }) True(!HostGuard.IsPublic(IPAddress.Parse(bad)), bad + " must be refused");
+            foreach (var host in new[] { "localhost", "localhost.", "127.0.0.1", "::1", "0.0.0.0" })
+            {
+                var blocked = false;
+                try { await HostGuard.ResolvePublicAsync(host, default); }
+                catch (BlockedAddressException) { blocked = true; }
+                catch (Exception) { blocked = true; } // a name that does not resolve at all is also not reachable
+                True(blocked, host + " must not be reachable");
+            }
+        });
+
+        await T("a blocked address wrapped by the connection layer still gives the blocked_address answer", async () =>
+        {
+            var fake = new Fake(r => r.RequestUri!.Host == "www.bing.com" ? Ok(News, "application/rss+xml") : throw new HttpRequestException("blocked_address (x:443)", new BlockedAddressException()));
+            var tools = WebTools.Create(new HttpClient(fake));
+            await tools[0].RunAsync(json("""{"query":"storm"}"""), default);
+            var r = await tools[1].RunAsync(json("""{"url":"https://news.example.com/a?id=1"}"""), default);
+            True(!r.Ok && r.Output.StartsWith("blocked_address"), r.Output);
+        });
+
+        await T("a page that sends headers and then trickles never ends the call late: one time limit covers the body", async () =>
+        {
+            var fake = new Fake(r => r.RequestUri!.Host == "www.bing.com" ? Ok(News, "application/rss+xml") : new HttpResponseMessage(HttpStatusCode.OK) { Content = new Endless() });
+            var tools = WebTools.Create(new HttpClient(fake) { Timeout = System.Threading.Timeout.InfiniteTimeSpan }, "https://www.bing.com", TimeSpan.FromMilliseconds(700));
+            await tools[0].RunAsync(json("""{"query":"storm"}"""), default);
+            var sw = System.Diagnostics.Stopwatch.StartNew();
+            var r = await tools[1].RunAsync(json("""{"url":"https://news.example.com/a?id=1"}"""), default);
+            True(!r.Ok && r.Output == "read_timed_out" && sw.Elapsed < TimeSpan.FromSeconds(8), $"{r.Output} after {sw.Elapsed.TotalSeconds:0.0}s");
+            using var cts = new CancellationTokenSource(); cts.Cancel();
+            var stopped = false;
+            try { await tools[0].RunAsync(json("""{"query":"storm"}"""), cts.Token); } catch (OperationCanceledException) { stopped = true; }
+            True(stopped, "a stop by the person is still a stop, not a timeout answer");
+        });
+
+        await T("a search must be a short topic: data, code, paths and long strings are refused, and the query is shown in the result", async () =>
+        {
+            var fake = new Fake(_ => Ok(News, "application/rss+xml"));
+            var t = WebTools.Create(new HttpClient(fake))[0];
+            foreach (var bad in new[] { "apiKey=gsk_abc123", "C:/Users/me/secret.txt", "{ \"password\": 1 }", "a;b", "user@example.com password", new string('x', 40), "one two three four five six seven eight nine ten eleven twelve thirteen" })
+                True((await t.RunAsync(json(JsonSerializer.Serialize(new { query = bad })), default)).Output.StartsWith("query_not_a_topic"), "should refuse: " + bad);
+            True(fake.Urls.Count == 0, "nothing was sent for a refused query");
+            var ok = await t.RunAsync(json("""{"query":"artificial intelligence news"}"""), default);
+            True(ok.Ok && ok.Output.StartsWith("Search: \"artificial intelligence news\""), ok.Output);
+        });
+
         await T("html text extraction strips markup, decodes entities and handles empty input", async () =>
         {
             var (title, text) = HtmlText.Extract("<html><head><title> A &amp; B </title></head><body><p>Hello&nbsp;<b>world</b> &lt;3</p><script>x()</script></body></html>", 1000);
@@ -172,5 +219,30 @@ internal static class WebToolTests
         });
 
         return failed;
+    }
+
+    /// <summary>A response body that sends a byte now and then and never ends (a slow-loris page).</summary>
+    private sealed class Endless : HttpContent
+    {
+        public Endless() { Headers.ContentType = new MediaTypeHeaderValue("text/html"); }
+        protected override async Task SerializeToStreamAsync(Stream stream, TransportContext? context)
+        {
+            while (true) { await stream.WriteAsync(new byte[] { 65 }); await stream.FlushAsync(); await Task.Delay(100); }
+        }
+        protected override bool TryComputeLength(out long length) { length = -1; return false; }
+        protected override Task<Stream> CreateContentReadStreamAsync() => Task.FromResult<Stream>(new SlowStream());
+    }
+
+    private sealed class SlowStream : Stream
+    {
+        public override async Task<int> ReadAsync(byte[] buffer, int offset, int count, CancellationToken ct) { await Task.Delay(100, ct); buffer[offset] = 65; return 1; }
+        public override async ValueTask<int> ReadAsync(Memory<byte> buffer, CancellationToken ct = default) { await Task.Delay(100, ct); buffer.Span[0] = 65; return 1; }
+        public override bool CanRead => true; public override bool CanSeek => false; public override bool CanWrite => false;
+        public override long Length => throw new NotSupportedException(); public override long Position { get => throw new NotSupportedException(); set => throw new NotSupportedException(); }
+        public override void Flush() { }
+        public override int Read(byte[] buffer, int offset, int count) => throw new NotSupportedException();
+        public override long Seek(long offset, SeekOrigin origin) => throw new NotSupportedException();
+        public override void SetLength(long value) => throw new NotSupportedException();
+        public override void Write(byte[] buffer, int offset, int count) => throw new NotSupportedException();
     }
 }

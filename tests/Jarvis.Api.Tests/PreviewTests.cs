@@ -30,6 +30,28 @@ internal static class PreviewTests
             await Task.CompletedTask;
         });
 
+        await T("write policy: new plain web files go through; code-like files, dot-folders, a run that read the web and overwrites of other files ask", async () =>
+        {
+            var wroot = Path.Combine(Path.GetTempPath(), "jarvis-wp-" + Guid.NewGuid().ToString("N")[..8]);
+            Directory.CreateDirectory(wroot);
+            File.WriteAllText(Path.Combine(wroot, "existing.html"), "x");
+            var ws = new Jarvis.AgentLoop.Tools.Workspace(wroot);
+            try
+            {
+                foreach (var ok in new[] { "dash1/index.html", "dash1/app.js", "notes/style.css", "readme.md", "data/items.json", "a.txt" })
+                    True(WritePolicy.AutoAllow(ws, ok, tainted: false, ownFileInConversation: false, createdSoFar: 0), "should be allowed: " + ok);
+                foreach (var ask in new[] { "package.json", "app/package.json", "x/tsconfig.json", "Directory.Build.targets", "tests/setup.test.js", "a.spec.mjs", ".github/workflows/x.yml", ".vscode/tasks.json", "run.ps1", "build.sh", "x.bat", "Dockerfile", "app.exe", "noext", ".env", "..\\x.html", "/abs.html" })
+                    True(!WritePolicy.AutoAllow(ws, ask, tainted: false, ownFileInConversation: false, createdSoFar: 0), "should ask: " + ask);
+                True(!WritePolicy.AutoAllow(ws, "existing.html", false, false, 0), "overwriting a file Jarvis did not make asks");
+                True(WritePolicy.AutoAllow(ws, "existing.html", false, true, 0), "editing a file Jarvis made in this conversation does not ask");
+                True(!WritePolicy.AutoAllow(ws, "dash1/index.html", tainted: true, false, 0), "after the web was read every write asks");
+                True(!WritePolicy.AutoAllow(ws, "existing.html", tainted: true, true, 0), "tainted wins over own-file");
+                True(!WritePolicy.AutoAllow(ws, "dash1/index.html", false, false, WritePolicy.MaxNewFilesPerRun), "the per-run limit ends the automatic writes");
+            }
+            finally { try { Directory.Delete(wroot, true); } catch { } }
+            await Task.CompletedTask;
+        });
+
         var root = Path.Combine(Path.GetTempPath(), "jarvis-preview-" + Guid.NewGuid().ToString("N")[..8]);
         Directory.CreateDirectory(Path.Combine(root, "app"));
         File.WriteAllText(Path.Combine(root, "app", "index.html"), "<h1>Forms dashboard</h1><script src=\"app.js\"></script>");
@@ -46,7 +68,7 @@ internal static class PreviewTests
                 using var res = await http.GetAsync("/preview/app/index.html");
                 True((int)res.StatusCode == 200 && (await res.Content.ReadAsStringAsync()).Contains("Forms dashboard"), "status " + (int)res.StatusCode);
                 var csp = string.Join(";", res.Headers.GetValues("Content-Security-Policy"));
-                True(csp.Contains("https://esm.sh") && csp.Contains("connect-src https://esm.sh") && !csp.Contains("connect-src 'self'"), csp);
+                True(csp.Contains("sandbox allow-scripts") && !csp.Contains("allow-same-origin") && !csp.Contains("allow-top-navigation") && csp.Contains("script-src 'self' 'unsafe-inline' https://esm.sh") && !csp.Contains("unpkg") && csp.Contains("connect-src https://esm.sh") && !csp.Contains("connect-src 'self'"), csp);
                 True(res.Headers.GetValues("X-Content-Type-Options").Contains("nosniff"), "nosniff");
                 using var js = await http.GetAsync("/preview/app/app.js");
                 True((int)js.StatusCode == 200 && js.Content.Headers.ContentType!.MediaType == "text/javascript", "js type");

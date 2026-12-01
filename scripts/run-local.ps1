@@ -36,7 +36,8 @@ if (Test-Path $envFile) {
 
 $origin = "http://localhost:$WebPort"
 $apiCmd = "$loadLines`$env:Jarvis__WorkspaceRoot='$Workspace'; `$env:Jarvis__AllowedOrigins='$origin'; Set-Location '$apiRepo'; dotnet run --project src/Jarvis.Api --urls http://localhost:$ApiPort 2>&1 | Tee-Object -FilePath '$apiRepo\run-local.log'"
-$webCmd = "`$env:VITE_API_URL='http://localhost:$ApiPort'; Set-Location '$WebRepo'; npx vite --port $WebPort --strictPort --open *> '$apiRepoun-local-web.log'"
+$webLog = Join-Path $apiRepo "run-local-web.log"
+$webCmd = "`$env:VITE_API_URL='http://localhost:$ApiPort'; Set-Location '$WebRepo'; npx vite --port $WebPort --strictPort --bypass-lock *> '$webLog'"
 
 # -EncodedCommand carries the command as Base64, so quotes and spaces in it can never be split or lost on the way (a plain -Command string was).
 function Start-Window([string]$command) {
