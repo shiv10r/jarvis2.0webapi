@@ -1,49 +1,49 @@
 # Pipeline state
 
-Read first in every session. Flow: WORKFLOW.md, HANDOFF.md, OPENCODE-PLAN.md, REAL-MVP-PLAN.md, RUNNING.md. Updated 2026-11-30.
+Read first in every session. Flow: WORKFLOW.md, HANDOFF.md, OPENCODE-PLAN.md, REAL-MVP-PLAN.md, RUNNING.md. Updated 2026-12-02.
 
-- **Autopilot:** blocked - everything left needs the owner (rule 15): say "merge" for API PR #5 and web PR #5 (then "deploy" if wanted); set GROQ_API_KEY / GEMINI_API_KEY; choose a Postgres host before the database wave; flip the Docker switch before the sandbox wave. All other planned work is built, tested and in those PRs. CI is green on both.
+- **Autopilot:** blocked - everything left needs the owner (rule 15): say "deploy" for Render/Vercel (the merges are done; no PR is open); set GROQ_API_KEY / GEMINI_API_KEY; choose a Postgres host before the database wave; flip the Docker switch before the sandbox wave; list the outside MCP servers Jarvis may use. All planned code is built, merged to `devlop01` and promoted to `main`; CI is green.
 
 ## Where we are
 
-The MVP milestone is merged into `devlop01` (API PR #1, web PR #1). `devlop01` was promoted to `main` (API #2, web #2 merged). Everything since is on feature branches in open PRs, waiting for the owner's "merge" (rule 4):
-
-- **API PR #5** (`feature/jv-w3-evals` into `devlop01`): the consolidated W2 + W3 work. It supersedes API #3 and #4 (closed).
-- **Web PR #5** (`feature/jv-w3-voice` into `devlop01`): the consolidated web work. It supersedes web #3 and #4 (closed).
-- Nothing is deployed. Render has no Jarvis service yet.
+- `devlop01` and `main` carry the MVP, the W2/W3 work and the W5 polish; there are no open PRs in either repo (checked 2026-12-02). Nothing is deployed.
+- The local `feature/jv-mvp` branches were fast-forwarded to `origin/devlop01` (they were 97 web / 119 API commits behind), so the wave branch matches what shipped.
+- **W1 UI takeover (2026-12-02):** the dispatcher produced nothing in three rounds for L5-7, L5-13 and L4-9, so Claude took them over. Built test-first and pushed: `feature/jv-w1-oc-l5-7` (changes panel + `parseDiff`, 7 tests), `feature/jv-w1-oc-l5-13` (stop/undo controls, 5 tests), `feature/jv-w1-oc-l4-9` (hands-free orb view, 4 tests). Not merged: the shipped W2/W3 UI supersedes the W1 drawer components, and the work drawer stays parked until the runner is wired (RUNNING.md: the runner exists but is not a sandbox and is not wired in).
+- The API `h-*` helper branches are stale duplicates: `SchemaValidator`, `StepStateMachine`, `TranscriptFilter` and `UsageTracker` are already in `devlop01`. The `dm-*` demo branches are superseded by the real app. Do not merge either set.
 
 ## What the product does today
 
 Type or speak a request. An agent loop (Groq, then Gemini, then an offline brain) calls safe read-only tools by itself, asks before anything that writes, validates every tool call's arguments against its schema, remembers the last 10 turns of a conversation, and streams every step live. It can search the workspace's documents and answer with citations. Finished runs survive a restart. Any MCP client can use its read-only tools at `/mcp`. Speech to text works in the browser's own engine, or by recording and uploading to the API (Groq Whisper).
 
-## Evidence (2026-11-30)
+## Evidence
 
-- API suite no failures; AgentLoop 110 tests; Providers 27; Live providers 20; MockServer 7. Web 79 vitest + 174 node tests; typecheck, build, limits ok.
+- 2026-12-02: the three W1 branches pass their suites (7 / 5 / 4 tests) and the full web suite passed on their base (115 vitest + 196 node); the ticket acceptance command exits 0. No open PRs in either repo.
+- 2026-11-30: API suite no failures; AgentLoop 110 tests; Providers 27; Live providers 20; MockServer 7. Web 79 vitest + 174 node tests; typecheck, build, limits ok.
 - Agent eval: 17 golden tasks, success 100%, trajectory 100%, 1.8 steps per task, p95 about 125 ms (`evals/agent/results/latest.json`); proven able to fail.
 - Real-browser checks (Playwright, `.cache/playwright`): gallery 36 screenshots (6 sizes x dark/light), memory 3/3, voice 4/4, live API 10/10.
 - CI: the .NET suites never ran in CI before (D-054). A `dotnet-tests` job now runs them and the eval.
 
 ## Decisions logged this stretch
 
-D-045 device secrets and PIN lockout, D-046 signed grants verified, D-047 delegation, D-048 rate limit and capped store, D-049 memory, D-050 headers and safe logging, D-051 document search, D-052 MCP server, D-053 speech to text, D-054 argument validation, eval and CI, D-055 prompt registry and the MockServer CI gap, D-056 MCP client.
+D-045 device secrets and PIN lockout, D-046 signed grants verified, D-047 delegation, D-048 rate limit and capped store, D-049 memory, D-050 headers and safe logging, D-051 document search, D-052 MCP server, D-053 speech to text, D-054 argument validation, eval and CI, D-055 prompt registry and the MockServer CI gap, D-056 MCP client, D-067 code.test is T3 and off by default, D-068 owner lifts the merge hold, D-069 W1 takeover and state refresh.
 
 ## Next (Claude lane)
 
-1. CI is green on API PR #5 (ci and dotnet-tests) and web PR #5. The new dotnet-tests job found and fixed one gap (MockServer tests missing from the solution).
-2. Prompt registry is built (D-055); a live A/B needs model keys.
-3. FDE-TOPICS.md and STATUS.md are updated; add the prompt registry note to topic 2.
-4. Parked: work drawer (needs the runner), device screenshots (owner).
+1. Done (2026-12-02): prompt registry note added to FDE-TOPICS topic 2 (D-055).
+2. Parked: work drawer (needs the runner wired; waits on the Docker/sandbox gate), device screenshots (owner).
+3. Everything else needs the owner (below).
 
 ## Needs the owner (rule 15 never delegates these)
 
-- Say "merge" for each open PR by number, then "deploy" if you want it live (hosting accounts and env vars are yours).
+- Say "deploy" when you want it live (Render and Vercel accounts and env vars are yours; the merges are done).
 - `GROQ_API_KEY` / `GEMINI_API_KEY` as environment variables, for the first real model call and real transcription.
 - A Postgres server (for example a free Supabase project) before the database and accounts wave; the Docker switch in `jv2-allow.json` before the sandbox wave.
 - Decisions on which outside MCP servers Jarvis may use (Jarvis as an MCP client).
+- The owner end-review list below, and the real iPhone/Android checks in `docs/OWNER-CHECKLIST.md`.
 
 ## OpenCode
 
-Dispatcher stopped (file `tools/opencode/STOP`). It produced no file changes in the 2026-11-30 run; Claude took over every job. Re-queue only small one-file jobs.
+Dispatcher stopped (file `tools/opencode/STOP`). The three W1 jobs above were taken over by Claude and pushed; the `h-*` helper work is already in `devlop01`. Re-queue only small one-file jobs.
 
 ## Owner end-review list (rule 15)
 

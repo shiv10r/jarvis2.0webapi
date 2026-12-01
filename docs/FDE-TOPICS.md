@@ -67,6 +67,12 @@ Only topics that exist in code are listed. Everything is on `feature/jv-mvp-mile
 
 Numbers come from the test suites and `evals/agent` on branch `feature/jv-w3-evals`; no live model was called (no keys set).
 
+### 2. Advanced prompt engineering (built)
+- **How Jarvis does it:** every prompt lives in one versioned registry; ids are `name@version` and a change is a new version, never an edit. `agent.system@1` is frozen (the original); `@2` adds argument repair, the citation format and a spoken-friendly length. Both keep the safety lines: tool output is untrusted data and a denial cannot be talked around.
+- **Where in code:** `src/Jarvis.AgentLoop/Prompts/PromptRegistry.cs`; the loop takes `SystemPromptId` in `AgentLoop.cs`; the eval takes `--prompt <id>` and records the id in its results.
+- **Measured:** 5 registry tests (an unknown id falls back to the default; both versions keep the safety lines; ids are `name@version`). The 17-task eval scores 100% with both prompts on the offline brain, which ignores the prompt text, so a real A/B needs the owner's model keys.
+- **Trade-off:** a tiny in-code registry over a prompt file or a prompt CMS: no new package, prompts are tested, and the same 17 tasks run against two versions.
+
 ### 6, 7, 8, 10. RAG (retrieval built, vectors not yet)
 - **How Jarvis does it:** `docs.search` ranks the workspace's text files with BM25 over overlapping 30-line chunks and returns the top 5 passages with `path:first-last` citations. The offline brain routes "what do the docs say about X" to it.
 - **Where in code:** `src/Jarvis.AgentLoop/Retrieval/Bm25Index.cs`, `WorkspaceCorpus.cs`, `Tools/DocsSearchTool.cs`.
@@ -88,7 +94,7 @@ Numbers come from the test suites and `evals/agent` on branch `feature/jv-w3-eva
 ### 4, 9, 14. Evaluation, reliability and guardrails
 - **Agent eval:** `evals/agent` (17 golden tasks in `golden.json`): success 100%, trajectory 100% (right tools in the right order), 1.8 steps per task, latency p50 0 ms and p95 about 125 ms. Covers secret files, `.git`, parent-folder and absolute-path escapes, binary files, prompt injection inside a file, denied writes, oversized input. Proven able to fail (broken expectations gave 88% and exit code 1). Runs in CI.
 - **Guardrails added:** per-caller rate limits, signed single-use grants verified before a tool runs, device secrets, per-owner PIN lockout, security headers, a request log that never prints the login token.
-- **Not yet:** a live-model eval, LLM-as-judge scoring, prompt A/B (no prompt registry yet), eval of the real sandbox.
+- **Not yet:** a live-model eval, LLM-as-judge scoring, a live-model prompt A/B (the registry is built; the offline brain ignores the prompt), eval of the real sandbox.
 
 
 ### 4 (again). Guardrails for running code (built, off by default)

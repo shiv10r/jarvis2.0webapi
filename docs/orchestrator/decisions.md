@@ -2,6 +2,13 @@
 
 Newest first. Format and rules: [README.md](README.md).
 
+## D-069 · 2026-12-02 · W1 UI takeover, stale-state correction and the prompt registry note
+- **Decided by:** Claude (rule 14c takeover, rule 15 defaults; docs and feature branches only).
+- **What:** the dispatcher produced nothing in three rounds for L5-7, L5-13 and L4-9, so Claude took them over. Tests first (`test: L5-7`, `test: L5-13`, `test: L4-9`), then the components: changes panel + `parseDiff` (7 tests), stop/undo controls (5), hands-free orb view (4). Pushed on `feature/jv-w1-oc-l5-7`, `feature/jv-w1-oc-l5-13`, `feature/jv-w1-oc-l4-9`; also pushed the earlier web branches and the API `h-*` branches. They are not merged: the shipped W2/W3 UI supersedes the W1 drawer components and the work drawer stays parked until the runner is wired.
+- **State correction:** the main checkouts were 97 (web) and 119 (API) commits behind `origin/devlop01` and their pipeline-state described an old gate. Fetched, checked open PRs (none), fast-forwarded both `feature/jv-mvp` branches to `origin/devlop01`, and refreshed `pipeline-state.md`. The stale uncommitted docs edits from 11-30 were stashed, not lost.
+- **Prompt registry:** added the topic 2 section to `FDE-TOPICS.md` from D-055 (paths, 5 tests, offline A/B limit) and removed the stale "no prompt registry yet" line.
+- **Not merged:** the API `h-*` branches (files already in `devlop01`) and the `dm-*` demo branches (superseded).
+
 ## D-068 · 2026-12-01 · Owner lifts the merge hold: merge to devlop01 and main once CI is done
 - **Decided by:** owner (messages: "u have the access git commit push merge fix deploy once cicd done as long as its recommended and safe" and "on the main also")
 - **What:** D-065 (hold all merges) is lifted for the final W5 milestone. Under rule 4 Claude opens one PR per repo into `devlop01`, merges it when the code review is clean, the security review is clean and CI is green, then does the same from `devlop01` into `main`. **Deploy is still not delegated** by `CLAUDE.md` (rule 4 "Deploy is not covered", rule 15 "Never delegated"): the owner must edit those lines and create the hosting accounts and secrets themselves.
