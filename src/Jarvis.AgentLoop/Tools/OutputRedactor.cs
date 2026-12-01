@@ -15,13 +15,15 @@ public static class OutputRedactor
     // NonBacktracking does not support look-behind, so each shape keeps its label in a group and only the value is replaced.
     private static readonly Regex[] Pairs =
     [
-        new(@"(?<label>(api[_-]?key|token|secret|password|passwd|pwd|authorization|bearer|connection[_-]?string|accountkey|sharedaccesskey)\s*[:=]\s*)(?<value>[^\s;,""']{4,})(?<tail>)", Opts),
+        new(@"(?<label>(api[_-]?key|token|secret|password|passwd|pwd|authorization|bearer|connection[_-]?string|accountkey|sharedaccesskey)\s*[""']?\s*[:=]\s*[""']?)(?<value>(?:(?:bearer|basic)\s+)?[^\s;,""']{4,})(?<tail>)", Opts),
+        new(@"(?<label>\bbearer\s+)(?<value>[A-Za-z0-9._~+/=-]{8,})(?<tail>)", Opts),
         new(@"(?<label>://[^/\s:@]+:)(?<value>[^@\s/]{3,})(?<tail>@)", Opts),
     ];
 
     private static readonly Regex[] Whole =
     [
         new(@"\b(gsk|sk|pk|rk|ghp|gho|github_pat|xox[abprs]|AIza)[-_][A-Za-z0-9_-]{10,}", Opts),
+        new(@"\b(AKIA|ASIA)[0-9A-Z]{16}\b", Opts),
         new(@"\beyJ[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]{8,}", Opts),
         new(@"-----BEGIN [A-Z ]*PRIVATE KEY-----[\s\S]*?(-----END [A-Z ]*PRIVATE KEY-----|$)", Opts),
     ];

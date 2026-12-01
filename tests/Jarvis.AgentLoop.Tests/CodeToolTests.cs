@@ -51,6 +51,21 @@ internal static class CodeToolTests
                 finally { Environment.SetEnvironmentVariable("JARVIS_TEST_PIN", null); }
                 await Task.CompletedTask;
             });
+            await T("common secret shapes are masked: opaque bearer, JSON pairs, AWS keys", async () =>
+            {
+                var o = OutputRedactor.Redact("Authorization: Bearer opaqueTokenValue123 and {\"password\": \"s3cretvalue\", \"apiKey\":\"abcd1234efgh\"} aws AKIAIOSFODNN7EXAMPLE end");
+                True(!o.Contains("opaqueTokenValue123") && !o.Contains("s3cretvalue") && !o.Contains("abcd1234efgh") && !o.Contains("AKIAIOSFODNN7EXAMPLE"), o);
+                True(o.Contains("end"), o);
+                await Task.CompletedTask;
+            });
+            await T("an oversize package.json is not read and the plan says so", async () =>
+            {
+                Directory.CreateDirectory(Path.Combine(root, "big"));
+                File.WriteAllText(Path.Combine(root, "big", "package.json"), "{\"scripts\":{\"test\":\"" + new string('x', 70_000) + "\"}}");
+                var plan = CodePlan.Describe(ws, """{"kind":"npm_test","path":"big"}""");
+                True(plan.Contains("no readable package.json") && !plan.Contains("xxxxxxxx"), plan);
+                await Task.CompletedTask;
+            });
             await T("the approval plan shows the real command and the npm scripts that will run", async () =>
             {
                 Directory.CreateDirectory(Path.Combine(root, "web"));
@@ -128,6 +143,12 @@ internal static class CodeToolTests
                 await quick.RunAsync(json("""{"kind":"node_test","path":"orphan"}"""), default);
                 await Task.Delay(TimeSpan.FromSeconds(6));
                 True(!File.Exists(Path.Combine(root, "orphan", "marker.txt")), "the background child was still running and wrote its marker");
+            });
+            await T("a secret that straddles the cut is still masked", async () =>
+            {
+                Js("edge", "test('edge', () => { process.stdout.write('Z'.repeat(5900) + 'password=' + 'Q'.repeat(300) + ' END') })");
+                var r = await tool.RunAsync(json("""{"kind":"node_test","path":"edge"}"""), default);
+                True(!r.Output.Contains("QQQQQQQQQQ"), "the secret value must not appear: " + r.Output.Length);
             });
             await T("stopping the run kills the test process and ends as cancelled", async () =>
             {

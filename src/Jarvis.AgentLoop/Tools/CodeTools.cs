@@ -83,7 +83,10 @@ public static class CodeTools
             using var job = KillOnCloseJob.TryCreate(); // closing it, on every path out of here, kills the whole tree on Windows
             try { proc.Start(); }
             catch (Win32Exception) { return new(false, "command_not_found"); }
-            job?.Add(proc);
+            var jailed = job is not null && job.Add(proc);
+            if (OperatingSystem.IsWindows() && !jailed) { Kill(proc); return new(false, "isolation_failed"); } // no job object, no run: fail closed
+            try
+            {
             proc.StandardInput.Close(); // a test that waits for a keypress ends at once instead of hanging
 
             var output = new Tail(MaxOutputChars);
@@ -99,12 +102,14 @@ public static class CodeTools
             {
                 Kill(proc);
                 if (ct.IsCancellationRequested) throw; // stopped by the person: the loop ends the run as cancelled
-                return new(false, $"timed_out after {(int)timeout.TotalSeconds}s\n{OutputRedactor.Redact(output.ToString())}");
+                return new(false, $"timed_out after {(int)timeout.TotalSeconds}s\n{output.Redacted()}");
             }
             catch (TimeoutException) { /* output pumps did not finish: report what we have */ }
 
             var ok = proc.ExitCode == 0;
-            return new(ok, $"exit {proc.ExitCode}\n{OutputRedactor.Redact(output.ToString())}");
+            return new(ok, $"exit {proc.ExitCode}\n{output.Redacted()}");
+            }
+            finally { Kill(proc); } // every way out of here ends the process tree, also where there is no job object
         }
 
         private static string? Str(JsonElement args, string name) =>
@@ -136,9 +141,14 @@ public static class CodeTools
                 if (sb.Length > max * 2) sb.Remove(0, sb.Length - max);
             }
         }
-        public override string ToString()
+        /// <summary>Masks secrets in the WHOLE buffer first, then takes the last N characters (a secret cut at the edge can no longer slip through).</summary>
+        public string Redacted()
         {
-            lock (gate) return sb.Length <= max ? sb.ToString() : "…" + sb.ToString(sb.Length - max, max);
+            string text;
+            lock (gate) text = sb.ToString();
+            text = OutputRedactor.Redact(text);
+            if (text.Length <= max) return text;
+            return "…" + text[^max..];
         }
     }
 }

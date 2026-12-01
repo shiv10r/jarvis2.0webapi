@@ -48,7 +48,7 @@ public sealed partial class AgentRunDriver(RunStore store, IHubContext<AgentHub>
         IReadOnlyList<IAgentTool> tools = [];
         if (!store.IsDemoRun(runId))
         {
-            var builtIn = ReadOnlyTools.Create(workspace).Concat(WriteTools.Create(workspace)).Concat(config.GetValue("Jarvis:EnableCodeTools", false) ? CodeTools.Create(workspace) : []).ToList(); // running code stays off unless the owner switches it on
+            var builtIn = ReadOnlyTools.Create(workspace).Concat(WriteTools.Create(workspace)).Concat(config.GetValue("Jarvis:EnableCodeTools", false) && store.Get(runId)?.Mode == "owner" ? CodeTools.Create(workspace) : []).ToList(); // running code: off unless the owner switches it on, and then only in Owner mode (which a desktop alone can start)
             IReadOnlyList<IAgentTool> outside = [];
             try { outside = await mcp.GetToolsAsync(cts.Token); }
             catch (OperationCanceledException) when (cts.IsCancellationRequested) { /* stopped while loading: the loop below ends the run as cancelled */ }
@@ -119,7 +119,7 @@ public sealed partial class AgentRunDriver(RunStore store, IHubContext<AgentHub>
     private async Task<bool> AskHumanAsync(string runId, ApprovalNeeded ask, CancellationToken ct)
     {
         var rec = approvals.Create(runId, ask.CallId, ask.Tier, $"Allow {ask.Name}?", $"Jarvis wants to run {ask.Name}. Allow it?",
-            new Dictionary<string, object?> { ["tool"] = ask.Name, ["args"] = ask.Name == "code.test" ? CodePlan.Describe(workspace, ask.ArgsJson) : ask.ArgsJson }, TimeSpan.FromSeconds(120),
+            ApprovalPreview.Build(workspace, ask.Name, ask.ArgsJson), TimeSpan.FromSeconds(120),
             kind: ask.Tier == "T3" ? "pin" : "tap"); // the highest tier always needs the PIN, never just a tap
         Send(runId, "approval.requested", new ApprovalRequestedData(rec.Id, rec.CallId, rec.StepId, rec.Nonce, rec.Kind, rec.Tier, rec.Level,
             rec.Title, rec.Spoken, rec.Preview, rec.DryRun, rec.ExpiresAt, rec.AllowedDevices, rec.Remaining));
