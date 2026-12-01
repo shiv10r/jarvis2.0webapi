@@ -8,7 +8,8 @@ param(
     [string]$Workspace = (Join-Path $env:USERPROFILE "jarvis-workspace"),
     [int]$ApiPort = 5080,
     [int]$WebPort = 5173,
-    [string]$WebRepo = ""
+    [string]$WebRepo = "",
+    [string]$EnvFile = ""
 )
 
 $ErrorActionPreference = "Stop"
@@ -22,7 +23,7 @@ if (-not (Test-Path $readme)) { "# Jarvis workspace`nPut files here for Jarvis t
 
 # Names only are reported, never values.
 $loaded = @()
-$envFile = Join-Path $apiRepo ".env"
+$envFile = if ($EnvFile) { $EnvFile } else { Join-Path $apiRepo ".env" }
 $loadLines = ""
 if (Test-Path $envFile) {
     foreach ($line in Get-Content $envFile) {
