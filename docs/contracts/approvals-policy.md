@@ -108,6 +108,38 @@ Vocabulary: the approval kind for A2 is always `tap` (in this file, in `GET /pol
 | `pin` | `["pin"]` |
 | `pin_second_device` | `["pin","second_device"]`, then `["second_device"]` after the PIN |
 
+### Allowed devices (`AllowedDevice` enum)
+
+`approval.requested.data.allowedDevices` and `PolicyDecision.approval.allowedDevices` use exactly these values. A device that is not trusted (`/me` `device.trusted: false`) can never decide any approval.
+
+| `AllowedDevice` | Meaning | Used by kind |
+|---|---|---|
+| `any_trusted` | Any trusted paired device of the user (phone, tablet, desktop) | `tap`, `tap_voice`, `tap_count` |
+| `desktop_trusted` | A trusted device with `kind: desktop` | `pin`, the `pin` step of `pin_second_device` |
+| `other_trusted` | A trusted device other than the one that supplied the PIN | the `second_device` step of `pin_second_device` |
+
+`pin` → `["desktop_trusted"]`; `pin_second_device` → `["desktop_trusted","other_trusted"]`; every other kind → `["any_trusted"]`. A decision (approve or deny) from a device outside the list returns 403 `device_not_allowed` and leaves the approval pending. Phones and tablets therefore can never approve T3.
+
+### Preview payloads
+
+`approval.requested.data.preview` is a union on `kind`. Every listed field is always present (`null` when not set). The preview hash bound into the grant is SHA-256 of the canonical preview JSON.
+
+| `kind` | Fields (besides `kind`) | Used by |
+|---|---|---|
+| `git_push` | `remote`, `branch`, `commits` int, `files` string[] (max 20) | `git.push`, `pr.open` (card title says "Open pull request") |
+| `network` | `tool`, `url` (https), `domain`, `maxBytes` int | `net.fetch`, `shell.run` with `network:true` |
+| `install` | `manager` (`npm` \| `pip` \| `nuget`), `packages` `[{ name, version }]` (empty = from lockfile), `lockfileOnly` bool | `pkg.install` |
+| `server` | `command`, `port` int | `server.start` (W3 T-C) |
+| `delete` | `target` (`sandbox` \| `workspace` \| `host`) | `fs.delete`; the items are in `dryRun` (`count`, `items` max 50, `itemsTruncated`, `restore`), which is required for every delete |
+| `host_action` | `action` (`host.read` \| `host.exec`), `path` (absolute; the file for `host.read`, the `cwd` for `host.exec`), `command` (the exact command for `host.exec`, `null` for `host.read`) | `host.read`, `host.exec` |
+| `send_message` | `channel` (`email`), `to` string[], `subject`, `body` (exact text sent) | `mail.send` |
+| `calendar_event` | `title`, `start`, `end`, `attendees` string[] | `calendar.add` |
+| `mode_upgrade` | `from`, `to` (mode enum), `reason` | router asked for a higher mode |
+| `handoff` | `service`, `deepLink`, `summary`, `fields` `[{ label, value }]`, `mustDoByUser` string[] | `handoff.prepare` (A3) |
+| `browser_submit` | `pageId`, `url`, `action` (`submit` \| `send` \| `post` \| `checkout`), `summary`, `fields` `[{ label, value }]` (what will be sent) | `browser.act` with `submit:true` (A2, `tap`) |
+
+The delete tool is `fs.delete` (tools contract, `tools-sandbox.md`). Its args are `paths`, `dryRun`, `confirmCount`; there is no `path` or `recursive` arg (a folder in `paths` means its whole tree, which is why folders always need `tap_count`).
+
 ### PIN lockout
 
 Three wrong PINs (422 `pin_invalid`) lock every `pin` and `pin_second_device` approval for that user for 15 minutes. Each further lockout doubles the time (15, 30, 60 ... minutes, at most 24 hours), so guessing gets slower every time rather than giving a fresh three tries every 15 minutes. While locked, the decision route returns 429 `rate_limited` with `Retry-After`, pending PIN approvals expire normally, and the lockout is audited (`kind: approval`). The failure counter and the escalation reset only after a correct PIN.
