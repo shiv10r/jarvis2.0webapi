@@ -19,7 +19,8 @@ public static class HttpHardening
                 h["X-Content-Type-Options"] = "nosniff";
                 h["X-Frame-Options"] = "DENY";
                 h["Referrer-Policy"] = "no-referrer";
-                h["Content-Security-Policy"] = "default-src 'none'; frame-ancestors 'none'";
+                // The preview page (what Jarvis built) sets its own, looser policy on purpose; every other route keeps the strict one.
+                if (!ctx.Request.Path.StartsWithSegments("/preview")) h["Content-Security-Policy"] = "default-src 'none'; frame-ancestors 'none'";
                 h["Permissions-Policy"] = "camera=(), microphone=(), geolocation=()";
                 if (ctx.Request.Path.StartsWithSegments("/api")) h["Cache-Control"] = "no-store"; // runs and approvals are never cached
                 var secure = ctx.Request.IsHttps || string.Equals(ctx.Request.Headers["X-Forwarded-Proto"], "https", StringComparison.OrdinalIgnoreCase);

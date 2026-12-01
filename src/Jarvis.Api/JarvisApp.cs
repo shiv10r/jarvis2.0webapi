@@ -51,7 +51,7 @@ public static class JarvisApp
         // Groq and Gemini are used only when their key variables exist (names GROQ_API_KEY and GEMINI_API_KEY; values are read when a request is made, never stored or logged).
         // With no key the offline brain answers, so a fresh checkout works end to end without any key.
         builder.Services.AddSingleton<Jarvis.Providers.ILlmProvider>(sp => Jarvis.Providers.Live.ProviderRegistry.Build(
-            name => builder.Configuration[name], sp.GetRequiredService<System.Net.Http.HttpClient>(), new Jarvis.AgentLoop.OfflineProvider(),
+            name => builder.Configuration[name], sp.GetRequiredService<System.Net.Http.HttpClient>(), new Jarvis.AgentLoop.OfflineProvider(modelsConfigured: Jarvis.Providers.Live.ProviderRegistry.Configured(name => builder.Configuration[name]).Count > 0),
             new Jarvis.Providers.ProviderRouterOptions { OnFailure = m => sp.GetRequiredService<ILoggerFactory>().CreateLogger("Jarvis.Providers").LogWarning("model provider failed, falling back: {Reason}", m) }));
         builder.Services.AddSingleton<AgentRunDriver>();
         // Jarvis:Driver=stub keeps the status-only walk (contract tests); the default is the real agent loop.
@@ -70,6 +70,7 @@ public static class JarvisApp
         app.UseCors();
         app.UseIdempotency();
         app.MapHealthEndpoints();
+        app.MapPreviewEndpoints();
         app.MapMeEndpoints();
         app.MapRunEndpoints();
         app.MapRunControlEndpoints();

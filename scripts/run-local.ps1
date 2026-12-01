@@ -1,4 +1,5 @@
-# Starts Jarvis on your computer: the API and the web app, each in its own window.
+# Starts Jarvis on your computer: the API and the web app, hidden (no windows pile up). Logs: run-local.log (API) and run-local-web.log (web) in the API repo.
+# Stop them with scripts\stop-local.ps1. Add -Visible to watch them in their own windows.
 #   powershell -ExecutionPolicy Bypass -File scripts\run-local.ps1
 # Keys: put them in a file named .env in the API repo (it is ignored by git), one per line, for example
 #   GROQ_API_KEY=your-key
@@ -9,7 +10,8 @@ param(
     [int]$ApiPort = 5080,
     [int]$WebPort = 5173,
     [string]$WebRepo = "",
-    [string]$EnvFile = ""
+    [string]$EnvFile = "",
+    [switch]$Visible
 )
 
 $ErrorActionPreference = "Stop"
@@ -34,13 +36,23 @@ if (Test-Path $envFile) {
 
 $origin = "http://localhost:$WebPort"
 $apiCmd = "$loadLines`$env:Jarvis__WorkspaceRoot='$Workspace'; `$env:Jarvis__AllowedOrigins='$origin'; Set-Location '$apiRepo'; dotnet run --project src/Jarvis.Api --urls http://localhost:$ApiPort 2>&1 | Tee-Object -FilePath '$apiRepo\run-local.log'"
-$webCmd = "`$env:VITE_API_URL='http://localhost:$ApiPort'; Set-Location '$WebRepo'; npx vite --port $WebPort --strictPort --open"
+$webCmd = "`$env:VITE_API_URL='http://localhost:$ApiPort'; Set-Location '$WebRepo'; npx vite --port $WebPort --strictPort --open *> '$apiRepoun-local-web.log'"
 
 # -EncodedCommand carries the command as Base64, so quotes and spaces in it can never be split or lost on the way (a plain -Command string was).
 function Start-Window([string]$command) {
     $encoded = [Convert]::ToBase64String([Text.Encoding]::Unicode.GetBytes($command))
-    Start-Process powershell -ArgumentList "-NoExit", "-EncodedCommand", $encoded
+    if ($Visible) { Start-Process powershell -ArgumentList "-NoExit", "-EncodedCommand", $encoded }
+    else { Start-Process powershell -WindowStyle Hidden -ArgumentList "-NoProfile", "-EncodedCommand", $encoded }
 }
+
+# One copy at a time: anything already listening on these two ports is an old Jarvis of ours; stop it first.
+foreach ($port in $ApiPort, $WebPort) {
+    Get-NetTCPConnection -LocalPort $port -State Listen -ErrorAction SilentlyContinue | ForEach-Object {
+        $p = Get-Process -Id $_.OwningProcess -ErrorAction SilentlyContinue
+        if ($p) { Stop-Process -Id $p.Id -Force }
+    }
+}
+Start-Sleep -Seconds 1
 Start-Window $apiCmd
 Start-Window $webCmd
 

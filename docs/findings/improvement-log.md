@@ -1,0 +1,47 @@
+# Improvement log (newest first)
+
+## Round 3 · 2026-12-01 · all five tasks, with pauses between them · 19 of 20 checks passed
+
+**Result:** dashboard, todo, memory, list and chat all pass. The one failing check was too strict (a fresh dashboard shows one button, not two); the rule is now "at least one control" and the button is clicked and shown to work.
+
+| What was checked | Result |
+|---|---|
+| Dashboard: real files, page loads with no script errors, "New Form" button opens a builder | pass |
+| Todo: add "buy milk", reload, still there | pass |
+| Memory: "add dark mode to the same app" edits the same folder, no new approval | pass (0 approvals) |
+| New files need no approval card | pass |
+| Plain chat and workspace question | pass, spoken text short, no code read aloud |
+
+## Round 2 · 2026-12-01 · after the first fixes · 3 failures of 20
+
+| # | What broke | Why | Fix |
+|---|---|---|---|
+| 1 | Todo/dashboard looked blank to the test | The test demanded 40+ characters on screen; the real pages were fine (a title and an Add button) | The test now uses the page: type a task, click Add, reload, check it is remembered |
+| 2 | A page crashed with `does not provide an export named 'default'` | The model wrote `import App from './app.js'` but app.js had no default export | Prompt: index.html holds only the root div and one module script; app.js does everything, no imports between its own files |
+| 3 | One task answered with an empty reply and counted as success | The model returned nothing (free-tier limit) and the loop called that "done" | An empty answer is now a clear failure: "The model returned no answer. Please try again in a moment" |
+| 4 | The model said it had created the todo app but wrote no files | A failed `fs.list` on a folder that did not exist yet confused it, then it claimed success | `fs.list` on a missing folder now says "that is fine, fs.write creates it"; prompt: never claim a write that did not succeed |
+
+## Owner feedback · 2026-12-01 (not test failures, real use)
+
+| Owner said | Cause | Fix |
+|---|---|---|
+| "Why did it ask for approval to create a React app? It should just create it and show me." | Every fs.write was an approval (tier T2) | A NEW file inside the workspace needs no approval (30 per run); so does editing a file Jarvis made earlier in the same conversation. Overwriting anything else, and every other tool, still asks |
+| "I could not see the preview" | The screen had no way to open what was built | "Your app is ready" button for each built page (opens `/preview/...`, local only) |
+| "It forgot the dashboard we were talking about in the same chat" | The remembered answer was only the short text; it did not say which files were built | The remembered answer now lists the files written that turn, and the prompt says to list and read them and change them, not start over |
+| "Lots of command windows launched" | The launcher opened two visible windows on every start | The launcher runs hidden, writes `run-local.log` and `run-local-web.log`, stops any old copy first, and `stop-local.ps1` stops it |
+
+## Round 1 · 2026-12-01 · first real tasks against the live free-tier model
+
+**Setup:** local API with `GROQ_API_KEY` and `GEMINI_API_KEY`, prompt `agent.system@3`, four tasks (dashboard, todo app, list workspace, plain chat). 7 checks failed out of 20.
+
+| # | What broke | Why | Fix | Status |
+|---|---|---|---|---|
+| 1 | "Create a React dashboard for forms" ended with `step_limit` and no files besides one index.html | The loop allowed only 6 steps; the model spent them on `fs.list`, `fs.read` and writing `index.html` twice | Step limit 6 to 14; prompt says write each file once, index.html then app.js, never read a file back | fixed, to re-test in round 2 |
+| 2 | The todo page showed a blank screen: `Minified React error #62` | The model wrote `style="..."` as a string inside an htm template; React rejects it | Prompt tells it to use className plus a `<style>` block, or `style=${{...}}` objects | fixed, to re-test |
+| 3 | Plain chat "Hi Jarvis" got "I'm running without a model key" | Not a missing key: Groq answered 429 (free-tier rate limit) and Gemini 503, so the offline brain answered, and its text wrongly blamed a missing key | (a) up to 3 Groq models in a row, each with its own free limit; (b) the fallback now says the models are busy or at their free limit, not "no key" | fixed, to re-test |
+| 4 | Earlier (before round 1): Jarvis never used the real model at all | Groq retired `llama-3.3-70b-versatile` and Gemini retired `gemini-2.0-flash`, both answered 404, and the failure was swallowed | Models are discovered from each provider's list; failures are logged with the reason; start-up logs which models are visible | fixed and tested live |
+| 5 | The model read code and file lists aloud | The spoken text was the whole answer with only the markup characters removed | `SpokenText.For`: code blocks, tables and long lists become "The details are on the screen"; long answers are cut at a sentence | fixed, unit tested |
+| 6 | Nothing the model built could be seen | No way to open generated files | Local-only `/preview/{path}` serves workspace files with its own CSP (scripts from itself and esm.sh, no calls to the API); 404 outside local mode | fixed, tested |
+| 7 | The natural voice never worked | Groq retired `playai-tts`; its replacement (Orpheus) is paid and needs terms accepted | Server voice is off by default; the browser picks its most natural voice (free); ElevenLabs free plan is optional | fixed; owner choice |
+
+**Lesson:** a silent fallback hides real failures. Every fallback now says why in the log.

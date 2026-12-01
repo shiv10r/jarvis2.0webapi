@@ -13,33 +13,38 @@ public sealed class ModelCatalog
 {
     private static readonly TimeSpan Fresh = TimeSpan.FromMinutes(30);
     private readonly Func<CancellationToken, Task<IReadOnlyList<string>>> _list;
-    private readonly Func<IReadOnlyList<string>, string?> _pick;
+    private readonly Func<IReadOnlyList<string>, IReadOnlyList<string>> _order;
     private readonly string? _pinned;
-    private string? _model;
+    private IReadOnlyList<string> _models = [];
     private DateTimeOffset _until = DateTimeOffset.MinValue;
 
-    public ModelCatalog(Func<CancellationToken, Task<IReadOnlyList<string>>> list, Func<IReadOnlyList<string>, string?> pick, string? pinned = null)
+    /// <param name="order">Best model first. A provider asks for the first, and a second provider object for the next one when the first is rate limited (each model has its own free limit).</param>
+    public ModelCatalog(Func<CancellationToken, Task<IReadOnlyList<string>>> list, Func<IReadOnlyList<string>, IReadOnlyList<string>> order, string? pinned = null)
     {
-        _list = list; _pick = pick; _pinned = string.IsNullOrWhiteSpace(pinned) ? null : pinned.Trim();
+        _list = list; _order = order; _pinned = string.IsNullOrWhiteSpace(pinned) ? null : pinned.Trim();
     }
 
-    public async Task<string?> GetAsync(CancellationToken ct)
+    public ModelCatalog(Func<CancellationToken, Task<IReadOnlyList<string>>> list, Func<IReadOnlyList<string>, string?> pick, string? pinned = null)
+        : this(list, ids => pick(ids) is { } m ? [m] : [], pinned) { }
+
+    public async Task<string?> GetAsync(CancellationToken ct, int rank = 0)
     {
-        if (_pinned is not null) return _pinned;
-        if (_model is not null && DateTimeOffset.UtcNow < _until) return _model;
-        try
+        if (_pinned is not null) return rank == 0 ? _pinned : null;
+        if (_models.Count == 0 || DateTimeOffset.UtcNow >= _until)
         {
-            var ids = await _list(ct);
-            var picked = _pick(ids);
-            if (picked is not null) { _model = picked; _until = DateTimeOffset.UtcNow + Fresh; }
-            return picked ?? _model;
+            try
+            {
+                var ordered = _order(await _list(ct));
+                if (ordered.Count > 0) { _models = ordered; _until = DateTimeOffset.UtcNow + Fresh; }
+            }
+            catch (OperationCanceledException) { throw; }
+            catch { /* keep the last good list, if any */ }
         }
-        catch (OperationCanceledException) { throw; }
-        catch { return _model; }
+        return rank < _models.Count ? _models[rank] : null;
     }
 
     public static ModelCatalog ForGroq(HttpClient http, Func<string?> key, string? pinned, string baseUrl = "https://api.groq.com/openai/v1") =>
-        new(ct => GroqIds(http, key, baseUrl, ct), ModelPicker.GroqChat, pinned);
+        new(ct => GroqIds(http, key, baseUrl, ct), ModelPicker.GroqChatRanked, pinned);
 
     public static ModelCatalog ForGroqSpeech(HttpClient http, Func<string?> key, string? pinned, string baseUrl = "https://api.groq.com/openai/v1") =>
         new(ct => GroqIds(http, key, baseUrl, ct), ModelPicker.GroqSpeech, pinned);
@@ -85,15 +90,24 @@ public static class ModelPicker
     private static readonly string[] GroqNotChat = ["whisper", "tts", "orpheus", "guard", "compound", "embed", "safeguard", "moderation", "playai"];
     private static readonly string[] GroqPreferred = ["openai/gpt-oss-120b", "openai/gpt-oss-20b"];
 
-    public static string? GroqChat(IReadOnlyList<string> ids)
+    public static string? GroqChat(IReadOnlyList<string> ids) => GroqChatRanked(ids).FirstOrDefault();
+
+    /// <summary>Chat models, best first, at most four. Each Groq model has its own free-tier limit, so the next one is the fallback when the first is rate limited.</summary>
+    public static IReadOnlyList<string> GroqChatRanked(IReadOnlyList<string> ids)
     {
         var chat = ids.Where(i => !GroqNotChat.Any(w => i.Contains(w, StringComparison.OrdinalIgnoreCase))).ToList();
-        foreach (var want in GroqPreferred) if (chat.Contains(want, StringComparer.OrdinalIgnoreCase)) return chat.First(c => c.Equals(want, StringComparison.OrdinalIgnoreCase));
-        return chat.FirstOrDefault(i => Regex.IsMatch(i, "llama-3\\.[13]-70b", RegexOptions.IgnoreCase | RegexOptions.NonBacktracking))
-            ?? chat.FirstOrDefault(i => i.Contains("llama-4", StringComparison.OrdinalIgnoreCase))
-            ?? chat.FirstOrDefault(i => i.Contains("qwen", StringComparison.OrdinalIgnoreCase))
-            ?? chat.FirstOrDefault(i => i.Contains("llama", StringComparison.OrdinalIgnoreCase))
-            ?? chat.OrderBy(i => i, StringComparer.Ordinal).FirstOrDefault();
+        var ranked = new List<string>();
+        foreach (var want in GroqPreferred) if (chat.FirstOrDefault(c => c.Equals(want, StringComparison.OrdinalIgnoreCase)) is { } hit) ranked.Add(hit);
+        foreach (var rule in new Func<string, bool>[]
+        {
+            i => Regex.IsMatch(i, "llama-3\\.[13]-70b", RegexOptions.IgnoreCase | RegexOptions.NonBacktracking),
+            i => i.Contains("llama-4", StringComparison.OrdinalIgnoreCase),
+            i => i.Contains("qwen", StringComparison.OrdinalIgnoreCase),
+            i => i.Contains("llama", StringComparison.OrdinalIgnoreCase),
+        })
+            ranked.AddRange(chat.Where(rule).Where(i => !ranked.Contains(i)));
+        ranked.AddRange(chat.OrderBy(i => i, StringComparer.Ordinal).Where(i => !ranked.Contains(i)));
+        return ranked.Take(4).ToList();
     }
 
     public static string? GroqSpeech(IReadOnlyList<string> ids) =>

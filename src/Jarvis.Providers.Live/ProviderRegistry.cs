@@ -12,7 +12,12 @@ public static class ProviderRegistry
     public static ILlmProvider Build(Func<string, string?> env, HttpClient http, ILlmProvider fallback, ProviderRouterOptions? options = null)
     {
         var chain = new List<ILlmProvider>();
-        if (!string.IsNullOrWhiteSpace(env(GroqKeyName))) chain.Add(new GroqProvider(http, () => env(GroqKeyName), catalog: ModelCatalog.ForGroq(http, () => env(GroqKeyName), env("Jarvis:GroqModel"))));
+        if (!string.IsNullOrWhiteSpace(env(GroqKeyName)))
+        {
+            // Several Groq models in a row: every model has its own free-tier limit, so when the best one is rate limited the next one answers.
+            var catalog = ModelCatalog.ForGroq(http, () => env(GroqKeyName), env("Jarvis:GroqModel"));
+            for (var rank = 0; rank < 3; rank++) chain.Add(new GroqProvider(http, () => env(GroqKeyName), catalog: catalog, rank: rank));
+        }
         if (!string.IsNullOrWhiteSpace(env(GeminiKeyName))) chain.Add(new GeminiProvider(http, () => env(GeminiKeyName), catalog: ModelCatalog.ForGemini(http, () => env(GeminiKeyName), env("Jarvis:GeminiModel"))));
         if (chain.Count == 0) return fallback;
         chain.Add(fallback); // when every live provider fails, the offline brain still answers

@@ -9,9 +9,9 @@ namespace Jarvis.Providers.Live;
 /// Groq through its OpenAI-compatible chat completions endpoint, streamed. The HttpClient is injected and the key comes from a function,
 /// so tests never touch the network. The key goes only into the Authorization header; it is never logged, put in a URL or in a message.
 /// </summary>
-public sealed class GroqProvider(HttpClient http, Func<string?> apiKey, string model = "llama-3.3-70b-versatile", string baseUrl = "https://api.groq.com/openai/v1", ModelCatalog? catalog = null) : ILlmProvider
+public sealed class GroqProvider(HttpClient http, Func<string?> apiKey, string model = "llama-3.3-70b-versatile", string baseUrl = "https://api.groq.com/openai/v1", ModelCatalog? catalog = null, int rank = 0) : ILlmProvider
 {
-    public string Name => "groq";
+    public string Name => rank == 0 ? "groq" : $"groq-{rank + 1}"; // the nth best Groq model, so each has its own circuit breaker
     public override string ToString() => "groq"; // never prints configuration
 
     public async IAsyncEnumerable<ProviderChunk> StreamAsync(ProviderRequest request, [EnumeratorCancellation] CancellationToken ct)
@@ -19,7 +19,9 @@ public sealed class GroqProvider(HttpClient http, Func<string?> apiKey, string m
         var key = apiKey();
         if (string.IsNullOrWhiteSpace(key)) throw new ProviderException(HttpFailures.AuthFailed, "groq has no API key", failover: true);
 
-        var useModel = request.Model ?? (catalog is null ? null : await catalog.GetAsync(ct)) ?? model; // the live list wins over the built-in name, which may be retired
+        var picked = catalog is null ? null : await catalog.GetAsync(ct, rank);
+        if (rank > 0 && picked is null) throw new ProviderException(ErrorCodes.ProviderUnavailable, "groq has no further model to try", failover: true);
+        var useModel = request.Model ?? picked ?? model; // the live list wins over the built-in name, which may be retired
         using var msg = new HttpRequestMessage(HttpMethod.Post, baseUrl.TrimEnd('/') + "/chat/completions") { Content = new StringContent(Body(request, useModel), Encoding.UTF8, "application/json") };
         msg.Headers.TryAddWithoutValidation("Authorization", "Bearer " + key);
 
