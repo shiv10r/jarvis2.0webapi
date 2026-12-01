@@ -2,6 +2,12 @@
 
 Newest first. Format and rules: [README.md](README.md).
 
+## D-068 · 2026-12-01 · Owner lifts the merge hold: merge to devlop01 and main once CI is done
+- **Decided by:** owner (messages: "u have the access git commit push merge fix deploy once cicd done as long as its recommended and safe" and "on the main also")
+- **What:** D-065 (hold all merges) is lifted for the final W5 milestone. Under rule 4 Claude opens one PR per repo into `devlop01`, merges it when the code review is clean, the security review is clean and CI is green, then does the same from `devlop01` into `main`. **Deploy is still not delegated** by `CLAUDE.md` (rule 4 "Deploy is not covered", rule 15 "Never delegated"): the owner must edit those lines and create the hosting accounts and secrets themselves.
+- **Security gate for `code.test` (D-067):** three reviewer passes. Pass 3 found no Critical or High; its three Medium findings were fixed in 901c82e and covered by tests (plan hash guard `plan_changed`, refuse to run without a Windows job object, whitespace-aligned output trim, `.npmrc` in the plan) but were not re-reviewed by a fourth pass. The tool is T3, owner mode, desktop, off by default.
+- **Applied in:** PRs from `feature/jv-w5-release` (API) and `feature/jv-w5-needs-ok-banner` (web).
+
 ## D-067 · 2026-12-01 · code.test (run the project's tests) is T3, off by default
 - **Decided by:** orchestrator (rule 15 default), after the security-reviewer gate found 1 High and 3 Medium on the first version (T2, always on).
 - **What:** `code.test` runs only three fixed commands (`dotnet test`, `npm test`, `node --test`). It is tier T3 (Owner mode, PIN, desktop only, per `docs/contracts/approvals-policy.md`) and is registered only when `Jarvis:EnableCodeTools` is true (default false, so a hosted deploy never has it). Output is redacted before it reaches the run log or a model provider. A Windows Job Object kills every child on every path. The approval card shows the folder, the real command and the project's `pretest/test/posttest` scripts or test projects, plus a fixed "not a sandbox" warning.
