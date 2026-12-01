@@ -17,7 +17,7 @@ public static class HttpHardening
             {
                 var h = ctx.Response.Headers;
                 h["X-Content-Type-Options"] = "nosniff";
-                h["X-Frame-Options"] = "DENY";
+                if (!ctx.Request.Path.StartsWithSegments("/preview")) h["X-Frame-Options"] = "DENY"; // the preview page is framed by the web app (its own CSP names who may)
                 h["Referrer-Policy"] = "no-referrer";
                 // The preview page (what Jarvis built) sets its own, looser policy on purpose; every other route keeps the strict one.
                 if (!ctx.Request.Path.StartsWithSegments("/preview")) h["Content-Security-Policy"] = "default-src 'none'; frame-ancestors 'none'";

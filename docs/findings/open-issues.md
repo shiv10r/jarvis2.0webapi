@@ -3,6 +3,8 @@
 Updated after every test round. Remove a line when it is fixed and tested.
 
 - [ ] Web research: search works live (Bing News RSS, real headlines with sources). `web.read` of full article pages often fails (news sites block bots or need scripts); the security review of the web tools is pending.
+- [ ] The end-to-end replay of the owner's sessions (`scripts/ui-replay.mjs`) has not passed yet: the free model quota ran out during the last run. Re-run it when the quota is back.
+- [ ] Files from an earlier conversation still ask before being overwritten (two approval cards for "get me react dashboard").
 - [ ] UI polish: the built apps and the Jarvis screens are functional but plain. Next, now that the functions pass.
 - [ ] The free tiers rate-limit when many requests come quickly; Jarvis falls back across 3 Groq models and Gemini, then says "busy" honestly. A retry-with-wait on 429 is not built.
 - [ ] Natural server voice stays off (paid); the browser's most natural voice is used. Open Jarvis in Microsoft Edge.

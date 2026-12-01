@@ -23,6 +23,9 @@ public static class PreviewEndpoints
     private const string Csp = "sandbox allow-scripts allow-same-origin; default-src 'none'; script-src 'self' 'unsafe-inline' https://esm.sh; " +
         "style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; connect-src https://esm.sh; base-uri 'none'; form-action 'none'";
 
+    /// <summary>Who may show a built page in a frame: only the web app's own origins (Jarvis:AllowedOrigins, or the local dev ones).</summary>
+    private static string FrameAncestors(IConfiguration config) => "frame-ancestors " + string.Join(' ', JarvisApp.AllowedOrigins(config));
+
     public static void MapPreviewEndpoints(this WebApplication app)
     {
         app.MapGet("/preview/{**path}", (HttpContext ctx, string? path, Workspace ws, IConfiguration config) =>
@@ -36,7 +39,7 @@ public static class PreviewEndpoints
             var info = new FileInfo(full);
             if (info.Length > MaxBytes) return Results.StatusCode(413);
 
-            ctx.Response.Headers["Content-Security-Policy"] = Csp;
+            ctx.Response.Headers["Content-Security-Policy"] = Csp + "; " + FrameAncestors(config);
             ctx.Response.Headers["X-Content-Type-Options"] = "nosniff";
             ctx.Response.Headers["Referrer-Policy"] = "no-referrer";
             ctx.Response.Headers["Cache-Control"] = "no-store";

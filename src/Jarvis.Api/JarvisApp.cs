@@ -84,6 +84,7 @@ public static class JarvisApp
         app.MapVoiceEndpoints();
         app.MapSpeakEndpoints();
         app.MapFeedbackEndpoints();
+        app.MapWorkspaceEndpoints();
         app.MapHub<AgentHub>("/hubs/agent");
         return app;
     }

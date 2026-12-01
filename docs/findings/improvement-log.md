@@ -1,5 +1,22 @@
 # Improvement log (newest first)
 
+## Round 6 · 2026-12-02 · the owner wanted an end-to-end product, like a real project in VS Code
+
+**Owner's words:** "nothing is visible, no button, the other tabs are frozen, I just see files with a green mark, I can't see the code, not like a real project in VS Code. Why did you not test it, I told you to use Playwright?"
+
+**Honest answer:** I did run Playwright, but on prompts I wrote myself, in a fresh chat and a clean folder. The owner's real use is different (loose requests like "get me react dashboard", files that already exist, then "I can't see the file"). My tests passed while the real use failed. Rule from now on: **the end-to-end test replays the owner's own sessions** (`scripts/ui-replay.mjs`), and a feature is not done until that replay passes.
+
+| What the owner saw | Cause | Fix |
+|---|---|---|
+| The model said "open index.html in the left-hand file list, use the toolbar Preview button" | It invented an editor; the person is in a web page | Prompt: never mention toolbars, file panels or an IDE; say the green Open button opens the app and the Project button shows files and code |
+| No Open button | The run only rewrote app.js and README.md; the button needed a written .html file | A written script or stylesheet now offers the page in its folder |
+| Only file names with green ticks, no code | There was no way to see files or code | New **Project page**: file tree on the left, numbered code in the middle, the running app on the right (tabs on a phone); a "See the files and code" button after every build; read-only API `GET /api/v1/workspace/files` and `/file` through the same path jail as the tools (tested: secrets, hidden folders, escapes, binary, big files) |
+| Code, Build, Owner tabs did nothing | Those modes are not built | Removed from the header until they exist |
+| Replay found: Project page stuck empty with Refresh disabled | My bug: the run screen announced "files changed" on every re-render, so the Project page restarted loading forever | Told once per run through a ref; a stale load can no longer cancel the newest one; tested |
+| Replay stopped: "The model is not available right now" | The free model quota ran out after many test runs today; the screen said so plainly with Retry | Not a code bug. Tests are spaced out; the replay is re-run when the quota is back |
+
+**Still open:** overwriting a file made in an earlier conversation still asks for approval (the replay showed two approval cards for "get me react dashboard" because an index.html from a previous chat existed).
+
 ## Round 5 · 2026-12-02 · owner opened a built app: blank page
 
 | What broke | Why | Fix | Status |
