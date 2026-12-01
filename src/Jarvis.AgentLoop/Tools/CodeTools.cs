@@ -18,7 +18,8 @@ public static class CodeTools
     public const int MaxOutputChars = 6_000;
     public static readonly TimeSpan DefaultTimeout = TimeSpan.FromSeconds(120);
 
-    public static IReadOnlyList<IAgentTool> Create(Workspace ws, TimeSpan? timeout = null) => [new CodeTest(ws, timeout ?? DefaultTimeout)];
+    /// <param name="guard">When given (the API always gives one), a run starts only if the project files still match the plan the person approved.</param>
+    public static IReadOnlyList<IAgentTool> Create(Workspace ws, TimeSpan? timeout = null, PlanGuard? guard = null) => [new CodeTest(ws, timeout ?? DefaultTimeout, guard)];
 
     // The fixed argument lists. On Windows npm is a .cmd file, so it goes through cmd.exe with fixed words only.
     private static readonly Dictionary<string, string[]> Commands = new(StringComparer.Ordinal)
@@ -36,7 +37,7 @@ public static class CodeTools
         "DOTNET_ROOT", "DOTNET_CLI_HOME", "NUGET_PACKAGES", "npm_config_cache",
     ];
 
-    private sealed class CodeTest(Workspace ws, TimeSpan timeout) : IAgentTool
+    private sealed class CodeTest(Workspace ws, TimeSpan timeout, PlanGuard? guard) : IAgentTool
     {
         public ToolSpec Spec { get; } = new("code.test",
             "Run the project's tests: kind is dotnet_test, npm_test or node_test; path is an optional folder inside the workspace. Not a sandbox: the project's own test scripts run on the owner's computer. Needs the owner's PIN every time.",
@@ -57,6 +58,11 @@ public static class CodeTools
                 if (!Directory.Exists(full)) return new(false, "not_a_directory");
                 dir = full;
             }
+
+            // The files the person was shown must still be the files that run (an edit after the approval, a new .npmrc, a changed script).
+            if (guard is not null && !guard.Matches(args.GetRawText(), CodePlan.Hash(ws, args.GetRawText()))) return new(false, "plan_changed");
+
+            if (!OperatingSystem.IsWindows()) return new(false, "isolation_failed"); // nothing is started where a run cannot be contained
 
             var psi = new ProcessStartInfo(argv[0])
             {
@@ -84,7 +90,8 @@ public static class CodeTools
             try { proc.Start(); }
             catch (Win32Exception) { return new(false, "command_not_found"); }
             var jailed = job is not null && job.Add(proc);
-            if (OperatingSystem.IsWindows() && !jailed) { Kill(proc); return new(false, "isolation_failed"); } // no job object, no run: fail closed
+            // No job object, no run: fail closed. Only Windows has one here; on Linux and macOS a detached child could outlive the run, so the tool refuses until real containment (cgroups or a container) exists.
+            if (!jailed) { Kill(proc); return new(false, "isolation_failed"); }
             try
             {
             proc.StandardInput.Close(); // a test that waits for a keypress ends at once instead of hanging
@@ -109,7 +116,7 @@ public static class CodeTools
             var ok = proc.ExitCode == 0;
             return new(ok, $"exit {proc.ExitCode}\n{output.Redacted()}");
             }
-            finally { Kill(proc); } // every way out of here ends the process tree, also where there is no job object
+            finally { Kill(proc); } // belt and braces: the job object ending on dispose is what reaches detached grandchildren (Windows only, which is why other systems refuse to run)
         }
 
         private static string? Str(JsonElement args, string name) =>
@@ -138,7 +145,15 @@ public static class CodeTools
             lock (gate)
             {
                 sb.Append(buf, 0, n);
-                if (sb.Length > max * 2) sb.Remove(0, sb.Length - max);
+                if (sb.Length > max * 2)
+                {
+                    sb.Remove(0, sb.Length - max);
+                    // The cut may sit inside "label=value" or inside a key: drop everything up to the next whitespace so a half secret never stays.
+                    var window = Math.Min(sb.Length, 2048);
+                    var stop = 0;
+                    while (stop < window && !char.IsWhiteSpace(sb[stop])) stop++;
+                    sb.Remove(0, Math.Min(sb.Length, stop < window ? stop + 1 : window));
+                }
             }
         }
         /// <summary>Masks secrets in the WHOLE buffer first, then takes the last N characters (a secret cut at the edge can no longer slip through).</summary>

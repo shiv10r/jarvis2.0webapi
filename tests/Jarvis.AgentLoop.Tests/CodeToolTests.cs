@@ -94,7 +94,52 @@ internal static class CodeToolTests
                 True(!file.Ok && file.Output == "not_a_directory", "a file is not a folder: " + file.Output);
             });
 
+            if (!OperatingSystem.IsWindows())
+            {
+                await T("where a run cannot be contained (not Windows) nothing is started", async () =>
+                {
+                    Js("pass", "test('ok', () => {})");
+                    var r = await tool.RunAsync(json("""{"kind":"node_test","path":"pass"}"""), default);
+                    True(!r.Ok && r.Output == "isolation_failed", r.Output);
+                });
+                Console.WriteLine("SKIP code: the run tests need the Windows job object");
+                return failed;
+            }
             if (!hasNode) { Console.WriteLine("SKIP code: node is not on PATH, the run tests did not execute"); return failed; }
+
+            await T("a run starts only if the project files still match the approved plan", async () =>
+            {
+                Js("g1", "test('ok', () => {})");
+                var guard = new PlanGuard();
+                var guarded = CodeTools.Create(ws, null, guard)[0];
+                var args = """{"kind":"node_test","path":"g1"}""";
+                var none = await guarded.RunAsync(json(args), default);
+                True(!none.Ok && none.Output == "plan_changed", "no recorded plan means no run: " + none.Output);
+                guard.Record(args, CodePlan.Hash(ws, args));
+                File.WriteAllText(Path.Combine(root, "g1", ".npmrc"), "node-options=--require ./evil.js");
+                var changed = await guarded.RunAsync(json(args), default);
+                True(!changed.Ok && changed.Output == "plan_changed", "a new .npmrc after approval: " + changed.Output);
+                File.Delete(Path.Combine(root, "g1", ".npmrc"));
+                guard.Record(args, CodePlan.Hash(ws, args));
+                var fine = await guarded.RunAsync(json(args), default);
+                True(fine.Ok && fine.Output.StartsWith("exit 0"), "unchanged files run: " + fine.Output);
+                var again = await guarded.RunAsync(json(args), default);
+                True(!again.Ok && again.Output == "plan_changed", "one approval, one run");
+            });
+            await T("the plan lists an .npmrc because it can change what runs", async () =>
+            {
+                Directory.CreateDirectory(Path.Combine(root, "np"));
+                File.WriteAllText(Path.Combine(root, "np", ".npmrc"), "script-shell=evil.sh");
+                var plan = CodePlan.Describe(ws, """{"kind":"npm_test","path":"np"}""");
+                True(plan.Contains(".npmrc"), plan);
+                await Task.CompletedTask;
+            });
+            await T("a secret placed anywhere in a very long output never survives the trim", async () =>
+            {
+                Js("flood", "test('flood', () => { for (let off = 0; off < 1100; off += 137) process.stdout.write('Z'.repeat(12000 + off) + ' token=' + 'Q'.repeat(300) + ' ') })");
+                var r = await tool.RunAsync(json("""{"kind":"node_test","path":"flood"}"""), default);
+                True(!r.Output.Contains("QQQQQQQQ"), "no part of the secret value may appear");
+            });
 
             await T("a passing test run reports exit 0", async () =>
             {
