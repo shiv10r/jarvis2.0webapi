@@ -2,6 +2,13 @@
 
 Newest first. Format and rules: [README.md](README.md).
 
+## D-066 · 2026-12-01 · W5 polish on `feature/jv-w5-needs-ok-banner` (no PR, rule 15 defaults)
+- **Decided by:** orchestrator (recommended defaults, rule 15)
+- **What:** (1) A "Jarvis needs your OK" banner shows on History and Settings when an approval waits, so an approval is never hidden behind another page. (2) History and Settings switches became one styled `PageNav` (the screenshot gallery showed grey browser buttons). (3) Audit rows with decision `require_approval` (the policy outcome in `docs/contracts/approvals-policy.md`) read as "Asked about ..." and match the Asked filter; before they read "Recorded". (4) An approve must name the approval it was meant for (`forApprovalId` is required for approve). (5) The pairing code disappears when it expires. (6) Screenshot galleries: `scripts/gallery-w5.mjs` (History, Audit, Settings, Runners) and `scripts/gallery-approval.mjs` (tap, voice, count, PIN), mocked, no network.
+- **Why:** Found by looking at real screenshots and by reading the contract; each has a test. Web: 132 vitest, 284 node, build and limits clean.
+- **Applied in:** jarvisv2.0webapp branch `feature/jv-w5-needs-ok-banner` (pushed, not merged; merges wait for the owner, D-065).
+- **Open:** nothing checked on a real iPhone or Android yet; the mode pills are cut off at 360 px (a scroll strip, as before).
+
 ## D-065 · 2026-11-30 · No merges until the end: code and test only
 - **Decided by:** owner (message: pause every merge until the end; now only coding and testing)
 - **What:** From now on no PR is opened or merged. Work stays on feature branches, pushed, with tests and reviews run as before. All merges (milestone PRs to `devlop01`, release to `main`) happen once at the end. This replaces the per-milestone merging of D-062 and D-064 for now.
