@@ -90,6 +90,13 @@ Numbers come from the test suites and `evals/agent` on branch `feature/jv-w3-eva
 - **Guardrails added:** per-caller rate limits, signed single-use grants verified before a tool runs, device secrets, per-owner PIN lockout, security headers, a request log that never prints the login token.
 - **Not yet:** a live-model eval, LLM-as-judge scoring, prompt A/B (no prompt registry yet), eval of the real sandbox.
 
+
+### 4 (again). Guardrails for running code (built, off by default)
+- **Where in code:** `src/Jarvis.AgentLoop/Tools/CodeTools.cs` (the `code.test` tool), `CodePlan.cs` (what the approval card shows), `OutputRedactor.cs` (secret masking), `KillOnCloseJob.cs` (Windows job object), tests `tests/Jarvis.AgentLoop.Tests/CodeToolTests.cs`.
+- **Measured:** 12 tests pass: only 3 fixed commands (a shell string is refused), folder jailed, a test process cannot see `GROQ_API_KEY` or the owner token, a hung run is killed at the limit, output of 300,000 characters is cut to the last 6,000, stopping the run ends it as cancelled, a background child the test started dies with the run, secrets in output are masked. The first security review found 1 High and 3 Medium; all four were fixed and logged (D-067).
+- **How it is gated:** tier T3 (PIN, desktop only), registered only when `Jarvis:EnableCodeTools` is true, approval card shows the folder, the exact command and the project's own `pretest/test/posttest` scripts.
+- **Honest limit:** not a sandbox; a project's own scripts run with the owner's rights. A re-check that `package.json` did not change between approval and run is not built, and a detached grandchild can survive a timeout on Linux. Real isolation waits for the Docker switch.
+
 ### 5. End-to-end LLM application (voice and persistence added)
 - **Speech to text:** `POST /api/v1/voice/transcribe` (Groq Whisper, 2 MB cap, owner token, filler filter); the web app records and uploads where the browser has no speech recognition. Real-browser check with a fake microphone passes (4/4). Not measured: transcription quality and latency (need `GROQ_API_KEY`).
 - **Persistence:** finished runs survive a restart (`Jarvis:DataDir`, one JSON file per run); proven by restarting the live API.
