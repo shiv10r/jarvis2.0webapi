@@ -39,6 +39,7 @@ Local mode (the default, `Jarvis__Environment` unset) accepts requests without a
 | `Jarvis__Environment` | `production` turns on real login | mock (open, local only) |
 | `Jarvis__OwnerToken`, `Jarvis__DemoToken` | login tokens | none (nobody can log in) |
 | `Jarvis__TrustedDevices` | `id:kind:secret;...` trusted devices | none |
+| `Jarvis__EnableCodeTools` | `true` adds the `code.test` tool (run `dotnet test`, `npm test` or `node --test`). Tier T3: Owner mode, PIN, desktop only. Not a sandbox. Never set it on a hosted server | off |
 | `Jarvis__OwnerPin` | PIN for the highest-risk approvals | off |
 | `Jarvis__AllowedOrigins` | the web app's address (CORS) | the local dev origin only |
 | `Jarvis__WorkspaceRoot` | the folder Jarvis may read and write | `/data/workspace` in the image |

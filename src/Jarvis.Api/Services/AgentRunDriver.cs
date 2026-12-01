@@ -20,9 +20,10 @@ public interface IRunDriver
 /// Runs the agent loop for a run and turns its typed events into the agent-events.md envelopes (stored, then pushed to the run's hub group).
 /// Approvals go through the secured ApprovalStore: the human decides with POST /api/v1/approvals/{id}/decision (nonce, proof, caller and device checks).
 /// </summary>
-public sealed partial class AgentRunDriver(RunStore store, IHubContext<AgentHub> hub, ILlmProvider provider, Workspace workspace, ApprovalStore approvals, AuditStore audit, ConversationStore memory, Mcp.McpToolSource mcp) : IRunDriver
+public sealed partial class AgentRunDriver(RunStore store, IHubContext<AgentHub> hub, ILlmProvider provider, Workspace workspace, ApprovalStore approvals, AuditStore audit, ConversationStore memory, Mcp.McpToolSource mcp, IConfiguration config) : IRunDriver
 {
     private readonly ConcurrentDictionary<string, CancellationTokenSource> _running = new();
+    private readonly PlanGuard _plans = new(); // what a test run looked like when the person approved it
     private readonly ConcurrentDictionary<string, ConcurrentDictionary<int, bool>> _pushed = new(); // event numbers already delivered to clients, per run
 
     public void Start(string runId, string? text)
@@ -48,7 +49,7 @@ public sealed partial class AgentRunDriver(RunStore store, IHubContext<AgentHub>
         IReadOnlyList<IAgentTool> tools = [];
         if (!store.IsDemoRun(runId))
         {
-            var builtIn = ReadOnlyTools.Create(workspace).Concat(WriteTools.Create(workspace)).ToList();
+            var builtIn = ReadOnlyTools.Create(workspace).Concat(WriteTools.Create(workspace)).Concat(config.GetValue("Jarvis:EnableCodeTools", false) && store.Get(runId)?.Mode == "owner" ? CodeTools.Create(workspace, guard: _plans) : []).ToList(); // running code: off unless the owner switches it on, and then only in Owner mode (which a desktop alone can start)
             IReadOnlyList<IAgentTool> outside = [];
             try { outside = await mcp.GetToolsAsync(cts.Token); }
             catch (OperationCanceledException) when (cts.IsCancellationRequested) { /* stopped while loading: the loop below ends the run as cancelled */ }
@@ -118,8 +119,9 @@ public sealed partial class AgentRunDriver(RunStore store, IHubContext<AgentHub>
 
     private async Task<bool> AskHumanAsync(string runId, ApprovalNeeded ask, CancellationToken ct)
     {
+        if (ask.Name == "code.test") _plans.Record(ask.ArgsJson, CodePlan.Hash(workspace, ask.ArgsJson)); // the same moment the card is built
         var rec = approvals.Create(runId, ask.CallId, ask.Tier, $"Allow {ask.Name}?", $"Jarvis wants to run {ask.Name}. Allow it?",
-            new Dictionary<string, object?> { ["tool"] = ask.Name, ["args"] = ask.ArgsJson }, TimeSpan.FromSeconds(120),
+            ApprovalPreview.Build(workspace, ask.Name, ask.ArgsJson), TimeSpan.FromSeconds(120),
             kind: ask.Tier == "T3" ? "pin" : "tap"); // the highest tier always needs the PIN, never just a tap
         Send(runId, "approval.requested", new ApprovalRequestedData(rec.Id, rec.CallId, rec.StepId, rec.Nonce, rec.Kind, rec.Tier, rec.Level,
             rec.Title, rec.Spoken, rec.Preview, rec.DryRun, rec.ExpiresAt, rec.AllowedDevices, rec.Remaining));
