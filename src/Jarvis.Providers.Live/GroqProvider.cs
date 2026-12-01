@@ -9,7 +9,7 @@ namespace Jarvis.Providers.Live;
 /// Groq through its OpenAI-compatible chat completions endpoint, streamed. The HttpClient is injected and the key comes from a function,
 /// so tests never touch the network. The key goes only into the Authorization header; it is never logged, put in a URL or in a message.
 /// </summary>
-public sealed class GroqProvider(HttpClient http, Func<string?> apiKey, string model = "llama-3.3-70b-versatile", string baseUrl = "https://api.groq.com/openai/v1") : ILlmProvider
+public sealed class GroqProvider(HttpClient http, Func<string?> apiKey, string model = "llama-3.3-70b-versatile", string baseUrl = "https://api.groq.com/openai/v1", ModelCatalog? catalog = null) : ILlmProvider
 {
     public string Name => "groq";
     public override string ToString() => "groq"; // never prints configuration
@@ -19,7 +19,7 @@ public sealed class GroqProvider(HttpClient http, Func<string?> apiKey, string m
         var key = apiKey();
         if (string.IsNullOrWhiteSpace(key)) throw new ProviderException(HttpFailures.AuthFailed, "groq has no API key", failover: true);
 
-        var useModel = request.Model ?? model;
+        var useModel = request.Model ?? (catalog is null ? null : await catalog.GetAsync(ct)) ?? model; // the live list wins over the built-in name, which may be retired
         using var msg = new HttpRequestMessage(HttpMethod.Post, baseUrl.TrimEnd('/') + "/chat/completions") { Content = new StringContent(Body(request, useModel), Encoding.UTF8, "application/json") };
         msg.Headers.TryAddWithoutValidation("Authorization", "Bearer " + key);
 

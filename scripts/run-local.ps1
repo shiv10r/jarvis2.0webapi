@@ -33,11 +33,16 @@ if (Test-Path $envFile) {
 }
 
 $origin = "http://localhost:$WebPort"
-$apiCmd = "$loadLines`$env:Jarvis__WorkspaceRoot='$Workspace'; `$env:Jarvis__AllowedOrigins='$origin'; Set-Location '$apiRepo'; dotnet run --project src/Jarvis.Api --urls http://localhost:$ApiPort"
+$apiCmd = "$loadLines`$env:Jarvis__WorkspaceRoot='$Workspace'; `$env:Jarvis__AllowedOrigins='$origin'; Set-Location '$apiRepo'; dotnet run --project src/Jarvis.Api --urls http://localhost:$ApiPort 2>&1 | Tee-Object -FilePath '$apiRepo\run-local.log'"
 $webCmd = "`$env:VITE_API_URL='http://localhost:$ApiPort'; Set-Location '$WebRepo'; npx vite --port $WebPort --strictPort --open"
 
-Start-Process powershell -ArgumentList "-NoExit", "-Command", $apiCmd
-Start-Process powershell -ArgumentList "-NoExit", "-Command", $webCmd
+# -EncodedCommand carries the command as Base64, so quotes and spaces in it can never be split or lost on the way (a plain -Command string was).
+function Start-Window([string]$command) {
+    $encoded = [Convert]::ToBase64String([Text.Encoding]::Unicode.GetBytes($command))
+    Start-Process powershell -ArgumentList "-NoExit", "-EncodedCommand", $encoded
+}
+Start-Window $apiCmd
+Start-Window $webCmd
 
 Write-Host "Jarvis is starting."
 Write-Host "  Web app : $origin"

@@ -8,6 +8,8 @@ public sealed class ProviderRouterOptions
     public int FailureThreshold { get; init; } = 3;
     public TimeSpan OpenDuration { get; init; } = TimeSpan.FromSeconds(30);
     public TimeProvider Clock { get; init; } = TimeProvider.System;
+    /// <summary>Told when a provider fails and the router moves on: provider name, error code and our own short message (never a key or a response body).</summary>
+    public Action<string>? OnFailure { get; init; }
 }
 
 /// <summary>
@@ -52,6 +54,7 @@ public sealed class ProviderRouter : ILlmProvider
             {
                 breaker.RecordFailure();
                 last = attempt.Error;
+                _options.OnFailure?.Invoke($"{provider.Name} failed ({last.Code}): {last.Message}");
                 if (!last.Failover) throw last;
                 failedOver = true;
                 continue;

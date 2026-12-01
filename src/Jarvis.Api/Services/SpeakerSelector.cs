@@ -28,7 +28,9 @@ public sealed class SpeakerSelector(IConfiguration config, HttpClient http)
         };
     }
 
-    private ISpeaker Groq() => new GroqSpeaker(http, () => config["GROQ_API_KEY"], config["Jarvis:GroqTtsModel"] ?? "playai-tts", config["Jarvis:GroqTtsVoice"] ?? "Fritz-PlayAI");
+    private ISpeaker Groq() => new GroqSpeaker(http, () => config["GROQ_API_KEY"], voice: config["Jarvis:GroqTtsVoice"],
+        catalog: _speechCatalog ??= Jarvis.Providers.Live.ModelCatalog.ForGroqSpeech(http, () => config["GROQ_API_KEY"], config["Jarvis:GroqTtsModel"]));
+    private Jarvis.Providers.Live.ModelCatalog? _speechCatalog;
 
     private ISpeaker Eleven() => new ElevenLabsSpeaker(http, () => config["ELEVENLABS_API_KEY"], config["Jarvis:ElevenLabsVoiceId"] ?? "21m00Tcm4TlvDq8ikWAM");
 }

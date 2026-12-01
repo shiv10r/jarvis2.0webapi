@@ -50,7 +50,7 @@ internal static class SpeakerTests
             var a = await new GroqSpeaker(new HttpClient(h), () => Key).SynthesizeAsync("Hello there.", default);
             True(a.Bytes.SequenceEqual(wav) && a.ContentType == "audio/wav", "audio or type wrong: " + a.ContentType);
             True(h.Last!.RequestUri!.Host == "api.groq.com" && h.Last.RequestUri.AbsolutePath.EndsWith("/audio/speech"), "endpoint " + h.Last.RequestUri);
-            True(h.LastBody.Contains("\"input\":\"Hello there.\"") && h.LastBody.Contains("playai-tts") && h.LastBody.Contains("Fritz-PlayAI") && h.LastBody.Contains("wav"), "body: " + h.LastBody);
+            True(h.LastBody.Contains("\"input\":\"Hello there.\"") && h.LastBody.Contains("orpheus") && h.LastBody.Contains("\"voice\":\"troy\"") && h.LastBody.Contains("wav"), "body: " + h.LastBody);
         });
 
         await T("elevenlabs: posts to the voice's URL with the key in xi-api-key and returns mp3", async () =>
