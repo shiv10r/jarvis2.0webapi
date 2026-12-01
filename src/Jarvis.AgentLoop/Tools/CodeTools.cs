@@ -7,9 +7,9 @@ using Jarvis.Providers;
 namespace Jarvis.AgentLoop.Tools;
 
 /// <summary>
-/// code.test (tier T2): run the project's own test command inside the workspace. There is NO free-form shell: the model picks one of three fixed
+/// code.test (tier T3: Owner mode, PIN, desktop only; switched off unless Jarvis:EnableCodeTools is true): run the project's own test command inside the workspace. There is NO free-form shell: the model picks one of three fixed
 /// commands (<c>dotnet test</c>, <c>npm test</c>, <c>node --test</c>) and optionally a folder inside the workspace jail; nothing it writes is ever
-/// put on a command line. The policy makes every T2 call wait for a human approval, so a test run only starts after a tap.
+/// put on a command line. The policy makes every T2 call wait for a human approval, so a test run only starts after the PIN approval.
 /// HONEST LIMIT: this is not a sandbox. A repository's test scripts run as the owner, which is exactly why each run needs approval. What it does do:
 /// a minimal environment (no API keys or tokens reach the child), a hard time limit, a capped output, the whole process tree killed on timeout or stop.
 /// </summary>
@@ -39,9 +39,9 @@ public static class CodeTools
     private sealed class CodeTest(Workspace ws, TimeSpan timeout) : IAgentTool
     {
         public ToolSpec Spec { get; } = new("code.test",
-            "Run the project's tests: kind is dotnet_test, npm_test or node_test; path is an optional folder inside the workspace. Not a sandbox: the project's own test scripts run on the owner's computer. Needs the user's approval every time.",
+            "Run the project's tests: kind is dotnet_test, npm_test or node_test; path is an optional folder inside the workspace. Not a sandbox: the project's own test scripts run on the owner's computer. Needs the owner's PIN every time.",
             """{"type":"object","properties":{"kind":{"type":"string","enum":["dotnet_test","npm_test","node_test"]},"path":{"type":"string"}},"required":["kind"]}""");
-        public string Tier => "T2";
+        public string Tier => "T3";
 
         public async Task<ToolResult> RunAsync(JsonElement args, CancellationToken ct)
         {
@@ -75,12 +75,15 @@ public static class CodeTools
                 if (v is not null) psi.Environment[name] = v;
             }
             psi.Environment["CI"] = "1";
+            psi.Environment["NoDefaultCurrentDirectoryInExePath"] = "1"; // never run an executable planted in the workspace folder
             psi.Environment["DOTNET_NOLOGO"] = "1";
             psi.Environment["DOTNET_CLI_TELEMETRY_OPTOUT"] = "1";
 
             using var proc = new Process { StartInfo = psi };
+            using var job = KillOnCloseJob.TryCreate(); // closing it, on every path out of here, kills the whole tree on Windows
             try { proc.Start(); }
             catch (Win32Exception) { return new(false, "command_not_found"); }
+            job?.Add(proc);
             proc.StandardInput.Close(); // a test that waits for a keypress ends at once instead of hanging
 
             var output = new Tail(MaxOutputChars);
@@ -96,12 +99,12 @@ public static class CodeTools
             {
                 Kill(proc);
                 if (ct.IsCancellationRequested) throw; // stopped by the person: the loop ends the run as cancelled
-                return new(false, $"timed_out after {(int)timeout.TotalSeconds}s\n{output}");
+                return new(false, $"timed_out after {(int)timeout.TotalSeconds}s\n{OutputRedactor.Redact(output.ToString())}");
             }
             catch (TimeoutException) { /* output pumps did not finish: report what we have */ }
 
             var ok = proc.ExitCode == 0;
-            return new(ok, $"exit {proc.ExitCode}\n{output}");
+            return new(ok, $"exit {proc.ExitCode}\n{OutputRedactor.Redact(output.ToString())}");
         }
 
         private static string? Str(JsonElement args, string name) =>
