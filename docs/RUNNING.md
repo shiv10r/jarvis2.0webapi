@@ -4,6 +4,9 @@
 Type or speak a request in the web app; the API runs an agent loop (a model or the offline brain), runs safe read-only tools by itself, and asks you with an approval card before anything that writes. Everything streams live to the screen and is spoken back by the browser.
 
 ## Run it on your computer
+**Easiest:** `powershell -ExecutionPolicy Bypass -File scriptsun-local.ps1` starts the API and the web app in two windows and opens the browser. Keys go in a `.env` file in this repo (git ignores it); the script loads it into the API window only and prints names, never values.
+
+Or by hand:
 1. **API** (from the API repo): set a folder Jarvis may use, then run.
    `Jarvis__WorkspaceRoot=<a folder>` then `dotnet run --project src/Jarvis.Api --urls http://localhost:5080`
 2. **Web app** (from the web repo): `npm ci` once, then `npx vite`. Open http://localhost:5173.
