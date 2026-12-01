@@ -46,3 +46,6 @@ Read before every wave (CLAUDE.md rule 11). Newest first. Format: what happened 
 - **2026-11-28, claimed value without measuring:** the Qwen pilot was sold as a cost saving. It passed 1 of 5. → Measure tokens, time and pass rate from the first run; give Qwen only tiny, checkable work.
 - **2026-11-27, assumptions stated as fact:** "Ollama is a system service" and "the one-liner works" were wrong. → Verify with a command before saying it; mark guesses as guesses.
 - **2026-11-27, v1 and v2 mixed:** a v1 plan mentioned v2. → v1 and v2 stay independent; they may only read each other.
+
+- 2026-11-30: I kept opening and merging milestone PRs under rule 4 after each stage. The owner wants all merges held to the end. Rule: when the owner says to stop merging, no PR is opened or merged until they say so; keep pushing feature branches and testing.
+- 2026-12-01: I pushed a commit after running only the tests of the folder I changed; the full run then showed an older test broke (it used a past expiry date). Rule: run the FULL test suite before every commit, not just the nearby folder.
