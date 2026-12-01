@@ -48,7 +48,7 @@ public sealed partial class AgentRunDriver(RunStore store, IHubContext<AgentHub>
         IReadOnlyList<IAgentTool> tools = [];
         if (!store.IsDemoRun(runId))
         {
-            var builtIn = ReadOnlyTools.Create(workspace).Concat(WriteTools.Create(workspace)).ToList();
+            var builtIn = ReadOnlyTools.Create(workspace).Concat(WriteTools.Create(workspace)).Concat(CodeTools.Create(workspace)).ToList();
             IReadOnlyList<IAgentTool> outside = [];
             try { outside = await mcp.GetToolsAsync(cts.Token); }
             catch (OperationCanceledException) when (cts.IsCancellationRequested) { /* stopped while loading: the loop below ends the run as cancelled */ }

@@ -1,0 +1,141 @@
+using System.ComponentModel;
+using System.Diagnostics;
+using System.Text;
+using System.Text.Json;
+using Jarvis.Providers;
+
+namespace Jarvis.AgentLoop.Tools;
+
+/// <summary>
+/// code.test (tier T2): run the project's own test command inside the workspace. There is NO free-form shell: the model picks one of three fixed
+/// commands (<c>dotnet test</c>, <c>npm test</c>, <c>node --test</c>) and optionally a folder inside the workspace jail; nothing it writes is ever
+/// put on a command line. The policy makes every T2 call wait for a human approval, so a test run only starts after a tap.
+/// HONEST LIMIT: this is not a sandbox. A repository's test scripts run as the owner, which is exactly why each run needs approval. What it does do:
+/// a minimal environment (no API keys or tokens reach the child), a hard time limit, a capped output, the whole process tree killed on timeout or stop.
+/// </summary>
+public static class CodeTools
+{
+    public const int MaxOutputChars = 6_000;
+    public static readonly TimeSpan DefaultTimeout = TimeSpan.FromSeconds(120);
+
+    public static IReadOnlyList<IAgentTool> Create(Workspace ws, TimeSpan? timeout = null) => [new CodeTest(ws, timeout ?? DefaultTimeout)];
+
+    // The fixed argument lists. On Windows npm is a .cmd file, so it goes through cmd.exe with fixed words only.
+    private static readonly Dictionary<string, string[]> Commands = new(StringComparer.Ordinal)
+    {
+        ["dotnet_test"] = ["dotnet", "test", "--nologo"],
+        ["npm_test"] = OperatingSystem.IsWindows() ? ["cmd.exe", "/d", "/c", "npm", "test"] : ["npm", "test"],
+        ["node_test"] = ["node", "--test"],
+    };
+
+    // Only these variables reach the child. Anything else (keys, tokens, connection strings) is left out on purpose.
+    private static readonly string[] EnvAllowList =
+    [
+        "PATH", "PATHEXT", "SystemRoot", "SystemDrive", "windir", "ComSpec", "TEMP", "TMP", "TMPDIR", "HOME", "USERPROFILE", "APPDATA", "LOCALAPPDATA",
+        "ProgramFiles", "ProgramFiles(x86)", "ProgramData", "ProgramW6432", "NUMBER_OF_PROCESSORS", "OS", "PROCESSOR_ARCHITECTURE", "LANG",
+        "DOTNET_ROOT", "DOTNET_CLI_HOME", "NUGET_PACKAGES", "npm_config_cache",
+    ];
+
+    private sealed class CodeTest(Workspace ws, TimeSpan timeout) : IAgentTool
+    {
+        public ToolSpec Spec { get; } = new("code.test",
+            "Run the project's tests: kind is dotnet_test, npm_test or node_test; path is an optional folder inside the workspace. Not a sandbox: the project's own test scripts run on the owner's computer. Needs the user's approval every time.",
+            """{"type":"object","properties":{"kind":{"type":"string","enum":["dotnet_test","npm_test","node_test"]},"path":{"type":"string"}},"required":["kind"]}""");
+        public string Tier => "T2";
+
+        public async Task<ToolResult> RunAsync(JsonElement args, CancellationToken ct)
+        {
+            var kind = Str(args, "kind");
+            if (kind is null || !Commands.TryGetValue(kind, out var argv)) return new(false, "kind_invalid");
+
+            var dir = ws.Root;
+            var rel = Str(args, "path");
+            if (!string.IsNullOrWhiteSpace(rel) && rel != ".")
+            {
+                var full = ws.Resolve(rel, out var why);
+                if (full is null) return new(false, why);
+                if (!Directory.Exists(full)) return new(false, "not_a_directory");
+                dir = full;
+            }
+
+            var psi = new ProcessStartInfo(argv[0])
+            {
+                WorkingDirectory = dir,
+                UseShellExecute = false,
+                CreateNoWindow = true,
+                RedirectStandardOutput = true,
+                RedirectStandardError = true,
+                RedirectStandardInput = true,
+            };
+            foreach (var a in argv.Skip(1)) psi.ArgumentList.Add(a);
+            psi.Environment.Clear();
+            foreach (var name in EnvAllowList)
+            {
+                var v = Environment.GetEnvironmentVariable(name);
+                if (v is not null) psi.Environment[name] = v;
+            }
+            psi.Environment["CI"] = "1";
+            psi.Environment["DOTNET_NOLOGO"] = "1";
+            psi.Environment["DOTNET_CLI_TELEMETRY_OPTOUT"] = "1";
+
+            using var proc = new Process { StartInfo = psi };
+            try { proc.Start(); }
+            catch (Win32Exception) { return new(false, "command_not_found"); }
+            proc.StandardInput.Close(); // a test that waits for a keypress ends at once instead of hanging
+
+            var output = new Tail(MaxOutputChars);
+            var pumps = Task.WhenAll(Pump(proc.StandardOutput, output), Pump(proc.StandardError, output));
+            using var limit = CancellationTokenSource.CreateLinkedTokenSource(ct);
+            limit.CancelAfter(timeout);
+            try
+            {
+                await proc.WaitForExitAsync(limit.Token);
+                await pumps.WaitAsync(TimeSpan.FromSeconds(5)); // the pipes close with the process; never wait forever on a stray grandchild
+            }
+            catch (OperationCanceledException)
+            {
+                Kill(proc);
+                if (ct.IsCancellationRequested) throw; // stopped by the person: the loop ends the run as cancelled
+                return new(false, $"timed_out after {(int)timeout.TotalSeconds}s\n{output}");
+            }
+            catch (TimeoutException) { /* output pumps did not finish: report what we have */ }
+
+            var ok = proc.ExitCode == 0;
+            return new(ok, $"exit {proc.ExitCode}\n{output}");
+        }
+
+        private static string? Str(JsonElement args, string name) =>
+            args.ValueKind == JsonValueKind.Object && args.TryGetProperty(name, out var p) && p.ValueKind == JsonValueKind.String ? p.GetString() : null;
+
+        private static void Kill(Process p)
+        {
+            try { if (!p.HasExited) p.Kill(entireProcessTree: true); } catch { /* already gone */ }
+        }
+
+        private static async Task Pump(StreamReader reader, Tail sink)
+        {
+            var buf = new char[1024];
+            int n;
+            while ((n = await reader.ReadAsync(buf)) > 0) sink.Add(buf, n);
+        }
+    }
+
+    /// <summary>Keeps only the last N characters: a failing test prints its reason at the end, and a runaway output can never fill memory.</summary>
+    private sealed class Tail(int max)
+    {
+        private readonly StringBuilder sb = new();
+        private readonly object gate = new();
+        public void Add(char[] buf, int n)
+        {
+            lock (gate)
+            {
+                sb.Append(buf, 0, n);
+                if (sb.Length > max * 2) sb.Remove(0, sb.Length - max);
+            }
+        }
+        public override string ToString()
+        {
+            lock (gate) return sb.Length <= max ? sb.ToString() : "…" + sb.ToString(sb.Length - max, max);
+        }
+    }
+}
