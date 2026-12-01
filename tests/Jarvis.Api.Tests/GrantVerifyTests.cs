@@ -28,6 +28,21 @@ internal static class GrantVerifyTests
         store.MintGrant(c, "laptop1");
         Check.True(!store.VerifyGrant(c.Id, "fs.delete", "{\"path\":\"a.txt\"}"), "a different tool is refused");
         Check.True(!store.VerifyGrant("apr_unknown", "fs.write", "{}"), "an unknown approval is refused");
+
+        // code.test: the card shows the real plan under its own key, while "args" stays the exact arguments the grant is bound to.
+        // (An earlier version rewrote "args" with the plan text, so a PIN-approved run could never verify.)
+        var ws = new Jarvis.AgentLoop.Tools.Workspace(Path.GetTempPath());
+        var codeArgs = "{\"kind\":\"node_test\"}";
+        var preview = ApprovalPreview.Build(ws, "code.test", codeArgs);
+        Check.True((string?)preview["args"] == codeArgs, "args are exactly what the model sent");
+        Check.True(preview["plan"] is string plan && plan.Contains("node --test") && plan.Contains("Not a sandbox"), "the plan is under its own key");
+        var d = store.Create("run_1", "tc_2", "T3", "Allow?", "Allow?", preview, TimeSpan.FromMinutes(2));
+        store.MintGrant(d, "laptop1");
+        Check.True(store.VerifyGrant(d.Id, "code.test", codeArgs), "an approved code.test run verifies");
+        var e = store.Create("run_1", "tc_3", "T3", "Allow?", "Allow?", ApprovalPreview.Build(ws, "code.test", codeArgs), TimeSpan.FromMinutes(2));
+        store.MintGrant(e, "laptop1");
+        Check.True(!store.VerifyGrant(e.Id, "code.test", "{\"kind\":\"npm_test\"}"), "different arguments after approval are refused");
+        Check.True(ApprovalPreview.Build(ws, "fs.write", "{}").Count == 2, "other tools get no plan");
         return Task.CompletedTask;
     }
 }

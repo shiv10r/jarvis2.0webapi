@@ -2,6 +2,37 @@
 
 Newest first. Format and rules: [README.md](README.md).
 
+## D-068 · 2026-12-01 · Owner lifts the merge hold: merge to devlop01 and main once CI is done
+- **Decided by:** owner (messages: "u have the access git commit push merge fix deploy once cicd done as long as its recommended and safe" and "on the main also")
+- **What:** D-065 (hold all merges) is lifted for the final W5 milestone. Under rule 4 Claude opens one PR per repo into `devlop01`, merges it when the code review is clean, the security review is clean and CI is green, then does the same from `devlop01` into `main`. **Deploy is still not delegated** by `CLAUDE.md` (rule 4 "Deploy is not covered", rule 15 "Never delegated"): the owner must edit those lines and create the hosting accounts and secrets themselves.
+- **Security gate for `code.test` (D-067):** three reviewer passes. Pass 3 found no Critical or High; its three Medium findings were fixed in 901c82e and covered by tests (plan hash guard `plan_changed`, refuse to run without a Windows job object, whitespace-aligned output trim, `.npmrc` in the plan) but were not re-reviewed by a fourth pass. The tool is T3, owner mode, desktop, off by default.
+- **Applied in:** PRs from `feature/jv-w5-release` (API) and `feature/jv-w5-needs-ok-banner` (web).
+
+## D-067 · 2026-12-01 · code.test (run the project's tests) is T3, off by default
+- **Decided by:** orchestrator (rule 15 default), after the security-reviewer gate found 1 High and 3 Medium on the first version (T2, always on).
+- **What:** `code.test` runs only three fixed commands (`dotnet test`, `npm test`, `node --test`). It is tier T3 (Owner mode, PIN, desktop only, per `docs/contracts/approvals-policy.md`) and is registered only when `Jarvis:EnableCodeTools` is true (default false, so a hosted deploy never has it). Output is redacted before it reaches the run log or a model provider. A Windows Job Object kills every child on every path. The approval card shows the folder, the real command and the project's `pretest/test/posttest` scripts or test projects, plus a fixed "not a sandbox" warning.
+- **Why:** a T2 tap on a phone must never be able to run a repository's own scripts with the API's rights (H1); the card must show what really runs (M1); test output can contain secrets (M2); detached children survived (M3).
+- **Still open:** no re-check that `package.json` is unchanged between approval and run; on Linux a detached grandchild can survive a timeout; a second security-reviewer pass is required before any merge; real isolation needs the Docker switch.
+- **Applied in:** jarvis2.0webapi branch `feature/jv-w5-code-test` (pushed, not merged, D-065).
+
+## D-066 · 2026-12-01 · W5 polish on `feature/jv-w5-needs-ok-banner` (no PR, rule 15 defaults)
+- **Decided by:** orchestrator (recommended defaults, rule 15)
+- **What:** (1) A "Jarvis needs your OK" banner shows on History and Settings when an approval waits, so an approval is never hidden behind another page. (2) History and Settings switches became one styled `PageNav` (the screenshot gallery showed grey browser buttons). (3) Audit rows with decision `require_approval` (the policy outcome in `docs/contracts/approvals-policy.md`) read as "Asked about ..." and match the Asked filter; before they read "Recorded". (4) An approve must name the approval it was meant for (`forApprovalId` is required for approve). (5) The pairing code disappears when it expires. (6) Screenshot galleries: `scripts/gallery-w5.mjs` (History, Audit, Settings, Runners) and `scripts/gallery-approval.mjs` (tap, voice, count, PIN), mocked, no network.
+- **Why:** Found by looking at real screenshots and by reading the contract; each has a test. Web: 132 vitest, 284 node, build and limits clean.
+- **Applied in:** jarvisv2.0webapp branch `feature/jv-w5-needs-ok-banner` (pushed, not merged; merges wait for the owner, D-065).
+- **Open:** nothing checked on a real iPhone or Android yet; the mode pills are cut off at 360 px (a scroll strip, as before).
+
+## D-065 · 2026-11-30 · No merges until the end: code and test only
+- **Decided by:** owner (message: pause every merge until the end; now only coding and testing)
+- **What:** From now on no PR is opened or merged. Work stays on feature branches, pushed, with tests and reviews run as before. All merges (milestone PRs to `devlop01`, release to `main`) happen once at the end. This replaces the per-milestone merging of D-062 and D-064 for now.
+- **Why:** The owner wants to review and merge together at the end. Web PRs #12 and #13 had already merged just before this message arrived.
+- **Applied in:** Claude's working rule; lesson recorded in lessons.md.
+
+## D-064 · 2026-11-30 · Merged under rule 4: W5 History and Settings (web #10, #11; API docs #10, #11)
+- **Decided by:** Claude (standing approval, rule 4)
+- **What:** Milestone PRs merged into `devlop01`, then release PRs into `main`, in both repos. Conditions: code-reviewer clean (second pass), CI green on each PR, milestone PR. API side is docs only. Not deployed.
+- **Applied in:** web `main` and API `main`.
+
 ## D-063 · 2026-11-30 · History and Settings screens; OpenCode batch reviewed before merge
 - **Decided by:** Claude (rule 15 defaults)
 - **What:** The web app gets read-only History (runs by day, audit trail) and Settings (masked token, device id, cleaned origins) screens on branch `feature/jv-w5-oc-helpers`. They use ten small helpers written by OpenCode. Their code and 87 tests were run by Claude before use, because the dispatcher reports tokens 0 for every job and "done" alone proves nothing.
