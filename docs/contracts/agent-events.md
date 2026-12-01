@@ -48,6 +48,15 @@ Starting a run, undo and feedback stay on REST (`api-routes.md`).
 ```
 `status` values as in api-routes `RunSummary`. `mode` uses the mode enum in [approvals-policy.md](approvals-policy.md). Terminal: `succeeded`, `failed` (`reason`: `budget_exceeded` | `step_limit` | `runner_offline` | `provider_unavailable` | `policy_denied` | `approval_expired` | `internal`), `cancelled` (`reason`: `voice` | `button` | `barge_in`). `approval_expired` is used only when an approval expired and the agent did not, or could not, re-ask (rule in approvals-policy.md); a denied approval never fails the run. `reason` is `null` for every non-terminal status and for `succeeded`.
 
+**Cancelled ending.** `Stop` (hub) or `POST /runs/{id}/stop` at any point emits, in this order, only the events that apply:
+1. `approval.resolved` `status: cancelled` for a pending approval (`method`, `deviceId` `null`).
+2. `tool.call` `phase: cancelled` for each call that was requested but has not `completed` or been `denied`.
+3. `runner.output` `stream: system`, `text: "process tree killed\n"`, next `chunkIndex` of that call, for each cancelled call that had `started` on the runner.
+4. `plan.step.updated` `status: skipped`, `endedAt` now, `snapshot` and `error` `null`, for the active step (`running` or `waiting_approval`). `startedAt` repeats the earlier value (fixtures may write `null`). Steps still `pending` get no event; the client shows them as not run once the run is `cancelled`. T1 snapshots already taken stay valid for undo.
+5. `voice.state` `idle`, `approvalId: null` (TTS is stopped first).
+6. `run.status` `cancelled` with `reason` = the stop reason (`voice` | `button` | `barge_in`).
+No `reply.final` is sent; the client says "Stopped." locally.
+
 ### transcript.partial / transcript.final
 ```json
 { "v":1, "type":"transcript.partial", "runId":null, "seq":3, "ts":"...",
@@ -106,11 +115,42 @@ One event type with a `phase`, so the UI shows a single card per call.
             "decision": { "outcome":"allow", "rule":"tier.T1.code.auto", "approvalId":null } } }
 ```
 ```json
+{ "v":1, "type":"tool.call", "runId":"run_8KQ", "seq":8, "ts":"...",
+  "data": { "callId":"tc_41", "phase":"started" } }
+```
+```json
 { "v":1, "type":"tool.call", "runId":"run_8KQ", "seq":11, "ts":"...",
   "data": { "callId":"tc_41", "phase":"completed", "ok":false, "exitCode":1, "durationMs":6120,
             "resultSummary":"3 passed, 1 failed", "truncated":false, "auditId":"aud_901" } }
 ```
-`phase`: `requested` → `decided` → (`started`) → `completed` | `denied` | `cancelled`. `decision.outcome`: `allow` | `require_approval` | `deny`. `origin`: `model` | `user` | `child_agent`. Arg values that the redactor flags are replaced by `"[redacted]"`.
+```json
+{ "v":1, "type":"tool.call", "runId":"run_I1", "seq":12, "ts":"...",
+  "data": { "callId":"tc_32", "phase":"denied",
+            "decision": { "outcome":"deny", "rule":"taint.injection", "approvalId":null } } }
+```
+```json
+{ "v":1, "type":"tool.call", "runId":"run_S1", "seq":11, "ts":"...",
+  "data": { "callId":"tc_51", "phase":"cancelled" } }
+```
+Fields per phase (all listed fields always present, `null` when not set; no other fields):
+
+| `phase` | `data` fields |
+|---|---|
+| `requested` | `callId`, `stepId`, `phase`, `tool`, `tier`, `level`, `args`, `origin`, `parentAgentId` |
+| `decided` | `callId`, `phase`, `decision` `{ outcome: allow \| require_approval, rule, approvalId }` |
+| `started` | `callId`, `phase` (the event `ts` is the start time) |
+| `completed` | `callId`, `phase`, `ok`, `exitCode`, `durationMs`, `resultSummary`, `truncated`, `auditId` |
+| `denied` | `callId`, `phase`, `decision` `{ outcome: "deny", rule, approvalId: null }` |
+| `cancelled` | `callId`, `phase` |
+
+Lifecycle: `requested` → `decided` → `started` → `completed`, or `requested` → `denied` (a policy deny replaces `decided`; there is no `decided` event with `outcome: deny`), or `cancelled` from any phase before `completed` (Stop, see the cancelled ending above). With `require_approval`, `started` follows only after `approval.resolved approved`; after `denied` / `expired` no further `tool.call` event is sent for that `callId` (the card closes from `approval.resolved`). Every approved or allowed call therefore ends with `completed` or `cancelled`. `args` must validate against the tool's args schema in the tools contract. `origin`: `model` | `user` | `child_agent`. Arg values that the redactor flags are replaced by `"[redacted]"`.
+
+**`ok` versus step status** (ADR [0006](../decisions/0006-tool-outcome-vs-step-status.md)):
+- `completed.ok` is the card colour: `true` only when the tool ran without a tool error **and** `exitCode` is `0`. A nonzero `exitCode` gives `ok:false`. Tools without a process report `exitCode` `0` on success and `1` on a tool error.
+- The tool result envelope `ok` (tools contract, RunnerHub `Completed.ok`) means "the tool ran"; a nonzero exit code is data there. The API computes `completed.ok = result.ok && exitCode == 0`.
+- Step status follows the tool result envelope, not the card: tool ran (any exit code) → step `succeeded` (the agent reads failing tests or lint as data and decides what to do next); tool error → step `failed` with `error.code` `timeout` for `timeout`, `policy_denied` for `blocked.*` / `jail.*` / `taint.*` / `cap.*` errors returned by the tool, `runner_offline` when the runner dropped, else `tool_failed`.
+- `denied` (policy, before running) → that step goes `failed` with `error.code: "policy_denied"`; the run continues and may still end `succeeded`. The run ends `failed` with `reason: "policy_denied"` only when the agent stops because nothing useful is left.
+- `cancelled` → step `skipped` (cancelled ending above).
 
 ### approval.requested
 ```json
@@ -134,7 +174,7 @@ Delete example (`kind: "tap_count"`, `dryRun` required):
             "dryRun": { "count":42, "items":["dist/a.js","dist/b.js"], "itemsTruncated":true, "restore":"git snapshot" },
             "expiresAt":"...", "allowedDevices":["any_trusted"], "remaining":["tap","count"] } }
 ```
-`kind` values and rules: [approvals-policy.md](approvals-policy.md). `remaining` uses the `ApprovalStep` enum defined there (`tap` | `confirm` | `count` | `pin` | `second_device`); no other values are valid. `preview.kind`: `git_push` | `network` | `install` | `server` | `delete` | `host_action` | `send_message` | `calendar_event` | `mode_upgrade` | `handoff`.
+`kind` values and rules: [approvals-policy.md](approvals-policy.md). `remaining` uses the `ApprovalStep` enum defined there (`tap` | `confirm` | `count` | `pin` | `second_device`); no other values are valid. `allowedDevices` uses the `AllowedDevice` enum (`any_trusted` | `desktop_trusted` | `other_trusted`) defined there. `preview.kind`: `git_push` | `network` | `install` | `server` | `delete` | `host_action` | `send_message` | `calendar_event` | `mode_upgrade` | `handoff` | `browser_submit`. The fields of each preview kind are fixed in approvals-policy.md "Preview payloads".
 
 ### approval.resolved
 ```json
@@ -183,10 +223,16 @@ Drives the orb.
 Server neural voice (#19). Sentence-sized chunks so playback starts on the first sentence.
 ```json
 { "v":1, "type":"tts.audio", "runId":"run_8KQ", "seq":17, "ts":"...",
-  "data": { "messageId":"msg_2", "sentenceIndex":0, "chunkIndex":0, "mime":"audio/mpeg",
+  "data": { "messageId":"msg_2", "kind":"reply", "sentenceIndex":0, "chunkIndex":0, "mime":"audio/mpeg",
             "base64":"SUQzBAAAAA...", "last":false, "text":"Three tests passed and one failed." } }
 ```
-With `tts.provider = browser` no audio is sent; the client speaks `text` from `reply.final.spoken`. A `"kind":"ack"` field (`"On it."`) may be present on sentence 0 for the 300 ms acknowledgement.
+`kind` is always present on the wire: `"reply"` (a sentence of `reply.final.spoken` for `messageId`) or `"ack"` (the 300 ms acknowledgement such as `"On it."`). An ack uses its own `messageId` (`ack_<n>`), `sentenceIndex: 0`, `last: true`, and has no `reply.final`; the client plays it and never waits for a reply with that id. A barge-in or a reply's first chunk stops an ack that is still playing.
+```json
+{ "v":1, "type":"tts.audio", "runId":"run_8KQ", "seq":4, "ts":"...",
+  "data": { "messageId":"ack_1", "kind":"ack", "sentenceIndex":0, "chunkIndex":0, "mime":"audio/mpeg",
+            "base64":"SUQzBAAAAA...", "last":true, "text":"On it." } }
+```
+With `tts.provider = browser` no audio is sent; the client speaks `text` from `reply.final.spoken`. Fixture syntax for audio is in [mock-server.md](mock-server.md).
 
 ### usage
 ```json
@@ -212,4 +258,4 @@ Server to runner method `execute`:
 ```
 `grant` is `{ "id":"grt_3", "token":"<signed>", "expiresAt":"..." }` for approved T2/T3 calls; the runner checks the signature, expiry, single use and that `tool` + canonical `args` hash match, and refuses otherwise. Server to runner `cancel { "callId":"tc_41" }` and `cancelRun { "runId":"..." }` kill the process tree.
 
-Runner to server methods: `Output(callId, stream, chunkIndex, text)`, `Completed(callId, { "ok":false, "exitCode":1, "durationMs":6120, "snapshot": { "kind":"git","ref":"a1b2c3d" } | null, "resultSummary":"..." })`, `Heartbeat({ "busy":false, "sandbox":"lite", "version":"0.1.0" })` every 15 s (offline after 45 s). The API maps these to `runner.output`, `tool.call` and `runner.status` events.
+Runner to server methods: `Output(callId, stream, chunkIndex, text)`, `Completed(callId, { "ok":true, "exitCode":1, "durationMs":6120, "snapshot": { "kind":"git","ref":"a1b2c3d" } | null, "resultSummary":"..." })`, `Heartbeat({ "busy":false, "sandbox":"lite", "version":"0.1.0" })` every 15 s (offline after 45 s). The API maps these to `runner.output`, `tool.call` and `runner.status` events.
