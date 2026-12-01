@@ -2,6 +2,13 @@
 
 Newest first. Format and rules: [README.md](README.md).
 
+## D-067 · 2026-12-01 · code.test (run the project's tests) is T3, off by default
+- **Decided by:** orchestrator (rule 15 default), after the security-reviewer gate found 1 High and 3 Medium on the first version (T2, always on).
+- **What:** `code.test` runs only three fixed commands (`dotnet test`, `npm test`, `node --test`). It is tier T3 (Owner mode, PIN, desktop only, per `docs/contracts/approvals-policy.md`) and is registered only when `Jarvis:EnableCodeTools` is true (default false, so a hosted deploy never has it). Output is redacted before it reaches the run log or a model provider. A Windows Job Object kills every child on every path. The approval card shows the folder, the real command and the project's `pretest/test/posttest` scripts or test projects, plus a fixed "not a sandbox" warning.
+- **Why:** a T2 tap on a phone must never be able to run a repository's own scripts with the API's rights (H1); the card must show what really runs (M1); test output can contain secrets (M2); detached children survived (M3).
+- **Still open:** no re-check that `package.json` is unchanged between approval and run; on Linux a detached grandchild can survive a timeout; a second security-reviewer pass is required before any merge; real isolation needs the Docker switch.
+- **Applied in:** jarvis2.0webapi branch `feature/jv-w5-code-test` (pushed, not merged, D-065).
+
 ## D-066 · 2026-12-01 · W5 polish on `feature/jv-w5-needs-ok-banner` (no PR, rule 15 defaults)
 - **Decided by:** orchestrator (recommended defaults, rule 15)
 - **What:** (1) A "Jarvis needs your OK" banner shows on History and Settings when an approval waits, so an approval is never hidden behind another page. (2) History and Settings switches became one styled `PageNav` (the screenshot gallery showed grey browser buttons). (3) Audit rows with decision `require_approval` (the policy outcome in `docs/contracts/approvals-policy.md`) read as "Asked about ..." and match the Asked filter; before they read "Recorded". (4) An approve must name the approval it was meant for (`forApprovalId` is required for approve). (5) The pairing code disappears when it expires. (6) Screenshot galleries: `scripts/gallery-w5.mjs` (History, Audit, Settings, Runners) and `scripts/gallery-approval.mjs` (tap, voice, count, PIN), mocked, no network.

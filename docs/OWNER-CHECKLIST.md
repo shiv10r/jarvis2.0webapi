@@ -7,7 +7,7 @@ Everything below is something only you can do. Jarvis never reads or stores thes
 2. API: `Jarvis__WorkspaceRoot=C:\jarvis-workspace`, then `dotnet run --project src/Jarvis.Api --urls http://localhost:5080` (API repo).
 3. Web: `npm ci`, then `npx vite` (web repo). Open http://localhost:5173.
 4. Optional, for a real model and your voice: set `GROQ_API_KEY` (free tier) and optionally `GEMINI_API_KEY` as environment variables before step 2. Without them the offline brain answers list, read, search and write requests.
-5. "Run the tests" (the `code.test` tool) works here when `dotnet`, `node` and `npm` are installed on your computer. Each run shows an approval card first.
+5. "Run the tests" (the `code.test` tool) is OFF by default. To try it on your own computer set `Jarvis__EnableCodeTools=true` and `Jarvis__OwnerPin`, and approve from a desktop with your PIN. It needs `dotnet`, `node` or `npm` installed. It is not a sandbox: the project's own scripts run as you.
 
 ## 2. To put it on the internet (only when you say "deploy")
 | What | Where you set it | Notes |
@@ -21,7 +21,7 @@ Everything below is something only you can do. Jarvis never reads or stores thes
 | `Jarvis__McpToken` | Render env | optional; turns on the read-only MCP door |
 | Vercel account and the web project | Vercel dashboard, from `vercel.json` | set `VITE_API_URL` to the Render address |
 
-Honest limits of the first deploy: the free Render disk is erased on every deploy, so run history lasts until the next one; the image has no `node` or `npm`, so `code.test` will answer `command_not_found` there (it is meant for your own computer until a real sandbox exists).
+Honest limits of the first deploy: the free Render disk is erased on every deploy, so run history lasts until the next one; leave `Jarvis__EnableCodeTools` unset there: running code on a hosted server stays off until a real sandbox exists.
 
 ## 3. Later waves (not needed for the MVP)
 - A Postgres host (a free Supabase project works) before accounts and the database wave.
