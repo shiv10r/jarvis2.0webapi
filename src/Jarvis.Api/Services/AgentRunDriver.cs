@@ -90,7 +90,9 @@ public sealed partial class AgentRunDriver(RunStore store, IHubContext<AgentHub>
         // Outside MCP tools (only those the owner listed, always asking first) join the built-in ones. If discovering them fails for ANY reason
         // the run goes on with the built-in tools only; a slow or broken outside server can never strand a run.
         if (store.IsDemoRun(runId)) return [];
-        var builtIn = ReadOnlyTools.Create(workspace).Concat(WriteTools.Create(workspace)).Concat(config.GetValue("Jarvis:EnableWeb", true) ? WebTools.Create(WebHttp) : []).Concat(config.GetValue("Jarvis:EnableCodeTools", false) && store.Get(runId)?.Mode == "owner" ? CodeTools.Create(workspace, guard: _plans) : []).ToList(); // running code: off unless the owner switches it on, and then only in Owner mode (which a desktop alone can start)
+        // With a local retrieval service configured, docs.search uses it (hybrid search); otherwise the built-in keyword search.
+        var rag = RagSearchTool.TryCreate(workspace, config["Jarvis:RagUrl"], config["Jarvis:RagToken"], RagHttp);
+        var builtIn = ReadOnlyTools.Create(workspace).Select(t => t.Spec.Name == "docs.search" && rag is not null ? rag : t).Concat(WriteTools.Create(workspace)).Concat(config.GetValue("Jarvis:EnableWeb", true) ? WebTools.Create(WebHttp) : []).Concat(config.GetValue("Jarvis:EnableCodeTools", false) && store.Get(runId)?.Mode == "owner" ? CodeTools.Create(workspace, guard: _plans) : []).ToList(); // running code: off unless the owner switches it on, and then only in Owner mode (which a desktop alone can start)
         IReadOnlyList<IAgentTool> outside = [];
         try { outside = await mcp.GetToolsAsync(ct); }
         catch (OperationCanceledException) when (ct.IsCancellationRequested) { /* stopped while loading: the run ends as cancelled */ }
@@ -187,6 +189,8 @@ public sealed partial class AgentRunDriver(RunStore store, IHubContext<AgentHub>
     /// <summary>Every model call of a run is recorded and sent to the screen as a "usage" event.</summary>
     private ILlmProvider MeteredFor(string runId) => new MeteredProvider(provider, usage, runId, e => Send(runId, "usage",
         new UsageData(e.Provider, e.Model, e.Role, e.InputTokens, e.OutputTokens, (double)e.CostUsd, e.LatencyMs, e.FirstTokenMs, e.Failover)), new PriceTable(name => config[name]));
+
+    private static readonly HttpClient RagHttp = new(new HttpClientHandler { AllowAutoRedirect = false, UseProxy = false }) { Timeout = TimeSpan.FromSeconds(20) };
 
     private static string Norm(string path) => path.Replace('\\', '/').Trim().ToLowerInvariant();
 

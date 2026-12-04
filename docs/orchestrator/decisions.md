@@ -472,3 +472,8 @@ Newest first. Format and rules: [README.md](README.md).
 ## 2026-12-05 — W7 long-term memory and LLM-as-judge
 - Notes are saved only after the person approves the exact text (T2), kept per user, in `Jarvis:DataDir` when set.
 - Judge with schema-checked scores and 8 calibration answers. `evals/agent --judge-live` was NOT run: a live model call needs the owner's OK (rule 5).
+
+## 2026-12-05 — W7 retrieval service on the standard library
+- Built without FastAPI or Postgres: installing the approved Python packages needs a requirements file the owner has agreed to (see lessons). The routes are framework-free so a FastAPI front can call them later.
+- Feature-hashing embedder until a learned one is allowed. Workspace text is sent only to a loopback address.
+- CI now also runs the runner escape tests and the Python tests, which it did not before.

@@ -117,3 +117,32 @@ Numbers come from the test suites and `evals/agent` on branch `feature/jv-w3-eva
 - **Where in code:** API `src/Jarvis.Providers.Live/SpeakerClients.cs`, `src/Jarvis.Api/Endpoints/SpeakEndpoints.cs`, `SpeakerSelector.cs`; web `src/lib/voice/serverSpeech.ts`, `speechQueue.ts`, `src/features/run/RunView.tsx`.
 - **Measured:** 7 speaker-client tests (key only in the auth header, error mapping with no provider detail, 5 MB reply cap, hostile voice id), 6 endpoint tests (401, 403, 400, 413, 429, 502, 503), 9 web speech-engine tests (fallback, prefetch, cancel), 4 spoken-approval tests. Real audio quality is not yet measured: no voice key has been set.
 - **Trade-off:** one sentence per request keeps the first word early and a Stop instant, at the cost of more calls; the per-minute limit and the 1,000-character cap bound the cost.
+
+## Built in wave W7 (2026-12-05, real paths, real numbers)
+
+All retrieval numbers below come from a small invented corpus (7 documents, 21 answerable and 6 unanswerable questions, `ai-service/evals/rag_dataset.json`) written by the same author as the code. They show the pipeline works and let two settings be compared; they are not a quality claim for real documents.
+
+### 6, 10. RAG architecture and applications
+`ai-service/jarvis_ai/{retrieve,app,server}.py`: ingest, chunk, embed, hybrid search, numbered passages, "not answerable" when too little is shared with the question. Loopback only, token required. `src/Jarvis.AgentLoop/Tools/RagSearchTool.cs`: `docs.search` uses it when `Jarvis:RagUrl` and `Jarvis:RagToken` are set, re-indexes changed files, never sends secret files, falls back to keyword search. Refusal on the 6 unanswerable questions: 6 of 6.
+
+### 7. Chunking and embeddings
+Three strategies in `ai-service/jarvis_ai/chunking.py` (fixed with overlap, recursive, markdown by headings). Passage found at rank 1 (hybrid): fixed 1.000, markdown 1.000, recursive 0.952. The embedder is feature hashing (`embed.py`), not a learned model: learned embeddings are not built.
+
+### 8. Vector search
+Cosine search in memory and reciprocal rank fusion with BM25 (`store.py`, `fusion.py`). Vector-only found the right source first for 0.857 to 0.952; hybrid 0.952 to 1.000. **pgvector, HNSW and Postgres are not built** (needs a database and the owner's OK to install the packages).
+
+### 9. RAG quality evaluation
+`python -m jarvis_ai.evaluate` writes `evals/rag_results.json`: recall@1, recall@5, MRR, passage hit, refusal accuracy over 3 strategies x 3 modes; runs in CI. **Faithfulness and answer relevance need a live model and are not measured.**
+
+### 1, 14. Cost and latency per call and per task
+`src/Jarvis.Providers/Usage.cs`, `GET /api/v1/usage`: calls, tokens, p50 and p95 latency and cost by role, model and run; model per role by configuration. Cost is 0 unless prices are configured.
+
+### 4. LLM-as-judge
+`src/Jarvis.AgentLoop/Evaluation/Judge.cs` with 8 calibration answers (`evals/agent/judge-calibration.json`). **Not yet run against a real model.**
+
+### 12. Long-term memory
+`src/Jarvis.AgentLoop/Tools/MemoryTools.cs`: notes saved only after the person approves the text, per user, secrets refused.
+
+### 13. Workflow orchestration
+`src/Jarvis.AgentLoop/Workflows/`: plan, code, test, review per task; retries with a growing wait; plan approval; saved state; `POST /runs/{id}/retry`. 11 engine tests and 6 end-to-end tests with a scripted model. **Completion rate with a real model is not measured.**
+
