@@ -41,6 +41,12 @@ public sealed partial class AgentRunDriver
         }
         catch (Exception e)
         {
+            if (state is not null)
+            {
+                (state.Status, state.Error) = (WorkflowStatus.Failed, "internal_error");
+                workflows.Save(state);
+                CloseTask(runId, state);
+            }
             Send(runId, "error", new ErrorData("internal_error", e.GetType().Name, false));
             Status(runId, "failed", "internal_error");
         }

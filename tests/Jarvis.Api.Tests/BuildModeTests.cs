@@ -16,6 +16,7 @@ internal static class BuildModeTests
     private sealed class Model : ILlmProvider
     {
         public string Review = """{"approved":true,"issues":[]}""";
+        public bool ReviewCrashes;
         public string Name => "scripted";
 
         public async IAsyncEnumerable<ProviderChunk> StreamAsync(ProviderRequest r, [EnumeratorCancellation] CancellationToken ct)
@@ -23,6 +24,7 @@ internal static class BuildModeTests
             await Task.Yield();
             yield return new ProviderChunk(ChunkKind.Done, Usage: new UsageRecord("scripted", "m", r.PromptId, 10, 5, 0m, 2, 1, false));
             if (r.PromptId.StartsWith("workflow.planner")) yield return new ProviderChunk(ChunkKind.TextDelta, Text: Plan);
+            else if (r.PromptId.StartsWith("workflow.reviewer") && ReviewCrashes) throw new IOException("disk went away");
             else if (r.PromptId.StartsWith("workflow.reviewer")) yield return new ProviderChunk(ChunkKind.TextDelta, Text: Review);
             else if (r.Messages.Any(m => m.Role == "tool")) yield return new ProviderChunk(ChunkKind.TextDelta, Text: "written");
             else
@@ -197,6 +199,21 @@ internal static class BuildModeTests
                 using var ok = await http.PostAsync("/api/v1/runs/run_lost1/retry", null);
                 True((int)ok.StatusCode == 202, "own run " + (int)ok.StatusCode);
                 using var doc = JsonDocument.Parse(await ok.Content.ReadAsStringAsync());
+                await Finish(doc.RootElement.GetProperty("runId").GetString()!, "approve");
+            });
+
+            await T("an unexpected crash closes the task as failed, and the build can be continued", async () =>
+            {
+                model.ReviewCrashes = true;
+                var run = await Start();
+                var ev = await Finish(run, "approve");
+                model.ReviewCrashes = false;
+                True(Status(ev) == "failed", "status " + Status(ev));
+                var last = ev.Last(e => e.Type == "plan.step.updated" && e.Data.GetProperty("stepId").GetString() == "task_0").Data;
+                True(last.GetProperty("status").GetString() == "failed", "the task was left running: " + last);
+                using var res = await http.PostAsync($"/api/v1/runs/{run}/retry", null);
+                True((int)res.StatusCode == 202, "retry " + (int)res.StatusCode);
+                using var doc = JsonDocument.Parse(await res.Content.ReadAsStringAsync());
                 await Finish(doc.RootElement.GetProperty("runId").GetString()!, "approve");
             });
 
