@@ -54,3 +54,7 @@ Read before every wave (CLAUDE.md rule 11). Newest first. Format: what happened 
 - 2026-12-04: I told the owner almost nothing non-sensitive was left, reading only `pipeline-state.md` (measured against the reduced MVP). `docs/findings/plan-vs-reality.md` puts the original plan at about 45-50%. Rule: report pending work against `docs/PLAN.md` and that review, and name which yardstick is used.
 
 - 2026-12-02: I tightened the preview sandbox for security and did not re-run the live build tests; the new rule blocked localStorage, so every app Jarvis built showed a blank page. Rule: after any change to what generated apps run inside (policy, sandbox, headers), run the live loop (`scripts/improve-loop.mjs`) again before saying it works.
+
+- 2026-12-04: I merged OpenCode's coverage tests after running only `test:node` and typecheck; `npm test` also runs Vitest, and two of the new files broke it. Rule: before any merge run the repo's whole test command (`npm test`; every .NET test project), never a subset.
+
+- 2026-12-04: the guard hook only matched `git` directly followed by `push`, so pushes written with git's global options (such as -C) skipped the force-push and protected-branch checks; combined short flags and full ref names slipped through too. Rule: every guard rule needs test cases for the other ways of writing the same command, and test the guard before widening any permission allow rule.
