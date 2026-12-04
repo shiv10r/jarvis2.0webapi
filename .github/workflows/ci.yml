@@ -96,6 +96,22 @@ jobs:
             echo "=== $p"
             dotnet run --no-build -c Release --project "tests/$p"
           done
+      # Not in the solution (it builds helper programs of its own), so it is built and run by itself: sandbox escape and functional tests.
+      - name: Runner escape and functional tests
+        if: steps.chg.outputs.code == 'true'
+        shell: bash
+        run: dotnet run -c Release --project tests/Jarvis.Runner.Tests
+      - uses: actions/setup-python@v5
+        if: steps.chg.outputs.code == 'true'
+        with:
+          python-version: '3.12'
+      - name: Retrieval service tests and evaluation (standard library only)
+        if: steps.chg.outputs.code == 'true'
+        shell: bash
+        working-directory: ai-service
+        run: |
+          python -m unittest discover -s tests
+          python -m jarvis_ai.evaluate
       - name: Agent eval (golden tasks, offline brain)
         if: steps.chg.outputs.code == 'true'
         shell: bash
