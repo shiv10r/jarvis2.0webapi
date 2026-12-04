@@ -149,6 +149,21 @@ internal static class BuildModeTests
                 True((int)res.StatusCode is 401 or 403, "demo " + (int)res.StatusCode);
             });
 
+            await T("remembered notes can be listed and deleted by the owner only", async () =>
+            {
+                var book = app.Services.GetRequiredService<Jarvis.AgentLoop.Tools.MemoryBook>();
+                var me = JsonDocument.Parse(await http.GetStringAsync("/api/v1/me")).RootElement.GetProperty("user").GetProperty("id").GetString()!;
+                var note = book.Remember(me, "the demo server is heron")!;
+                True((await http.GetStringAsync("/api/v1/memory")).Contains("heron"), "listed");
+                using var demo = new HttpRequestMessage(HttpMethod.Get, "/api/v1/memory");
+                demo.Headers.Authorization = new System.Net.Http.Headers.AuthenticationHeaderValue("Bearer", "demo");
+                using var denied = await http.SendAsync(demo);
+                True((int)denied.StatusCode is 401 or 403, "demo " + (int)denied.StatusCode);
+                using var gone = await http.DeleteAsync("/api/v1/memory/" + note.Id);
+                using var again = await http.DeleteAsync("/api/v1/memory/" + note.Id);
+                True((int)gone.StatusCode == 204 && (int)again.StatusCode == 404, "delete " + (int)gone.StatusCode + " " + (int)again.StatusCode);
+            });
+
             await T("only a failed or stopped build run can be continued", async () =>
             {
                 using var missing = await http.PostAsync("/api/v1/runs/run_nope/retry", null);

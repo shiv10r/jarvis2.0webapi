@@ -20,7 +20,7 @@ public interface IRunDriver
 /// Runs the agent loop for a run and turns its typed events into the agent-events.md envelopes (stored, then pushed to the run's hub group).
 /// Approvals go through the secured ApprovalStore: the human decides with POST /api/v1/approvals/{id}/decision (nonce, proof, caller and device checks).
 /// </summary>
-public sealed partial class AgentRunDriver(RunStore store, IHubContext<AgentHub> hub, ILlmProvider provider, Workspace workspace, ApprovalStore approvals, AuditStore audit, ConversationStore memory, Mcp.McpToolSource mcp, IConfiguration config, Jarvis.AgentLoop.Workflows.IWorkflowStore workflows, UndoStore undo, UsageLedger usage) : IRunDriver
+public sealed partial class AgentRunDriver(RunStore store, IHubContext<AgentHub> hub, ILlmProvider provider, Workspace workspace, ApprovalStore approvals, AuditStore audit, ConversationStore memory, Mcp.McpToolSource mcp, IConfiguration config, Jarvis.AgentLoop.Workflows.IWorkflowStore workflows, UndoStore undo, UsageLedger usage, MemoryBook notes) : IRunDriver
 {
     private readonly ConcurrentDictionary<string, CancellationTokenSource> _running = new();
     private readonly ConcurrentDictionary<string, List<string>> _runFiles = new(); // files written during a run, so the next turn can be told about them
@@ -97,7 +97,9 @@ public sealed partial class AgentRunDriver(RunStore store, IHubContext<AgentHub>
         catch (Exception) { /* outside tools are optional */ }
         // Every write remembers how the file looked, so the person can undo it.
         var undoable = builtIn.Select(t => t.Spec.Name == "fs.write" ? new UndoableWrite(t, workspace, undo, (snapshot, path) => RecordSnapshot(runId, snapshot, path)) : t);
-        return undoable.Concat(outside).ToList();
+        // Long-term notes belong to the person who started the run. Saving or deleting one is T2, so it always asks.
+        var memoryTools = store.OwnerOf(runId) is { } who ? MemoryTools.Create(notes, who) : [];
+        return undoable.Concat(memoryTools).Concat(outside).ToList();
     }
 
     // The owner asked that building should just happen: see WritePolicy for exactly when a write needs no approval and what switches that off

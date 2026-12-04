@@ -61,6 +61,7 @@ public static class JarvisApp
             : new Jarvis.AgentLoop.Workflows.MemoryWorkflowStore());
         builder.Services.AddSingleton(new Jarvis.AgentLoop.Tools.UndoStore());
         builder.Services.AddSingleton(new Jarvis.Providers.UsageLedger());
+        builder.Services.AddSingleton(new Jarvis.AgentLoop.Tools.MemoryBook(builder.Configuration["Jarvis:DataDir"] is { Length: > 0 } memoryDir ? Path.Combine(memoryDir, "memory") : null));
         builder.Services.AddSingleton<AgentRunDriver>();
         // Jarvis:Driver=stub keeps the status-only walk (contract tests); the default is the real agent loop.
         builder.Services.AddSingleton<IRunDriver>(sp => builder.Configuration["Jarvis:Driver"] == "stub" ? sp.GetRequiredService<RunStubDriver>() : sp.GetRequiredService<AgentRunDriver>());
@@ -94,6 +95,7 @@ public static class JarvisApp
         app.MapFeedbackEndpoints();
         app.MapWorkspaceEndpoints();
         app.MapUsageEndpoints();
+        app.MapMemoryEndpoints();
         app.MapHub<AgentHub>("/hubs/agent");
         return app;
     }
