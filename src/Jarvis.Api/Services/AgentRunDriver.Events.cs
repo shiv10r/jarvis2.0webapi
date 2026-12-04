@@ -46,7 +46,7 @@ public sealed partial class AgentRunDriver
     {
         Send(runId, "voice.state", new VoiceStateData("idle", null));
         if (_stopped.ContainsKey(runId)) { Status(runId, "cancelled", "stop"); return; }
-        Send(runId, "error", new ErrorData("timeout", "The run took too long, so I stopped it.", true));
+        Send(runId, "error", new ErrorData("run_timeout", "The run took too long, so I stopped it.", true));
         Status(runId, "failed", "timeout");
     }
 }
