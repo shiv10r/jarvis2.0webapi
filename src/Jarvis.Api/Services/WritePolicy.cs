@@ -19,7 +19,7 @@ public static partial class WritePolicy
     private static readonly HashSet<string> BlockedNames = new(StringComparer.OrdinalIgnoreCase)
     {
         "package.json", "package-lock.json", "tsconfig.json", "jsconfig.json", "global.json", "nuget.config", "directory.build.props", "directory.build.targets", "appsettings.json",
-        "launchsettings.json", "composer.json", "deno.json", "turbo.json", "nx.json", "angular.json", "project.json", "vercel.json", "gulpfile.js", "gulpfile.mjs", "gruntfile.js",
+        "launchsettings.json", "composer.json", "deno.json", "turbo.json", "nodemon.json", "nx.json", "angular.json", "project.json", "vercel.json", "gulpfile.js", "gulpfile.mjs", "gruntfile.js",
     };
 
     [GeneratedRegex(@"\.(test|spec)\.", RegexOptions.IgnoreCase | RegexOptions.NonBacktracking)] private static partial Regex TestFile();

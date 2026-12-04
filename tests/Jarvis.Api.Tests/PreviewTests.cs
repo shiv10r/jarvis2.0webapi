@@ -43,7 +43,7 @@ internal static class PreviewTests
                 foreach (var ask in new[] { "package.json", "app/package.json", "x/tsconfig.json", "Directory.Build.targets", "tests/setup.test.js", "a.spec.mjs", ".github/workflows/x.yml", ".vscode/tasks.json", "run.ps1", "build.sh", "x.bat", "Dockerfile", "app.exe", "noext", ".env", "..\\x.html", "/abs.html" })
                     True(!WritePolicy.AutoAllow(ws, ask, tainted: false, ownFileInConversation: false, createdSoFar: 0), "should ask: " + ask);
                 foreach (var tool in new[] { "vite.config.js", "app/postcss.config.mjs", "eslint.config.js", "jest.config.json", "babel.config.json", "webpack.config.js", "karma.conf.js", "vitest.workspace.js",
-                    "babelrc.json", "app/eslintrc.js", "gulpfile.js", "Gruntfile.js", "Properties/launchSettings.json", "composer.json", "deno.json", "turbo.json", "node_modules/pkg/index.js" })
+                    "babelrc.json", "app/eslintrc.js", "gulpfile.js", "Gruntfile.js", "Properties/launchSettings.json", "composer.json", "deno.json", "turbo.json", "nodemon.json", "node_modules/pkg/index.js" })
                     True(!WritePolicy.AutoAllow(ws, tool, false, false, 0), "a file a tool runs by itself must ask: " + tool);
                 foreach (var ok in new[] { "src.js", "arc.js", "configure.html", "my-config-page.html" })
                     True(WritePolicy.AutoAllow(ws, ok, false, false, 0), "an ordinary name was refused: " + ok);
@@ -83,6 +83,11 @@ internal static class PreviewTests
                 True(res.Headers.GetValues("X-Content-Type-Options").Contains("nosniff"), "nosniff");
                 using var js = await http.GetAsync("/preview/app/app.js");
                 True((int)js.StatusCode == 200 && js.Content.Headers.ContentType!.MediaType == "text/javascript", "js type");
+                using var asked = new HttpRequestMessage(HttpMethod.Get, "/preview/app/app.js");
+                asked.Headers.TryAddWithoutValidation("Origin", "https://some-other-site.example");
+                using var other = await http.SendAsync(asked);
+                True(!other.Headers.Contains("Access-Control-Allow-Origin"), "another website may read workspace files");
+                True(other.Headers.TryGetValues("Cross-Origin-Resource-Policy", out var policy) && policy.Single() == "same-origin", "another website may embed workspace files");
                 using var dir = await http.GetAsync("/preview/app/");
                 True((int)dir.StatusCode == 200, "a folder serves its index.html");
             });

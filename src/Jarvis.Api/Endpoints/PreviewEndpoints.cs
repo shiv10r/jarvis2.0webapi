@@ -43,7 +43,9 @@ public static class PreviewEndpoints
             ctx.Response.Headers["X-Content-Type-Options"] = "nosniff";
             ctx.Response.Headers["Referrer-Policy"] = "no-referrer";
             ctx.Response.Headers["Cache-Control"] = "no-store";
-            ctx.Response.Headers["Access-Control-Allow-Origin"] = "*"; // a sandboxed page has an opaque origin, so its own module scripts are fetched cross-origin; these are public read-only files
+            // This route has no sign-in, so no other website may read or embed what it serves. The built page itself keeps this origin
+            // (allow-same-origin), so its own scripts and styles load without any cross-origin permission.
+            ctx.Response.Headers["Cross-Origin-Resource-Policy"] = "same-origin";
             return Results.File(File.ReadAllBytes(full), type);
         });
     }
