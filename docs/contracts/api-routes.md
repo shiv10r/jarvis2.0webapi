@@ -118,6 +118,8 @@ A run is one spoken or typed request. Live progress comes from the AgentHub ([ag
 
 `POST /api/v1/runs/{id}/undo` `{ "stepId": "stp_3" }` (omit = last T1 step) → 202 `{ "undoStepId": "stp_9" }`. Reverts to the snapshot commit before that step. 409 `conflict` if the step has no snapshot.
 
+Built (W7): every `fs.write` adds a step with `phase: "write"` and `snapshot: {"kind":"files","ref":...}`. Undo restores that file only when it still holds exactly what Jarvis wrote; the step becomes `undone`. 409 `changed_since` (the file was edited), `snapshot_gone` (restart or size limit), `run_active` (stop the run first). Owner or the run's own caller only; demo callers get 404.
+
 `POST /api/v1/runs/{id}/feedback` `{ "rating": "up" | "down", "note": "picked wrong file" }` → 204.
 
 ## Approvals ([approvals-policy.md](approvals-policy.md))

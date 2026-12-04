@@ -20,7 +20,7 @@ public interface IRunDriver
 /// Runs the agent loop for a run and turns its typed events into the agent-events.md envelopes (stored, then pushed to the run's hub group).
 /// Approvals go through the secured ApprovalStore: the human decides with POST /api/v1/approvals/{id}/decision (nonce, proof, caller and device checks).
 /// </summary>
-public sealed partial class AgentRunDriver(RunStore store, IHubContext<AgentHub> hub, ILlmProvider provider, Workspace workspace, ApprovalStore approvals, AuditStore audit, ConversationStore memory, Mcp.McpToolSource mcp, IConfiguration config, Jarvis.AgentLoop.Workflows.IWorkflowStore workflows) : IRunDriver
+public sealed partial class AgentRunDriver(RunStore store, IHubContext<AgentHub> hub, ILlmProvider provider, Workspace workspace, ApprovalStore approvals, AuditStore audit, ConversationStore memory, Mcp.McpToolSource mcp, IConfiguration config, Jarvis.AgentLoop.Workflows.IWorkflowStore workflows, UndoStore undo) : IRunDriver
 {
     private readonly ConcurrentDictionary<string, CancellationTokenSource> _running = new();
     private readonly ConcurrentDictionary<string, List<string>> _runFiles = new(); // files written during a run, so the next turn can be told about them
@@ -95,7 +95,9 @@ public sealed partial class AgentRunDriver(RunStore store, IHubContext<AgentHub>
         try { outside = await mcp.GetToolsAsync(ct); }
         catch (OperationCanceledException) when (ct.IsCancellationRequested) { /* stopped while loading: the run ends as cancelled */ }
         catch (Exception) { /* outside tools are optional */ }
-        return builtIn.Concat(outside).ToList();
+        // Every write remembers how the file looked, so the person can undo it.
+        var undoable = builtIn.Select(t => t.Spec.Name == "fs.write" ? new UndoableWrite(t, workspace, undo, (snapshot, path) => RecordSnapshot(runId, snapshot, path)) : t);
+        return undoable.Concat(outside).ToList();
     }
 
     // The owner asked that building should just happen: see WritePolicy for exactly when a write needs no approval and what switches that off
@@ -171,6 +173,14 @@ public sealed partial class AgentRunDriver(RunStore store, IHubContext<AgentHub>
     }
 
     private static readonly HttpClient WebHttp = WebTools.CreateClient(); // read-only web research: public addresses only, no cookies, no redirects followed by the client itself
+
+    private void RecordSnapshot(string runId, string snapshotId, string path)
+    {
+        var now = DateTimeOffset.UtcNow;
+        var step = new StepUpdatedData(Ids.New("stp"), "succeeded", now, now, new Snapshot("files", snapshotId), null, "write", "wrote " + path);
+        store.UpsertStep(runId, step);
+        Send(runId, "plan.step.updated", step);
+    }
 
     private static string Norm(string path) => path.Replace('\\', '/').Trim().ToLowerInvariant();
 

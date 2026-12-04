@@ -460,3 +460,7 @@ Newest first. Format and rules: [README.md](README.md).
 - Build mode runs plan, then code, test and review per task, with limits, retry with a growing wait on a busy model, saved state and `POST /runs/{id}/retry`.
 - Policy: a file the current run itself wrote counts as Jarvis's own, so fixing it after a failed check or review needs no new approval. The 30-write limit and the web-taint rule still apply.
 - A plan with more than one task asks for one tap before any code is written.
+
+## 2026-12-05 — W7 undo
+- File snapshots are kept in memory (20 MB, 500 entries); after a restart a change can no longer be undone. Restore refuses a file changed since Jarvis wrote it.
+- Security fix found while building it: `POST /runs/{id}/undo` did not check who owned the run. It now does, and demo callers are refused.
