@@ -41,7 +41,7 @@ public sealed class AgentLoop(
             var calls = new List<ToolCall>();
             try
             {
-                await foreach (var chunk in provider.StreamAsync(new ProviderRequest(_o.PromptId, messages, specs), ct))
+                await foreach (var chunk in provider.StreamAsync(new ProviderRequest(_o.PromptId, messages, specs, _o.Model), ct))
                 {
                     if (chunk.Kind == ChunkKind.TextDelta && chunk.Text is { Length: > 0 })
                     {
@@ -57,6 +57,13 @@ public sealed class AgentLoop(
                 return new AgentLoopResult(false, text.ToString(), step);
             }
 
+            if (calls.Count == 0 && string.IsNullOrWhiteSpace(text.ToString()))
+            {
+                // A model that returns nothing (a rate limit or an outage can look like this) must never end as a blank "success".
+                emit(new RunFailed("provider_unavailable", "The model returned no answer. Please try again in a moment."));
+                return new AgentLoopResult(false, "", step);
+            }
+
             if (calls.Count == 0)
             {
                 emit(new ReplyFinal(text.ToString()));
@@ -65,7 +72,7 @@ public sealed class AgentLoop(
 
             if (text.Length > 0) messages.Add(new ChatMessage("assistant", text.ToString()));
             foreach (var call in calls)
-                messages.Add(new ChatMessage("tool", await RunCallAsync(call, $"call_{++callCounter}", ct)));
+                messages.Add(new ChatMessage("tool", await RunCallAsync(call, $"{_o.CallIdPrefix}call_{++callCounter}", ct)));
         }
 
         emit(new RunFailed("step_limit", $"No final answer after {_o.MaxSteps} steps."));

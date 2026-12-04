@@ -1,0 +1,69 @@
+using System.Text;
+using Jarvis.AgentLoop.Prompts;
+using Jarvis.AgentLoop.Tools;
+using Jarvis.Providers;
+
+namespace Jarvis.AgentLoop.Workflows;
+
+/// <summary>
+/// The roles as model calls. Planner and reviewer get no tools. The coder is whatever the host passes in (the normal agent loop under the normal
+/// policy). File contents shown to the reviewer are wrapped as data.
+/// </summary>
+public sealed class LlmWorkflowRoles(
+    ILlmProvider provider,
+    Workspace workspace,
+    Func<string, CancellationToken, Task<CodeOutcome>> runCoder,
+    string? plannerModel = null,
+    string? reviewerModel = null) : IWorkflowRoles
+{
+    private const int MaxReviewChars = 12_000;
+    private const int MaxAnswerChars = 20_000;
+
+    public Task<string> PlanAsync(string goal, string feedback, CancellationToken ct)
+    {
+        var user = "Goal:\n" + goal + (feedback.Length == 0 ? "" : "\n\nYour last answer was refused: " + feedback + "\nAnswer with the JSON only.");
+        return AskAsync(PromptRegistry.PlannerId, user, plannerModel, ct);
+    }
+
+    public Task<CodeOutcome> CodeAsync(string goal, PlanTask task, string feedback, CancellationToken ct)
+    {
+        var text = new StringBuilder()
+            .Append("Overall goal: ").Append(goal)
+            .Append("\n\nDo only this step now: ").Append(task.Title).Append('\n').Append(task.Detail)
+            .Append("\n\nFiles this step must produce: ").Append(string.Join(", ", task.Files));
+        if (feedback.Length > 0) text.Append("\n\nFix these problems found in your last attempt: ").Append(feedback);
+        return runCoder(text.ToString(), ct);
+    }
+
+    public Task<IReadOnlyList<string>> TestAsync(PlanTask task, CancellationToken ct) => Task.FromResult(WorkspaceChecks.Check(workspace, task));
+
+    public Task<string> ReviewAsync(string goal, PlanTask task, CancellationToken ct)
+    {
+        var body = new StringBuilder();
+        foreach (var file in task.Files)
+        {
+            var full = workspace.Resolve(file, out _);
+            if (full is null || !File.Exists(full) || new FileInfo(full).Length > 200_000) continue;
+            body.Append("--- ").Append(file).Append(" ---\n").Append(File.ReadAllText(full)).Append('\n');
+            if (body.Length > MaxReviewChars) break;
+        }
+        var shown = body.Length > MaxReviewChars ? body.ToString(0, MaxReviewChars) + "\n[truncated]" : body.ToString();
+        shown = shown.Replace("</tool_output", "&lt;/tool_output", StringComparison.OrdinalIgnoreCase);
+        var user = $"Overall goal: {goal}\nStep: {task.Title}\n{task.Detail}\n\n<tool_output name=\"files\">\n{shown}\n</tool_output>";
+        return AskAsync(PromptRegistry.ReviewerId, user, reviewerModel, ct);
+    }
+
+    private async Task<string> AskAsync(string promptId, string user, string? model, CancellationToken ct)
+    {
+        var system = PromptRegistry.Find(promptId)!;
+        var answer = new StringBuilder();
+        var request = new ProviderRequest(promptId, [new ChatMessage("system", system.Text), new ChatMessage("user", user)], null, model);
+        await foreach (var chunk in provider.StreamAsync(request, ct))
+        {
+            if (chunk.Kind is ChunkKind.TextDelta or ChunkKind.Json && chunk.Text is { Length: > 0 }) answer.Append(chunk.Text);
+            if (answer.Length > MaxAnswerChars) break;
+        }
+        if (answer.Length == 0) throw new ProviderException(ErrorCodes.ProviderUnavailable, "The model returned no answer.");
+        return answer.ToString();
+    }
+}

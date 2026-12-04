@@ -2,6 +2,13 @@
 
 Newest first. Format and rules: [README.md](README.md).
 
+## D-069 · 2026-12-02 · W1 UI takeover, stale-state correction and the prompt registry note
+- **Decided by:** Claude (rule 14c takeover, rule 15 defaults; docs and feature branches only).
+- **What:** the dispatcher produced nothing in three rounds for L5-7, L5-13 and L4-9, so Claude took them over. Tests first (`test: L5-7`, `test: L5-13`, `test: L4-9`), then the components: changes panel + `parseDiff` (7 tests), stop/undo controls (5), hands-free orb view (4). Pushed on `feature/jv-w1-oc-l5-7`, `feature/jv-w1-oc-l5-13`, `feature/jv-w1-oc-l4-9`; also pushed the earlier web branches and the API `h-*` branches. They are not merged: the shipped W2/W3 UI supersedes the W1 drawer components and the work drawer stays parked until the runner is wired.
+- **State correction:** the main checkouts were 97 (web) and 119 (API) commits behind `origin/devlop01` and their pipeline-state described an old gate. Fetched, checked open PRs (none), fast-forwarded both `feature/jv-mvp` branches to `origin/devlop01`, and refreshed `pipeline-state.md`. The stale uncommitted docs edits from 11-30 were stashed, not lost.
+- **Prompt registry:** added the topic 2 section to `FDE-TOPICS.md` from D-055 (paths, 5 tests, offline A/B limit) and removed the stale "no prompt registry yet" line.
+- **Not merged:** the API `h-*` branches (files already in `devlop01`) and the `dm-*` demo branches (superseded).
+
 ## D-068 · 2026-12-01 · Owner lifts the merge hold: merge to devlop01 and main once CI is done
 - **Decided by:** owner (messages: "u have the access git commit push merge fix deploy once cicd done as long as its recommended and safe" and "on the main also")
 - **What:** D-065 (hold all merges) is lifted for the final W5 milestone. Under rule 4 Claude opens one PR per repo into `devlop01`, merges it when the code review is clean, the security review is clean and CI is green, then does the same from `devlop01` into `main`. **Deploy is still not delegated** by `CLAUDE.md` (rule 4 "Deploy is not covered", rule 15 "Never delegated"): the owner must edit those lines and create the hosting accounts and secrets themselves.
@@ -436,3 +443,48 @@ Newest first. Format and rules: [README.md](README.md).
 - **What:** `C:\Users\ADMIN\Codebase\jarvis` is never changed. Code is reused by copying it into v2.0 and adapting it there.
 - **Why:** v1 is a separate, running product.
 - **Applied in:** `jarvisv2.0/CLAUDE.md`, guard hook (blocks writes and shell paths into v1).
+
+## 2026-12-02 — OpenCode driven by direct runs (rule 16)
+- Dispatcher micro-jobs wrote nothing (tokens 0); a direct `opencode run` with a full prompt in its own worktree worked: 5 test files, 304/304 tests, merged locally into the webapp wave branch `feature/jv-mvp` (rule 12, not a PR). Use direct runs for OpenCode work from now on; dispatcher queue left idle.
+- The long-running `opencode.exe` is the owner's interactive session, not a runaway; it did the runner merge and contract gaps. Monitored by git activity, not dispatcher status.
+
+## 2026-12-04 — Guard hook closes the push bypass (rule 11)
+- `.claude/hooks/guard.mjs` now drops git's global options before the push checks, and also blocks combined -f flags, --mirror and full ref names of protected branches. 11 cases added to `guard.test.mjs`; 75/75 pass.
+- Tightening only. Permission allow/ask lists were not changed; that waits for the owner.
+
+## 2026-12-05 — owner: build everything; push, open PRs and merge without asking
+- **Owner said:** the permission settings are updated; auto merge, PR and push are allowed; stop asking, complete all application development and report when it is done.
+- **Applied:** push, PR and merge need no further prompt. The rule 4 quality conditions stay (clean code review, security review when gated, CI green, milestone PR). Deploy, secrets, paid calls, the sandbox container switch and unlisted packages stay excluded.
+
+## 2026-12-05 — W7 workflow engine (contract: docs/contracts/workflow.md)
+- Build mode runs plan, then code, test and review per task, with limits, retry with a growing wait on a busy model, saved state and `POST /runs/{id}/retry`.
+- Policy: a file the current run itself wrote counts as Jarvis's own, so fixing it after a failed check or review needs no new approval. The 30-write limit and the web-taint rule still apply.
+- A plan with more than one task asks for one tap before any code is written.
+
+## 2026-12-05 — W7 undo
+- File snapshots are kept in memory (20 MB, 500 entries); after a restart a change can no longer be undone. Restore refuses a file changed since Jarvis wrote it.
+- Security fix found while building it: `POST /runs/{id}/undo` did not check who owned the run. It now does, and demo callers are refused.
+
+## 2026-12-05 — W7 metering, model per role, busy retry
+- Every model call is recorded per run and role; `usage` events and `GET /api/v1/usage`. No built-in price list: a guessed price would mislead.
+- When live models are busy the router waits 3 s and tries them once more before the offline brain.
+
+## 2026-12-05 — W7 long-term memory and LLM-as-judge
+- Notes are saved only after the person approves the exact text (T2), kept per user, in `Jarvis:DataDir` when set.
+- Judge with schema-checked scores and 8 calibration answers. `evals/agent --judge-live` was NOT run: a live model call needs the owner's OK (rule 5).
+
+## 2026-12-05 — W7 retrieval service on the standard library
+- Built without FastAPI or Postgres: installing the approved Python packages needs a requirements file the owner has agreed to (see lessons). The routes are framework-free so a FastAPI front can call them later.
+- Feature-hashing embedder until a learned one is allowed. Workspace text is sent only to a loopback address.
+- CI now also runs the runner escape tests and the Python tests, which it did not before.
+
+## 2026-12-05 — W7 review fixes (security-reviewer and code-reviewer)
+- No-approval writes now exclude tool-run files (`*.config.*`, `*.setup.*`, `*.workspace.*`, `*rc.*` for known tools, `launchSettings.json` and similar) and anything under `node_modules`.
+- A conversation that has read the web or an outside tool keeps asking in later runs; a new chat starts clean.
+- NOT applied: marking `fs.read`, `docs.search` and recalled memory as tainted. It would make every "improve this app" request ask for each file, against the owner's wish that building just happens. Remaining risk: text planted in a workspace file can lead to a NEW plain `.js`/`.html` file without a tap; nothing runs it unless something already references it. Owner may choose the stricter rule.
+- Build roles use a provider without the offline fallback, so a busy model is retried. CI actions are pinned to commits.
+
+## 2026-12-05 — W7 review round 2: preview files were readable by any website
+- `/preview/` has no sign-in and sent `Access-Control-Allow-Origin: *`. Removed; it now sends `Cross-Origin-Resource-Policy: same-origin`. Checked in a real browser: built apps still run in the web app, another origin can neither read nor embed.
+- `nodemon.json` joined the files that always ask.
+- Open for the deploy review: the local mock environment accepts requests without a token and does not check the Host header (DNS rebinding). Not changed in this wave.

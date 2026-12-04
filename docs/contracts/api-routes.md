@@ -114,7 +114,11 @@ A run is one spoken or typed request. Live progress comes from the AgentHub ([ag
 
 `POST /api/v1/runs/{id}/stop` `{ "reason": "voice" | "button" | "barge_in" }` → 202 `{ "status": "cancelling" }`. Kills the runner process tree and cancels TTS. Idempotent; 409 `run_not_active` if already ended.
 
+`POST /api/v1/runs/{id}/retry` (no body) → 202 as for create. Continues a `build` run that failed or was stopped: the saved plan and finished tasks are kept. 409 `run_not_retryable` otherwise.
+
 `POST /api/v1/runs/{id}/undo` `{ "stepId": "stp_3" }` (omit = last T1 step) → 202 `{ "undoStepId": "stp_9" }`. Reverts to the snapshot commit before that step. 409 `conflict` if the step has no snapshot.
+
+Built (W7): every `fs.write` adds a step with `phase: "write"` and `snapshot: {"kind":"files","ref":...}`. Undo restores that file only when it still holds exactly what Jarvis wrote; the step becomes `undone`. 409 `changed_since` (the file was edited), `snapshot_gone` (restart or size limit), `run_active` (stop the run first). Owner or the run's own caller only; demo callers get 404.
 
 `POST /api/v1/runs/{id}/feedback` `{ "rating": "up" | "down", "note": "picked wrong file" }` → 204.
 
@@ -196,3 +200,11 @@ Outside servers are listed in `Jarvis:McpServers` (`Name`, `Url`, optional `Toke
 ## Later stages (shape reserved, not built in W1)
 
 `/api/v1/memory` (S4), `/api/v1/documents` and `/api/v1/search` (RAG, S4), `/api/v1/evals` (S5), `/api/v1/connectors` (W3 T-D). Their contracts are written at the start of their wave. Deleting Jarvis data uses `DELETE` with a `tap` approval and is a 30-day soft delete.
+
+## Usage (built, W7)
+
+`GET /api/v1/usage` (owner only) → `{ "total": {...}, "byRole": [...], "byModel": [...], "byRun": [...] }`. Each group: `name`, `calls`, `inputTokens`, `outputTokens`, `costUsd`, `latencyP50Ms`, `latencyP95Ms`. Covers the newest 5000 calls since the API started. Cost is 0 unless `Jarvis:Prices:<model>:In` and `:Out` (per million tokens) are set. Models per role: `Jarvis:Models:Agent`, `:Planner`, `:Coder`, `:Reviewer`, optionally prefixed `groq:` or `gemini:`.
+
+## Memory (built, W7)
+
+`GET /api/v1/memory` → `{ "items": [{ "id", "text", "at" }] }`; `DELETE /api/v1/memory/{id}` → 204 or 404. Owner only. The agent saves notes with `memory.remember` (T2, always asks), reads them with `memory.recall` (T0) and removes them with `memory.forget` (T2). Anything that looks like a secret is refused.

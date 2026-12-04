@@ -1,50 +1,40 @@
 # Pipeline state
 
-Read first in every session. Flow: WORKFLOW.md, HANDOFF.md, OPENCODE-PLAN.md, REAL-MVP-PLAN.md, RUNNING.md. Updated 2026-11-30.
+Read first in every session. Flow: WORKFLOW.md, HANDOFF.md, REAL-MVP-PLAN.md, RUNNING.md, OWNER-CHECKLIST.md. Updated 2026-12-04.
 
-- **Autopilot:** blocked - everything left needs the owner (rule 15): say "merge" for API PR #5 and web PR #5 (then "deploy" if wanted); set GROQ_API_KEY / GEMINI_API_KEY; choose a Postgres host before the database wave; flip the Docker switch before the sandbox wave. All other planned work is built, tested and in those PRs. CI is green on both.
+- **Autopilot:** on. On 2026-12-04 the owner approved all recommended changes and asked to complete everything pending without stopping.
+- **Yardstick:** `docs/PLAN.md`, reviewed in `docs/findings/plan-vs-reality.md` (about 45 to 50% of the original plan on 2026-12-02).
+- **Integration:** one `feature/jv-w7-<topic>` branch per item, merged locally into `feature/jv-mvp`.
 
 ## Where we are
 
-The MVP milestone is merged into `devlop01` (API PR #1, web PR #1). `devlop01` was promoted to `main` (API #2, web #2 merged). Everything since is on feature branches in open PRs, waiting for the owner's "merge" (rule 4):
+- `devlop01` and `main` carry the MVP, W2/W3 and the W5 polish. Nothing is deployed.
+- On `feature/jv-mvp`, not yet on `devlop01`: lite runner (not wired), project view, workflow engine and Build mode, undo, usage and model-per-role, long-term memory, LLM-as-judge, retrieval service with `docs.search` over it, CI jobs for runner and Python tests.
+- The policy engine source is on `feature/jv-w1-l2-policy`, without tests L2-10/11/12 or a security review; nothing calls it.
 
-- **API PR #5** (`feature/jv-w3-evals` into `devlop01`): the consolidated W2 + W3 work. It supersedes API #3 and #4 (closed).
-- **Web PR #5** (`feature/jv-w3-voice` into `devlop01`): the consolidated web work. It supersedes web #3 and #4 (closed).
-- Nothing is deployed. Render has no Jarvis service yet.
+## W7 progress
 
-## What the product does today
+| Item | State |
+|---|---|
+| Workflow engine, plan approval, retry/resume, Build UI | done |
+| Undo for file writes | done |
+| Retry on busy models, cost and latency per call and role, model per role | done |
+| Long-term memory; LLM-as-judge (not run live) | done |
+| Retrieval: 3 chunking strategies, hybrid search, citations, refusal, retrieval eval | done on the standard library, in memory |
+| Usage and memory screens | in progress |
+| Security and code review of W7, screenshot gallery, milestone PR | in progress |
+| Runner wired to the agent; policy engine tests and review | not started |
+| Git and pull request tools | needs a GitHub token (owner) |
 
-Type or speak a request. An agent loop (Groq, then Gemini, then an offline brain) calls safe read-only tools by itself, asks before anything that writes, validates every tool call's arguments against its schema, remembers the last 10 turns of a conversation, and streams every step live. It can search the workspace's documents and answer with citations. Finished runs survive a restart. Any MCP client can use its read-only tools at `/mcp`. Speech to text works in the browser's own engine, or by recording and uploading to the API (Groq Whisper).
+## Needs the owner (an approval of recommendations does not provide these)
 
-## Evidence (2026-11-30)
-
-- API suite no failures; AgentLoop 110 tests; Providers 27; Live providers 20; MockServer 7. Web 79 vitest + 174 node tests; typecheck, build, limits ok.
-- Agent eval: 17 golden tasks, success 100%, trajectory 100%, 1.8 steps per task, p95 about 125 ms (`evals/agent/results/latest.json`); proven able to fail.
-- Real-browser checks (Playwright, `.cache/playwright`): gallery 36 screenshots (6 sizes x dark/light), memory 3/3, voice 4/4, live API 10/10.
-- CI: the .NET suites never ran in CI before (D-054). A `dotnet-tests` job now runs them and the eval.
-
-## Decisions logged this stretch
-
-D-045 device secrets and PIN lockout, D-046 signed grants verified, D-047 delegation, D-048 rate limit and capped store, D-049 memory, D-050 headers and safe logging, D-051 document search, D-052 MCP server, D-053 speech to text, D-054 argument validation, eval and CI, D-055 prompt registry and the MockServer CI gap, D-056 MCP client.
-
-## Next (Claude lane)
-
-1. CI is green on API PR #5 (ci and dotnet-tests) and web PR #5. The new dotnet-tests job found and fixed one gap (MockServer tests missing from the solution).
-2. Prompt registry is built (D-055); a live A/B needs model keys.
-3. FDE-TOPICS.md and STATUS.md are updated; add the prompt registry note to topic 2.
-4. Parked: work drawer (needs the runner), device screenshots (owner).
-
-## Needs the owner (rule 15 never delegates these)
-
-- Say "merge" for each open PR by number, then "deploy" if you want it live (hosting accounts and env vars are yours).
-- `GROQ_API_KEY` / `GEMINI_API_KEY` as environment variables, for the first real model call and real transcription.
-- A Postgres server (for example a free Supabase project) before the database and accounts wave; the Docker switch in `jv2-allow.json` before the sandbox wave.
-- Decisions on which outside MCP servers Jarvis may use (Jarvis as an MCP client).
+- Deploy: hosting accounts, dashboard secrets, and an edit to `CLAUDE.md` rules 4 and 15.
+- Postgres with pgvector, and an OK to install the approved Python packages from a committed requirements file.
+- One OK for live model calls (judge calibration, workflow completion rate, faithfulness).
+- Docker switch in `.claude/jv2-allow.json`.
+- Outside MCP servers to allow; a GitHub token for pull requests from Jarvis.
+- Real iPhone and Android checks (`docs/OWNER-CHECKLIST.md`).
 
 ## OpenCode
 
-Dispatcher stopped (file `tools/opencode/STOP`). It produced no file changes in the 2026-11-30 run; Claude took over every job. Re-queue only small one-file jobs.
-
-## Owner end-review list (rule 15)
-
-Decisions 1-6 defaults; the 21 approved packages (Playwright 1.65.1 installed in the web repo); @types packages missing (component typecheck); keys as environment variables; ownership gaps; `policy.json` owner-only; ECDSA grants; fonts and mode colours; hosting accounts; the permission rules added in `.claude/settings.local.json`.
+The dispatcher's micro-jobs write nothing. Direct `opencode run` with a full prompt in its own worktree works (2026-12-02). Verify its output by running the tests.

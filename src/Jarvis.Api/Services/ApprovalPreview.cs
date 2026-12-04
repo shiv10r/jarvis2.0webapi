@@ -12,6 +12,21 @@ public static class ApprovalPreview
     {
         var preview = new Dictionary<string, object?> { ["tool"] = tool, ["args"] = argsJson };
         if (tool == "code.test") preview["plan"] = CodePlan.Describe(workspace, argsJson);
+        if (tool == "workflow.plan") preview["plan"] = DescribeBuild(argsJson);
         return preview;
+    }
+
+    /// <summary>One short line per step, so every step and every file fits on the card.</summary>
+    private static string DescribeBuild(string argsJson)
+    {
+        using var doc = System.Text.Json.JsonDocument.Parse(argsJson);
+        var lines = new List<string> { doc.RootElement.GetProperty("summary").GetString() ?? "" };
+        var number = 0;
+        foreach (var task in doc.RootElement.GetProperty("tasks").EnumerateArray())
+        {
+            lines.Add($"{++number}. {task.GetProperty("title").GetString()}");
+            lines.Add("   files: " + string.Join(", ", task.GetProperty("files").EnumerateArray().Select(f => f.GetString())));
+        }
+        return string.Join('\n', lines);
     }
 }

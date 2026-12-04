@@ -14,6 +14,8 @@ for (var i = 0; i < args.Length; i++)
     else if (args[i] == "--json" && i + 1 < args.Length) jsonPath = args[++i];
     else if (args[i] == "--prompt" && i + 1 < args.Length) promptId = args[++i];
 }
+// --judge-live grades the calibration answers with a real model (needs GROQ_API_KEY or GEMINI_API_KEY; free tier, but it is a live call).
+if (args.Contains("--judge-live")) return await JudgeCalibration.RunLiveAsync();
 if (Jarvis.AgentLoop.Prompts.PromptRegistry.Find(promptId) is null)
 {
     Console.Error.WriteLine($"unknown prompt id {promptId}; known: {string.Join(", ", Jarvis.AgentLoop.Prompts.PromptRegistry.Ids)}");

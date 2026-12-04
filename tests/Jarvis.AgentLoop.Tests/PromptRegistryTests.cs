@@ -40,7 +40,7 @@ internal static class PromptRegistryTests
 
         await T("Latest returns the highest version of a name", () =>
         {
-            True(PromptRegistry.Latest("agent.system")?.Id == "agent.system@2", "latest was " + PromptRegistry.Latest("agent.system")?.Id);
+            True(PromptRegistry.Latest("agent.system")?.Id == "agent.system@3", "latest was " + PromptRegistry.Latest("agent.system")?.Id);
             True(PromptRegistry.Latest("nope") is null, "unknown name resolved");
             return Task.CompletedTask;
         });

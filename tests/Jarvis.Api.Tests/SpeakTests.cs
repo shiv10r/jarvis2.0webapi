@@ -95,6 +95,15 @@ internal static class SpeakTests
             await b.StopAsync();
             True(first.Status == 503 && second.Status == 429, $"first {first.Status}, second {second.Status}"); // 503: no key (budget not yet used up); 429: the budget of 50 characters is gone
         });
+        await T("with a Groq key and no Jarvis:TtsProvider the paid server voice stays off (the free browser voice speaks)", async () =>
+        {
+            var b = JarvisApp.Build(["--urls", "http://127.0.0.1:0", "--Jarvis:Environment=production", $"--Jarvis:OwnerToken={Owner}", "--GROQ_API_KEY=not-a-real-key-for-tests"]);
+            await b.StartAsync();
+            using var bh = new HttpClient { BaseAddress = new Uri(b.Urls.First()) };
+            var (s, body, _) = await Send(bh, "{\"text\":\"hi\"}", Owner);
+            await b.StopAsync();
+            True(s == 503 && body.Contains("tts_unavailable"), $"{s} {body}");
+        });
         return failed;
     }
 }

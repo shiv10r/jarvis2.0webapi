@@ -9,13 +9,19 @@ public static class ProviderRegistry
     public const string GroqKeyName = "GROQ_API_KEY";
     public const string GeminiKeyName = "GEMINI_API_KEY";
 
-    public static ILlmProvider Build(Func<string, string?> env, HttpClient http, ILlmProvider fallback, ProviderRouterOptions? options = null)
+    /// <param name="fallbackWhenBusy">False for work that must see a busy model as an error (so it can wait and retry) instead of an offline answer.</param>
+    public static ILlmProvider Build(Func<string, string?> env, HttpClient http, ILlmProvider fallback, ProviderRouterOptions? options = null, bool fallbackWhenBusy = true)
     {
         var chain = new List<ILlmProvider>();
-        if (!string.IsNullOrWhiteSpace(env(GroqKeyName))) chain.Add(new GroqProvider(http, () => env(GroqKeyName)));
-        if (!string.IsNullOrWhiteSpace(env(GeminiKeyName))) chain.Add(new GeminiProvider(http, () => env(GeminiKeyName)));
+        if (!string.IsNullOrWhiteSpace(env(GroqKeyName)))
+        {
+            // Several Groq models in a row: every model has its own free-tier limit, so when the best one is rate limited the next one answers.
+            var catalog = ModelCatalog.ForGroq(http, () => env(GroqKeyName), env("Jarvis:GroqModel"));
+            for (var rank = 0; rank < 3; rank++) chain.Add(new GroqProvider(http, () => env(GroqKeyName), catalog: catalog, rank: rank));
+        }
+        if (!string.IsNullOrWhiteSpace(env(GeminiKeyName))) chain.Add(new GeminiProvider(http, () => env(GeminiKeyName), catalog: ModelCatalog.ForGemini(http, () => env(GeminiKeyName), env("Jarvis:GeminiModel"))));
         if (chain.Count == 0) return fallback;
-        chain.Add(fallback); // when every live provider fails, the offline brain still answers
+        if (fallbackWhenBusy) chain.Add(fallback); // when every live provider fails, the offline brain still answers
         return new ProviderRouter(chain, options);
     }
 

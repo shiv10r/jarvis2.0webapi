@@ -129,6 +129,17 @@ public sealed class RunStore
         return all.OrderByDescending(r => r.CreatedAt).ThenBy(r => r.Id, StringComparer.Ordinal).ToList();
     }
 
+    private readonly System.Collections.Concurrent.ConcurrentDictionary<string, bool> _retried = new();
+
+    /// <summary>True once per run: two requests to continue the same run start only one new build.</summary>
+    public bool TryClaimRetry(string id) => _retried.TryAdd(id, true);
+
+    public void SetPlan(string id, PlanProposedData plan)
+    {
+        if (!_runs.TryGetValue(id, out var e)) return;
+        lock (e.Gate) e.Detail = e.Detail with { Plan = plan };
+    }
+
     /// <summary>Adds or replaces a step by id (the agent loop and undo use this).</summary>
     public bool UpsertStep(string id, StepUpdatedData step)
     {

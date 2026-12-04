@@ -4,6 +4,10 @@
 Type or speak a request in the web app; the API runs an agent loop (a model or the offline brain), runs safe read-only tools by itself, and asks you with an approval card before anything that writes. Everything streams live to the screen and is spoken back by the browser.
 
 ## Run it on your computer
+**Easiest:** `powershell -ExecutionPolicy Bypass -File scripts
+un-local.ps1` starts the API and the web app in two windows and opens the browser. Keys go in a `.env` file in this repo (git ignores it); the script loads it into the API window only and prints names, never values.
+
+Or by hand:
 1. **API** (from the API repo): set a folder Jarvis may use, then run.
    `Jarvis__WorkspaceRoot=<a folder>` then `dotnet run --project src/Jarvis.Api --urls http://localhost:5080`
 2. **Web app** (from the web repo): `npm ci` once, then `npx vite`. Open http://localhost:5173.
@@ -46,10 +50,21 @@ Local mode (the default, `Jarvis__Environment` unset) accepts requests without a
 | `Jarvis__DataDir` | where finished runs are saved | memory only |
 | `GROQ_API_KEY`, `GEMINI_API_KEY` | live models; `GROQ_API_KEY` also enables speech to text and the default server voice | offline brain |
 | `ELEVENLABS_API_KEY` | optional premium voice for `POST /api/v1/voice/speak` | browser voice |
-| `Jarvis:TtsProvider` | `groq`, `elevenlabs` or `auto` (Groq first) | `auto` |
+| `Jarvis:TtsProvider` | server voice: `groq` (paid per character, needs terms accepted in the Groq console), `elevenlabs` (free plan about 10,000 characters a month) or `auto`. **Off by default**: the free browser voice speaks | off |
+| `Jarvis__Models__Agent`, `__Planner`, `__Coder`, `__Reviewer` | model per role, optionally `groq:<name>` or `gemini:<name>` | the provider's current model |
+| `Jarvis__Prices__<model>__In`, `__Out` | price per million tokens, for the usage screen | 0 |
+| `Jarvis__RagUrl`, `Jarvis__RagToken` | the local retrieval service (`ai-service/README.md`); only `http://127.0.0.1` or `localhost` | off (keyword search) |
 | `Jarvis__RunsPerMinute`, `Jarvis__DemoRunsPerMinute` | run-start rate limits | 30 and 5 |
 | `Jarvis__VoiceCallsPerMinute`, `Jarvis__McpCallsPerMinute` | speech-to-text and MCP rate limits | 30 and 120 |
 | `Jarvis__McpToken` | turns on `POST /mcp` (Jarvis's read-only tools for MCP clients) with its OWN token; the owner token is never accepted there, so a leaked MCP client config is read-only | off (403 `mcp_disabled`) |
 | `Jarvis__McpServers__0__Name`, `__Url`, `__TokenVar` | outside MCP servers Jarvis may use (https only; every outside tool asks first). `TokenVar` is the NAME of a setting that must start with `MCP_` and holds that server's token | none (nothing trusted) |
 
 Other endpoints to know: `POST /mcp` (Jarvis's read-only tools for MCP clients, owner token), `POST /api/v1/voice/transcribe` (speech to text, owner token, 2 MB cap).
+
+## Build mode, undo, memory
+
+- Pick **Build** above the talk bar: Jarvis plans, writes, checks and reviews step by step. A plan with several steps asks once before starting. **Continue build** picks up a failed or stopped build. Build mode needs a model key.
+- **Undo last file change** restores the file Jarvis wrote, unless it was edited since. Undo points do not survive a restart.
+- Ask Jarvis to remember something and approve the text. Settings shows what it remembers, and what the models cost in calls, tokens and time.
+- A conversation that has read the web asks before every write until you start a new chat.
+
