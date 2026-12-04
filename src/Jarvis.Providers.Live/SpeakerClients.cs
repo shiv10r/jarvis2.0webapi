@@ -16,7 +16,20 @@ internal static class SpeakerHttp
         catch (OperationCanceledException) when (!ct.IsCancellationRequested) { throw HttpFailures.Network(provider); } // the client's own timeout
         using (res)
         {
-            if (HttpFailures.FromStatus(provider, res.StatusCode) is { } err) throw err;
+            if (HttpFailures.FromStatus(provider, res.StatusCode) is { } err)
+            {
+                // The provider's own error text (for example "accept the model terms in the console") is kept in the server log only; it is cut short and is never sent to the client.
+                string? reason = null;
+                try
+                {
+                    var raw = await res.Content.ReadAsStringAsync(ct);
+                    using var doc = JsonDocument.Parse(raw.Length > 4000 ? raw[..4000] : raw);
+                    var e = doc.RootElement.TryGetProperty("error", out var eo) ? eo : doc.RootElement;
+                    reason = e.TryGetProperty("message", out var m) && m.ValueKind == JsonValueKind.String ? m.GetString() : null;
+                }
+                catch { /* no readable reason: the status alone is reported */ }
+                throw reason is null ? err : new ProviderException(err.Code, $"{err.Message} Reason: {(reason.Length > 240 ? reason[..240] : reason)}", err.Failover);
+            }
             try
             {
                 await using var stream = await res.Content.ReadAsStreamAsync(ct);
@@ -44,7 +57,7 @@ internal static class SpeakerHttp
 /// Groq text to speech (OpenAI-compatible /audio/speech). Same key as the chat models (GROQ_API_KEY), so there is nothing extra to set up.
 /// The model and voice are settings because Groq changes its voice models; the key goes only into the Authorization header.
 /// </summary>
-public sealed class GroqSpeaker(HttpClient http, Func<string?> apiKey, string model = "playai-tts", string voice = "Fritz-PlayAI", string baseUrl = "https://api.groq.com/openai/v1") : ISpeaker
+public sealed class GroqSpeaker(HttpClient http, Func<string?> apiKey, string model = "canopylabs/orpheus-v1-english", string? voice = null, string baseUrl = "https://api.groq.com/openai/v1", ModelCatalog? catalog = null) : ISpeaker
 {
     public string Name => "groq-tts";
     public override string ToString() => "groq-tts"; // never prints configuration
@@ -53,7 +66,9 @@ public sealed class GroqSpeaker(HttpClient http, Func<string?> apiKey, string mo
     {
         var key = apiKey();
         if (string.IsNullOrWhiteSpace(key)) throw new ProviderException(HttpFailures.AuthFailed, "groq has no API key", failover: false);
-        using var msg = new HttpRequestMessage(HttpMethod.Post, baseUrl.TrimEnd('/') + "/audio/speech") { Content = SpeakerHttp.Json(new { model, input = text, voice, response_format = "wav" }) };
+        var useModel = (catalog is null ? null : await catalog.GetAsync(ct)) ?? model; // the live list wins: Groq retires speech models too
+        var useVoice = voice ?? (useModel.Contains("orpheus", StringComparison.OrdinalIgnoreCase) ? "troy" : "Fritz-PlayAI");
+        using var msg = new HttpRequestMessage(HttpMethod.Post, baseUrl.TrimEnd('/') + "/audio/speech") { Content = SpeakerHttp.Json(new { model = useModel, input = text, voice = useVoice, response_format = "wav" }) };
         msg.Headers.TryAddWithoutValidation("Authorization", "Bearer " + key);
         return await SpeakerHttp.PostAsync(http, "groq", msg, "audio/wav", ct);
     }

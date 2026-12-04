@@ -15,6 +15,19 @@ public static class WriteTools
 
     public static IReadOnlyList<IAgentTool> Create(Workspace ws) => [new FsWrite(ws)];
 
+    /// <summary>
+    /// A known way generated apps break, caught at the moment of writing so the model fixes the file in the same turn. A style written as a string inside a script template
+    /// (style="color: red") crashes React with error 62 and the whole page stays blank; it must be an object (style=${{ color: 'red' }}) or a CSS class.
+    /// </summary>
+    public static string Advice(string path, string content)
+    {
+        var ext = Path.GetExtension(path);
+        if (!(ext.Equals(".js", StringComparison.OrdinalIgnoreCase) || ext.Equals(".mjs", StringComparison.OrdinalIgnoreCase))) return "";
+        return System.Text.RegularExpressions.Regex.IsMatch(content, "\\bstyle\\s*=\\s*[\"'][^\"'$]*[:;][^\"']*[\"']", System.Text.RegularExpressions.RegexOptions.NonBacktracking)
+            ? "\nWARNING: this script writes style as a text string (style=\"...\"). React crashes on that and the page stays blank. Rewrite the file now with style=${{ ... }} objects or CSS classes in a <style> block, and keep everything else."
+            : "";
+    }
+
     private sealed class FsWrite(Workspace ws) : IAgentTool
     {
         public ToolSpec Spec { get; } = new("fs.write", "Create or replace a text file inside the workspace (max 100 KB). Needs the user's approval.",
@@ -47,7 +60,8 @@ public static class WriteTools
                 File.Move(temp, full, overwrite: true); // replace in one step: a failure never leaves a half-written target
             }
             finally { if (File.Exists(temp)) File.Delete(temp); }
-            return Task.FromResult(new ToolResult(true, $"wrote {bytes.Length} bytes to {Path.GetRelativePath(ws.Root, full).Replace('\\', '/')}"));
+            var shown = Path.GetRelativePath(ws.Root, full).Replace('\\', '/');
+            return Task.FromResult(new ToolResult(true, $"wrote {bytes.Length} bytes to {shown}" + Advice(shown, content)));
         }
     }
 }

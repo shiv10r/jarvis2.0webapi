@@ -78,15 +78,29 @@ internal static class AgentRunTests
             var ev = await Run(http, baseUrl, "list files");
             True(ev.Select(e => e.Seq).SequenceEqual(Enumerable.Range(1, ev.Count)), "seq " + string.Join(",", ev.Select(e => e.Seq)));
         });
-        await T("write: asks for approval, and approving through the secured route writes the file", async () =>
+        await T("write: a NEW file in the workspace is created without any approval card", async () =>
+        {
+            var target = Path.Combine(ws, "brand-new.txt");
+            var asked = 0;
+            var ev = await Run(http, baseUrl, "write brand-new.txt: made without asking", e =>
+            {
+                if (e.Type == "approval.requested") asked++;
+                return Task.CompletedTask;
+            });
+            True(asked == 0, "asked " + asked);
+            True(File.Exists(target) && File.ReadAllText(target) == "made without asking", "the new file was not written");
+            True(LastStatus(ev) == "succeeded", "run status");
+        });
+        await T("write: overwriting an existing file asks for approval, and approving through the secured route writes it", async () =>
         {
             var target = Path.Combine(ws, "approved.txt");
+            File.WriteAllText(target, "old");
             var asked = 0;
             var ev = await Run(http, baseUrl, "write approved.txt: hello from jarvis", async e =>
             {
                 if (e.Type != "approval.requested") return;
                 asked++;
-                True(!File.Exists(target), "the file must not exist before the approval");
+                True(File.ReadAllText(target) == "old", "the file must be unchanged before the approval");
                 var res = await http.PostAsJsonAsync("/api/v1/approvals/" + e.Data.GetProperty("approvalId").GetString() + "/decision",
                     new { decision = "approve", nonce = e.Data.GetProperty("nonce").GetString(), proof = new { method = "tap" } });
                 True((int)res.StatusCode == 200, "decision status " + (int)res.StatusCode);
@@ -100,13 +114,14 @@ internal static class AgentRunTests
         await T("write: denying leaves no file and the run still finishes", async () =>
         {
             var target = Path.Combine(ws, "denied.txt");
+            File.WriteAllText(target, "old");
             var ev = await Run(http, baseUrl, "write denied.txt: nope", async e =>
             {
                 if (e.Type != "approval.requested") return;
                 await http.PostAsJsonAsync("/api/v1/approvals/" + e.Data.GetProperty("approvalId").GetString() + "/decision",
                     new { decision = "deny", nonce = e.Data.GetProperty("nonce").GetString() });
             });
-            True(!File.Exists(target), "a denied write created a file");
+            True(File.ReadAllText(target) == "old", "a denied write changed the file");
             True(ev.Any(e => e.Type == "approval.resolved" && e.Data.GetProperty("status").GetString() == "denied"), "resolved denied");
             True(ev.Any(e => e.Type == "tool.call" && e.Data.GetProperty("phase").GetString() == "denied"), "tool denied event");
             True(!ev.Any(e => e.Type == "tool.call" && e.Data.GetProperty("phase").GetString() == "started"), "the tool must never start after a denial");
@@ -114,16 +129,17 @@ internal static class AgentRunTests
         await T("write: a wrong nonce does not approve the write", async () =>
         {
             var target = Path.Combine(ws, "forged.txt");
+            File.WriteAllText(target, "old");
             var ev = await Run(http, baseUrl, "write forged.txt: sneaky", async e =>
             {
                 if (e.Type != "approval.requested") return;
                 var id = e.Data.GetProperty("approvalId").GetString();
                 var bad = await http.PostAsJsonAsync("/api/v1/approvals/" + id + "/decision", new { decision = "approve", nonce = "not-the-nonce", proof = new { method = "tap" } });
                 True((int)bad.StatusCode == 409, "wrong nonce status " + (int)bad.StatusCode);
-                True(!File.Exists(target), "a wrong nonce wrote the file");
+                True(File.ReadAllText(target) == "old", "a wrong nonce wrote the file");
                 await http.PostAsJsonAsync("/api/v1/approvals/" + id + "/decision", new { decision = "deny", nonce = e.Data.GetProperty("nonce").GetString() });
             });
-            True(!File.Exists(target), "file must not exist");
+            True(File.ReadAllText(target) == "old", "file must be unchanged");
         });
         await T("write: a path outside the workspace is refused even if the human approves", async () =>
         {
@@ -140,6 +156,7 @@ internal static class AgentRunTests
         await T("stop cancels a run that is waiting for approval", async () =>
         {
             var target = Path.Combine(ws, "stopped.txt");
+            File.WriteAllText(target, "old");
             var ev = await Run(http, baseUrl, "write stopped.txt: never", async e =>
             {
                 if (e.Type != "approval.requested") return;
@@ -150,7 +167,7 @@ internal static class AgentRunTests
                 var stop = await http.PostAsJsonAsync("/api/v1/runs/" + id + "/stop", new { reason = "button" });
                 True((int)stop.StatusCode == 202, "stop status " + (int)stop.StatusCode);
             });
-            True(!File.Exists(target), "a stopped run wrote a file");
+            True(File.ReadAllText(target) == "old", "a stopped run wrote a file");
             True(LastStatus(ev) == "cancelled", "status " + LastStatus(ev));
         });
         await T("a demo caller's run has no tools: it cannot read the owner's files", async () =>
