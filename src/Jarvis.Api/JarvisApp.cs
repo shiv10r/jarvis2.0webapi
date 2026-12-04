@@ -41,6 +41,7 @@ public static class JarvisApp
         builder.Services.AddSingleton<AuditStore>();
         builder.Services.AddSingleton<ProjectStore>();
         builder.Services.AddSingleton<RunnerStore>();
+        builder.Services.AddSingleton(new FeedbackStore(builder.Configuration["Jarvis:DataDir"]));
         builder.Services.AddSingleton<PairingStore>();
         builder.Services.AddSingleton<ApprovalStore>();
         builder.Services.AddSingleton<PolicyService>();
@@ -51,7 +52,8 @@ public static class JarvisApp
         // Groq and Gemini are used only when their key variables exist (names GROQ_API_KEY and GEMINI_API_KEY; values are read when a request is made, never stored or logged).
         // With no key the offline brain answers, so a fresh checkout works end to end without any key.
         builder.Services.AddSingleton<Jarvis.Providers.ILlmProvider>(sp => Jarvis.Providers.Live.ProviderRegistry.Build(
-            name => builder.Configuration[name], sp.GetRequiredService<System.Net.Http.HttpClient>(), new Jarvis.AgentLoop.OfflineProvider()));
+            name => builder.Configuration[name], sp.GetRequiredService<System.Net.Http.HttpClient>(), new Jarvis.AgentLoop.OfflineProvider(modelsConfigured: Jarvis.Providers.Live.ProviderRegistry.Configured(name => builder.Configuration[name]).Count > 0),
+            new Jarvis.Providers.ProviderRouterOptions { OnFailure = m => sp.GetRequiredService<ILoggerFactory>().CreateLogger("Jarvis.Providers").LogWarning("model provider failed, falling back: {Reason}", m) }));
         builder.Services.AddSingleton<AgentRunDriver>();
         // Jarvis:Driver=stub keeps the status-only walk (contract tests); the default is the real agent loop.
         builder.Services.AddSingleton<IRunDriver>(sp => builder.Configuration["Jarvis:Driver"] == "stub" ? sp.GetRequiredService<RunStubDriver>() : sp.GetRequiredService<AgentRunDriver>());
@@ -60,12 +62,16 @@ public static class JarvisApp
         builder.Logging.AddFilter("Microsoft.AspNetCore.Hosting.Diagnostics", LogLevel.Warning);
 
         var app = builder.Build();
+        // One line at start-up, names only: which live models this process can see (so "why is it offline?" is answered in the first line of the log).
+        var live = Jarvis.Providers.Live.ProviderRegistry.Configured(name => builder.Configuration[name]);
+        app.Logger.LogInformation("Models: {Models}", live.Count == 0 ? "none (offline brain only: no GROQ_API_KEY or GEMINI_API_KEY seen by this process)" : string.Join(", ", live));
         app.UseSecurityHeaders();
         app.UseRequestLog();
         app.UseExceptionHandler();
         app.UseCors();
         app.UseIdempotency();
         app.MapHealthEndpoints();
+        app.MapPreviewEndpoints();
         app.MapMeEndpoints();
         app.MapRunEndpoints();
         app.MapRunControlEndpoints();
@@ -77,6 +83,8 @@ public static class JarvisApp
         app.MapMcpEndpoints();
         app.MapVoiceEndpoints();
         app.MapSpeakEndpoints();
+        app.MapFeedbackEndpoints();
+        app.MapWorkspaceEndpoints();
         app.MapHub<AgentHub>("/hubs/agent");
         return app;
     }

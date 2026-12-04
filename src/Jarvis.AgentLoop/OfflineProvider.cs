@@ -10,7 +10,7 @@ namespace Jarvis.AgentLoop;
 /// ("list files", "read README.md", "search for TODO") into real tool calls and then summarises the tool output, so the whole
 /// product (loop, policy, tools, events, screens) works end to end without a key. A real provider replaces it when keys exist.
 /// </summary>
-public sealed partial class OfflineProvider : ILlmProvider
+public sealed partial class OfflineProvider(bool modelsConfigured = false) : ILlmProvider
 {
     public string Name => "offline";
 
@@ -34,6 +34,11 @@ public sealed partial class OfflineProvider : ILlmProvider
         "I'm running without a model key, so I can only do simple things: list the files, read a file, or search the workspace. " +
         "Try \"list files\", \"read README.md\", \"search for TODO\" or \"write notes.txt: some text\" (that one asks you first). Set GROQ_API_KEY or GEMINI_API_KEY to talk to a real model.";
 
+    /// <summary>Said when keys ARE set but every model failed (free-tier limits or an outage): the old "no key" text would be a lie.</summary>
+    public const string Busy =
+        "The AI models are busy or at their free limit right now, so I could not think about that one. Please try again in a minute. " +
+        "Meanwhile I can still list files, read a file or search the workspace.";
+
     public async IAsyncEnumerable<ProviderChunk> StreamAsync(ProviderRequest request, [EnumeratorCancellation] CancellationToken ct)
     {
         await Task.Yield();
@@ -50,7 +55,7 @@ public sealed partial class OfflineProvider : ILlmProvider
             if (call is not null) yield return new ProviderChunk(ChunkKind.ToolCalls, ToolCalls: [call]);
             else if (users.Count > 1 && Safe(RecallRx, text).Success)
                 foreach (var piece in Chunks("You asked: " + Trim(users[^2].Content, 300))) yield return piece; // memory, answered without a model
-            else foreach (var piece in Chunks(Help)) yield return piece;
+            else foreach (var piece in Chunks(modelsConfigured ? Busy : Help)) yield return piece;
         }
         yield return new ProviderChunk(ChunkKind.Done, Usage: new UsageRecord("offline", "offline", request.PromptId, 0, 0, 0m, 0, 0, false));
     }

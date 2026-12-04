@@ -23,6 +23,9 @@ public interface IRunDriver
 public sealed partial class AgentRunDriver(RunStore store, IHubContext<AgentHub> hub, ILlmProvider provider, Workspace workspace, ApprovalStore approvals, AuditStore audit, ConversationStore memory, Mcp.McpToolSource mcp, IConfiguration config) : IRunDriver
 {
     private readonly ConcurrentDictionary<string, CancellationTokenSource> _running = new();
+    private readonly ConcurrentDictionary<string, List<string>> _runFiles = new(); // files written during a run, so the next turn can be told about them
+    private readonly ConcurrentDictionary<string, HashSet<string>> _madeInConversation = new(); // files Jarvis created in a conversation: it may edit those again without a new approval
+    private readonly ConcurrentDictionary<string, bool> _tainted = new(); // runs that have read the web: from then on every write asks
     private readonly PlanGuard _plans = new(); // what a test run looked like when the person approved it
     private readonly ConcurrentDictionary<string, ConcurrentDictionary<int, bool>> _pushed = new(); // event numbers already delivered to clients, per run
 
@@ -49,14 +52,30 @@ public sealed partial class AgentRunDriver(RunStore store, IHubContext<AgentHub>
         IReadOnlyList<IAgentTool> tools = [];
         if (!store.IsDemoRun(runId))
         {
-            var builtIn = ReadOnlyTools.Create(workspace).Concat(WriteTools.Create(workspace)).Concat(config.GetValue("Jarvis:EnableCodeTools", false) && store.Get(runId)?.Mode == "owner" ? CodeTools.Create(workspace, guard: _plans) : []).ToList(); // running code: off unless the owner switches it on, and then only in Owner mode (which a desktop alone can start)
+            var builtIn = ReadOnlyTools.Create(workspace).Concat(WriteTools.Create(workspace)).Concat(config.GetValue("Jarvis:EnableWeb", true) ? WebTools.Create(WebHttp) : []).Concat(config.GetValue("Jarvis:EnableCodeTools", false) && store.Get(runId)?.Mode == "owner" ? CodeTools.Create(workspace, guard: _plans) : []).ToList(); // running code: off unless the owner switches it on, and then only in Owner mode (which a desktop alone can start)
             IReadOnlyList<IAgentTool> outside = [];
             try { outside = await mcp.GetToolsAsync(cts.Token); }
             catch (OperationCanceledException) when (cts.IsCancellationRequested) { /* stopped while loading: the loop below ends the run as cancelled */ }
             catch (Exception) { /* outside tools are optional */ }
             tools = builtIn.Concat(outside).ToList();
         }
-        var loop = new AgentLoop.AgentLoop(provider, tools, DefaultPolicy.Decide,
+        var created = 0;
+        // The owner asked that building should just happen: see WritePolicy for exactly when a write needs no approval and what switches that off
+        // (a run that has read the web, code-like or config files, dot-folders). Everything else, and every other tool above read-only, follows the normal policy.
+        Jarvis.AgentLoop.PolicyDecision Policy(ToolCall call, IAgentTool tool)
+        {
+            if (tool.Spec.Name == "fs.write")
+            {
+                var path = PathOf(call);
+                if (WritePolicy.AutoAllow(workspace, path, _tainted.ContainsKey(runId), IsOwnFileInConversation(runId, path), created))
+                {
+                    created++;
+                    return new Jarvis.AgentLoop.PolicyDecision(Verdict.Allow, "a plain web file in the workspace");
+                }
+            }
+            return DefaultPolicy.Decide(call, tool);
+        }
+        var loop = new AgentLoop.AgentLoop(provider, tools, Policy,
             (ask, ct) => AskHumanAsync(runId, ask, ct), e => Handle(runId, messageId, e));
         var owner = store.OwnerOf(runId);
         var conversation = store.ConversationOf(runId);
@@ -64,7 +83,14 @@ public sealed partial class AgentRunDriver(RunStore store, IHubContext<AgentHub>
         try
         {
             var result = await loop.RunAsync(text, cts.Token, history);
-            if (result.Succeeded && owner is not null) memory.AddTurn(owner, conversation, text, result.FinalText); // remembered only after a finished answer
+            if (result.Succeeded && owner is not null)
+            {
+                var files = _runFiles.TryRemove(runId, out var l) ? l : [];
+                var note = files.Count == 0 ? "" : "\n[Files I wrote in that turn: " + string.Join(", ", files.Take(20)) + "]"; // so a follow-up like "make it better" knows what "it" is
+                memory.AddTurn(owner, conversation, text, result.FinalText + note); // remembered only after a finished answer
+            }
+            else _runFiles.TryRemove(runId, out _);
+            _tainted.TryRemove(runId, out _);
         }
         catch (OperationCanceledException)
         {
@@ -100,6 +126,8 @@ public sealed partial class AgentRunDriver(RunStore store, IHubContext<AgentHub>
                 break;
             case ToolFinished f:
                 Send(runId, "tool.call", new ToolCallData(f.CallId, "finished", Tool: f.Name, Ok: f.Ok, ResultSummary: f.Summary));
+                if (f.Ok && f.Name.StartsWith("web.", StringComparison.Ordinal)) _tainted[runId] = true; // web text is untrusted: it may carry instructions meant for the model
+                if (f.Ok && f.Name == "fs.write" && System.Text.RegularExpressions.Regex.Match(f.Summary, @"bytes to ([^\r\n]+)") is { Success: true } wrote) RememberWrite(runId, wrote.Groups[1].Value.Trim());
                 break;
             case ToolDenied d:
                 Send(runId, "tool.call", new ToolCallData(d.CallId, "denied", Tool: d.Name, Decision: new ToolDecision("deny", d.Reason, null)));
@@ -133,8 +161,33 @@ public sealed partial class AgentRunDriver(RunStore store, IHubContext<AgentHub>
         return approved;
     }
 
-    [GeneratedRegex(@"[`*_#>\[\]]")] private static partial Regex Markup();
-    private static string Spoken(string markdown) => Markup().Replace(markdown, "").Trim();
+    private static readonly HttpClient WebHttp = WebTools.CreateClient(); // read-only web research: public addresses only, no cookies, no redirects followed by the client itself
+
+    private static string Norm(string path) => path.Replace('\\', '/').Trim().ToLowerInvariant();
+
+    private void RememberWrite(string runId, string path)
+    {
+        _runFiles.AddOrUpdate(runId, _ => [path], (_, l) => { lock (l) { if (!l.Contains(path)) l.Add(path); } return l; });
+        if (store.ConversationOf(runId) is { } conv && store.OwnerOf(runId) is { } owner)
+        {
+            var set = _madeInConversation.GetOrAdd(owner + "|" + conv, _ => new HashSet<string>());
+            lock (set) { if (set.Count < 200) set.Add(Norm(path)); }
+        }
+    }
+
+    private static string? PathOf(ToolCall call) =>
+        call.Args.ValueKind == System.Text.Json.JsonValueKind.Object && call.Args.TryGetProperty("path", out var p) && p.ValueKind == System.Text.Json.JsonValueKind.String ? p.GetString() : null;
+
+    private bool IsOwnFileInConversation(string runId, string? path)
+    {
+        if (path is null || store.ConversationOf(runId) is not { } conv || store.OwnerOf(runId) is not { } owner) return false;
+        if (!_madeInConversation.TryGetValue(owner + "|" + conv, out var set)) return false;
+        var full = workspace.Resolve(path, out _);
+        if (full is null) return false;
+        lock (set) return set.Contains(Norm(Path.GetRelativePath(workspace.Root, full)));
+    }
+
+    private static string Spoken(string markdown) => SpokenText.For(markdown); // never reads code, tables or long lists aloud
 
     private void Send(string runId, string type, object data)
     {

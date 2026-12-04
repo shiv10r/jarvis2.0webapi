@@ -30,6 +30,6 @@ public sealed record ReplyFinal(string Text) : LoopEvent;
 public sealed record RunFailed(string Code, string Message) : LoopEvent;
 
 // PromptId names the request for fixtures and usage records. SystemPromptId picks which registered system prompt the model is given.
-public sealed record AgentLoopOptions(int MaxSteps = 6, int MaxToolOutputChars = 8000, string PromptId = "agent@1", string SystemPromptId = Prompts.PromptRegistry.DefaultSystemId);
+public sealed record AgentLoopOptions(int MaxSteps = 14, int MaxToolOutputChars = 8000, string PromptId = "agent@1", string SystemPromptId = Prompts.PromptRegistry.DefaultSystemId);
 
 public sealed record AgentLoopResult(bool Succeeded, string FinalText, int Steps);

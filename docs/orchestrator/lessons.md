@@ -52,3 +52,5 @@ Read before every wave (CLAUDE.md rule 11). Newest first. Format: what happened 
 - 2026-12-02: the main checkouts were 97 (web) and 119 (API) commits behind `origin/devlop01`, and their pipeline-state described an old gate; several worktree branches were already superseded (`h-*` helpers are in `devlop01`, the `dm-*` demo is dead). Rule: fetch and read `origin/devlop01`'s pipeline-state before integrating worktrees; check a branch's files are absent upstream before merging it.
 
 - 2026-12-04: I told the owner almost nothing non-sensitive was left, reading only `pipeline-state.md` (measured against the reduced MVP). `docs/findings/plan-vs-reality.md` puts the original plan at about 45-50%. Rule: report pending work against `docs/PLAN.md` and that review, and name which yardstick is used.
+
+- 2026-12-02: I tightened the preview sandbox for security and did not re-run the live build tests; the new rule blocked localStorage, so every app Jarvis built showed a blank page. Rule: after any change to what generated apps run inside (policy, sandbox, headers), run the live loop (`scripts/improve-loop.mjs`) again before saying it works.

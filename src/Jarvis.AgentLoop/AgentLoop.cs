@@ -57,6 +57,13 @@ public sealed class AgentLoop(
                 return new AgentLoopResult(false, text.ToString(), step);
             }
 
+            if (calls.Count == 0 && string.IsNullOrWhiteSpace(text.ToString()))
+            {
+                // A model that returns nothing (a rate limit or an outage can look like this) must never end as a blank "success".
+                emit(new RunFailed("provider_unavailable", "The model returned no answer. Please try again in a moment."));
+                return new AgentLoopResult(false, "", step);
+            }
+
             if (calls.Count == 0)
             {
                 emit(new ReplyFinal(text.ToString()));
