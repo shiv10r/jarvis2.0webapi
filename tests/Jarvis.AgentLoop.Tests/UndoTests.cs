@@ -60,6 +60,17 @@ internal static class UndoTests
             True(!File.Exists(Path.Combine(ws.Root, "x.txt")), "left behind");
         });
 
+        await T("restoring never writes through a file somebody planted next to the target", async (ws, store) =>
+        {
+            File.WriteAllText(Path.Combine(ws.Root, "x.txt"), "old");
+            var id = await Write(ws, store, "x.txt", "new");
+            var planted = Path.Combine(ws.Root, "x.txt.jarvis-undo.tmp");
+            File.WriteAllText(planted, "planted");
+            True(store.Restore(ws, id!) == UndoResult.Restored, "restore");
+            True(File.Exists(planted) && File.ReadAllText(planted) == "planted", "a predictable temp name was used");
+            True(Directory.GetFiles(ws.Root).Length == 2, "a temp file was left behind");
+        });
+
         await T("a refused write leaves no snapshot", async (ws, store) =>
         {
             True(await Write(ws, store, "../escape.txt", "x") is null, "escape");

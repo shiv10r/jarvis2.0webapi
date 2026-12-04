@@ -42,6 +42,17 @@ internal static class PreviewTests
                     True(WritePolicy.AutoAllow(ws, ok, tainted: false, ownFileInConversation: false, createdSoFar: 0), "should be allowed: " + ok);
                 foreach (var ask in new[] { "package.json", "app/package.json", "x/tsconfig.json", "Directory.Build.targets", "tests/setup.test.js", "a.spec.mjs", ".github/workflows/x.yml", ".vscode/tasks.json", "run.ps1", "build.sh", "x.bat", "Dockerfile", "app.exe", "noext", ".env", "..\\x.html", "/abs.html" })
                     True(!WritePolicy.AutoAllow(ws, ask, tainted: false, ownFileInConversation: false, createdSoFar: 0), "should ask: " + ask);
+                foreach (var tool in new[] { "vite.config.js", "app/postcss.config.mjs", "eslint.config.js", "jest.config.json", "babel.config.json", "webpack.config.js", "karma.conf.js", "vitest.workspace.js",
+                    "babelrc.json", "app/eslintrc.js", "gulpfile.js", "Gruntfile.js", "Properties/launchSettings.json", "composer.json", "deno.json", "turbo.json", "node_modules/pkg/index.js" })
+                    True(!WritePolicy.AutoAllow(ws, tool, false, false, 0), "a file a tool runs by itself must ask: " + tool);
+                foreach (var ok in new[] { "src.js", "arc.js", "configure.html", "my-config-page.html" })
+                    True(WritePolicy.AutoAllow(ws, ok, false, false, 0), "an ordinary name was refused: " + ok);
+                var taint = new TaintBook();
+                taint.Mark("run_a", "owner|chat_1");
+                True(taint.IsTainted("run_a", "owner|chat_1") && taint.IsTainted("run_b", "owner|chat_1"), "a later run of the same conversation must still ask");
+                True(!taint.IsTainted("run_c", "owner|chat_2") && !taint.IsTainted("run_c", null), "another conversation is not affected");
+                taint.EndRun("run_a");
+                True(taint.IsTainted("run_a", "owner|chat_1") && !taint.IsTainted("run_a", null), "ending a run forgets the run, not the conversation");
                 True(!WritePolicy.AutoAllow(ws, "existing.html", false, false, 0), "overwriting a file Jarvis did not make asks");
                 True(WritePolicy.AutoAllow(ws, "existing.html", false, true, 0), "editing a file Jarvis made in this conversation does not ask");
                 True(!WritePolicy.AutoAllow(ws, "dash1/index.html", tainted: true, false, 0), "after the web was read every write asks");

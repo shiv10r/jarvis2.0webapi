@@ -100,7 +100,7 @@ Schema-validated plan (guardrail layer 2). Shown before anything runs.
 ```
 All six `data` fields are always present (`null` when not set). `status`: `pending` | `running` | `waiting_approval` | `succeeded` | `failed` | `skipped` | `undone`. On a T1 success `snapshot` is `{ "kind":"git", "ref":"a1b2c3d" }` (the undo point). On `failed`, `error` is `{ "code":"approval_expired", "message":"Approval expired before a decision." }`; `code` is `approval_expired` | `tool_failed` | `policy_denied` | `timeout` | `runner_offline` | `internal`.
 
-In `build` mode there is one step per plan task (`stepId` = `task_<n>`, matching `plan.proposed`), with two additive fields: `phase` (`code` | `test` | `review`) and `note` (what that phase found). See [workflow.md](workflow.md).
+In `build` mode there is one step per plan task (`stepId` = `task_<n>`, matching `plan.proposed`), with two additive fields: `phase` (`code` | `test` | `review`) and `note` (what that phase found). See [workflow.md](workflow.md). A failed task carries `error: {"code":"tool_failed","message":...}`; a stopped one is `skipped`.
 
 ### tool.call
 One event type with a `phase`, so the UI shows a single card per call.

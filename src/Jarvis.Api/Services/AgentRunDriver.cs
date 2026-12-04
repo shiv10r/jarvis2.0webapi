@@ -20,18 +20,18 @@ public interface IRunDriver
 /// Runs the agent loop for a run and turns its typed events into the agent-events.md envelopes (stored, then pushed to the run's hub group).
 /// Approvals go through the secured ApprovalStore: the human decides with POST /api/v1/approvals/{id}/decision (nonce, proof, caller and device checks).
 /// </summary>
-public sealed partial class AgentRunDriver(RunStore store, IHubContext<AgentHub> hub, ILlmProvider provider, Workspace workspace, ApprovalStore approvals, AuditStore audit, ConversationStore memory, Mcp.McpToolSource mcp, IConfiguration config, Jarvis.AgentLoop.Workflows.IWorkflowStore workflows, UndoStore undo, UsageLedger usage, MemoryBook notes) : IRunDriver
+public sealed partial class AgentRunDriver(RunStore store, IHubContext<AgentHub> hub, ILlmProvider provider, Workspace workspace, ApprovalStore approvals, AuditStore audit, ConversationStore memory, Mcp.McpToolSource mcp, IConfiguration config, Jarvis.AgentLoop.Workflows.IWorkflowStore workflows, UndoStore undo, UsageLedger usage, MemoryBook notes, WorkflowModel workflowModel) : IRunDriver
 {
     private readonly ConcurrentDictionary<string, CancellationTokenSource> _running = new();
     private readonly ConcurrentDictionary<string, List<string>> _runFiles = new(); // files written during a run, so the next turn can be told about them
     private readonly ConcurrentDictionary<string, HashSet<string>> _madeInConversation = new(); // files Jarvis created in a conversation: it may edit those again without a new approval
-    private readonly ConcurrentDictionary<string, bool> _tainted = new(); // runs that have read the web: from then on every write asks
+    private readonly TaintBook _taint = new(); // runs and conversations that have read the web or an outside tool: their writes ask
+    private readonly ConcurrentDictionary<string, bool> _stopped = new(); // runs the person stopped (as opposed to running out of time)
     private readonly PlanGuard _plans = new(); // what a test run looked like when the person approved it
-    private readonly ConcurrentDictionary<string, ConcurrentDictionary<int, bool>> _pushed = new(); // event numbers already delivered to clients, per run
 
     public void Start(string runId, string? text)
     {
-        var cts = new CancellationTokenSource(TimeSpan.FromMinutes(10)); // a run never lives forever
+        var cts = new CancellationTokenSource(TimeSpan.FromMinutes(store.Get(runId)?.Mode == "build" ? 30 : 10)); // a run never lives forever
         _running[runId] = cts;
         _ = Task.Run(() => RunAsync(runId, text ?? "", cts));
     }
@@ -39,6 +39,7 @@ public sealed partial class AgentRunDriver(RunStore store, IHubContext<AgentHub>
     public bool Stop(string runId)
     {
         if (!_running.TryGetValue(runId, out var cts)) return false;
+        _stopped[runId] = true;
         cts.Cancel();
         return true;
     }
@@ -63,25 +64,25 @@ public sealed partial class AgentRunDriver(RunStore store, IHubContext<AgentHub>
                 var note = files.Count == 0 ? "" : "\n[Files I wrote in that turn: " + string.Join(", ", files.Take(20)) + "]"; // so a follow-up like "make it better" knows what "it" is
                 memory.AddTurn(owner, conversation, text, result.FinalText + note); // remembered only after a finished answer
             }
-            else _runFiles.TryRemove(runId, out _);
-            _tainted.TryRemove(runId, out _);
         }
-        catch (OperationCanceledException)
-        {
-            // The stop route records "cancelled" in the store but cannot push it; deliver everything the client has not seen yet.
-            var seen = _pushed.GetOrAdd(runId, _ => new());
-            foreach (var env in store.EventsAfter(runId, 0).Where(e => !seen.ContainsKey(e.Seq)))
-                Push(runId, env);
-            Send(runId, "voice.state", new VoiceStateData("idle", null));
-            Status(runId, "cancelled", "stop"); // a no-op when the stop route already recorded it
-        }
+        catch (OperationCanceledException) { EndCancelled(runId); }
         catch (Exception e)
         {
             Send(runId, "error", new ErrorData("internal_error", e.GetType().Name, false));
             Status(runId, "failed", "internal_error");
         }
-        finally { _running.TryRemove(runId, out _); _pushed.TryRemove(runId, out _); cts.Dispose(); }
+        finally { EndRun(runId, cts); }
     }
+
+    private void EndRun(string runId, CancellationTokenSource cts)
+    {
+        Flush(runId);
+        _running.TryRemove(runId, out _); _sent.TryRemove(runId, out _); _runFiles.TryRemove(runId, out _); _stopped.TryRemove(runId, out _);
+        _taint.EndRun(runId);
+        cts.Dispose();
+    }
+
+    private string? ConversationKey(string runId) => store.ConversationOf(runId) is { } c && store.OwnerOf(runId) is { } o ? o + "|" + c : null;
 
     /// <summary>The tools a run may use. Ask and Build mode share this, so neither can reach more than the other.</summary>
     private async Task<IReadOnlyList<IAgentTool>> ToolsForAsync(string runId, CancellationToken ct)
@@ -114,7 +115,7 @@ public sealed partial class AgentRunDriver(RunStore store, IHubContext<AgentHub>
             if (tool.Spec.Name == "fs.write")
             {
                 var path = PathOf(call);
-                if (WritePolicy.AutoAllow(workspace, path, _tainted.ContainsKey(runId), IsOwnFileInConversation(runId, path), created))
+                if (WritePolicy.AutoAllow(workspace, path, _taint.IsTainted(runId, ConversationKey(runId)), IsOwnFileInConversation(runId, path), created))
                 {
                     created++;
                     return new Jarvis.AgentLoop.PolicyDecision(Verdict.Allow, "a plain web file in the workspace");
@@ -141,7 +142,7 @@ public sealed partial class AgentRunDriver(RunStore store, IHubContext<AgentHub>
                 break;
             case ToolFinished f:
                 Send(runId, "tool.call", new ToolCallData(f.CallId, "finished", Tool: f.Name, Ok: f.Ok, ResultSummary: f.Summary));
-                if (f.Ok && f.Name.StartsWith("web.", StringComparison.Ordinal)) _tainted[runId] = true; // web text is untrusted: it may carry instructions meant for the model
+                if (f.Name.StartsWith("web.", StringComparison.Ordinal) || f.Name.StartsWith("mcp.", StringComparison.Ordinal)) _taint.Mark(runId, ConversationKey(runId)); // outside text may carry instructions meant for the model
                 if (f.Ok && f.Name == "fs.write" && System.Text.RegularExpressions.Regex.Match(f.Summary, @"bytes to ([^\r\n]+)") is { Success: true } wrote) RememberWrite(runId, wrote.Groups[1].Value.Trim());
                 break;
             case ToolDenied d:
@@ -187,8 +188,8 @@ public sealed partial class AgentRunDriver(RunStore store, IHubContext<AgentHub>
     }
 
     /// <summary>Every model call of a run is recorded and sent to the screen as a "usage" event.</summary>
-    private ILlmProvider MeteredFor(string runId) => new MeteredProvider(provider, usage, runId, e => Send(runId, "usage",
-        new UsageData(e.Provider, e.Model, e.Role, e.InputTokens, e.OutputTokens, (double)e.CostUsd, e.LatencyMs, e.FirstTokenMs, e.Failover)), new PriceTable(name => config[name]));
+    private ILlmProvider MeteredFor(string runId, ILlmProvider? model = null) => new MeteredProvider(model ?? provider, usage, runId, e => Send(runId, "usage",
+        new UsageData(e.Provider, e.Model, e.PromptId, e.InputTokens, e.OutputTokens, (double)e.CostUsd, e.LatencyMs, e.FirstTokenMs, e.Failover)), new PriceTable(name => config[name]));
 
     private static readonly HttpClient RagHttp = new(new HttpClientHandler { AllowAutoRedirect = false, UseProxy = false }) { Timeout = TimeSpan.FromSeconds(20) };
 
@@ -220,24 +221,4 @@ public sealed partial class AgentRunDriver(RunStore store, IHubContext<AgentHub>
     }
 
     private static string Spoken(string markdown) => SpokenText.For(markdown); // never reads code, tables or long lists aloud
-
-    private void Send(string runId, string type, object data)
-    {
-        var env = store.Append(runId, type, data);
-        if (env is not null) Push(runId, env);
-    }
-
-    private void Push(string runId, EventEnvelope env)
-    {
-        hub.Clients.Group(AgentHub.Group(runId)).SendAsync("event", env).GetAwaiter().GetResult();
-        _pushed.GetOrAdd(runId, _ => new())[env.Seq] = true;
-    }
-
-    private void Status(string runId, string status, string? reason)
-    {
-        var current = store.Get(runId)?.Status;
-        if (current is null || RunStatus.IsTerminal(current)) return; // the stop route may already have ended the run
-        var env = store.AppendStatus(runId, status, reason);
-        if (env is not null) Push(runId, env);
-    }
 }

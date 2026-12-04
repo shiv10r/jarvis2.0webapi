@@ -21,7 +21,7 @@ public sealed class GroqProvider(HttpClient http, Func<string?> apiKey, string m
 
         var picked = catalog is null ? null : await catalog.GetAsync(ct, rank);
         if (rank > 0 && picked is null) throw new ProviderException(ErrorCodes.ProviderUnavailable, "groq has no further model to try", failover: true);
-        var useModel = ModelChoice.For(request.Model, Name) ?? picked ?? model; // the live list wins over the built-in name, which may be retired
+        var useModel = (rank == 0 ? ModelChoice.For(request.Model, Name) : null) ?? picked ?? model; // the 2nd and 3rd keep their own model, so failover still has somewhere to go // the live list wins over the built-in name, which may be retired
         using var msg = new HttpRequestMessage(HttpMethod.Post, baseUrl.TrimEnd('/') + "/chat/completions") { Content = new StringContent(Body(request, useModel), Encoding.UTF8, "application/json") };
         msg.Headers.TryAddWithoutValidation("Authorization", "Bearer " + key);
 

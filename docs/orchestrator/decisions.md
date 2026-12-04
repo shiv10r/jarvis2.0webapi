@@ -477,3 +477,9 @@ Newest first. Format and rules: [README.md](README.md).
 - Built without FastAPI or Postgres: installing the approved Python packages needs a requirements file the owner has agreed to (see lessons). The routes are framework-free so a FastAPI front can call them later.
 - Feature-hashing embedder until a learned one is allowed. Workspace text is sent only to a loopback address.
 - CI now also runs the runner escape tests and the Python tests, which it did not before.
+
+## 2026-12-05 — W7 review fixes (security-reviewer and code-reviewer)
+- No-approval writes now exclude tool-run files (`*.config.*`, `*.setup.*`, `*.workspace.*`, `*rc.*` for known tools, `launchSettings.json` and similar) and anything under `node_modules`.
+- A conversation that has read the web or an outside tool keeps asking in later runs; a new chat starts clean.
+- NOT applied: marking `fs.read`, `docs.search` and recalled memory as tainted. It would make every "improve this app" request ask for each file, against the owner's wish that building just happens. Remaining risk: text planted in a workspace file can lead to a NEW plain `.js`/`.html` file without a tap; nothing runs it unless something already references it. Owner may choose the stricter rule.
+- Build roles use a provider without the offline fallback, so a busy model is retried. CI actions are pinned to commits.

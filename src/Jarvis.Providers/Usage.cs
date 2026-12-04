@@ -6,7 +6,7 @@ namespace Jarvis.Providers;
 
 /// <summary>One model call: who asked (run and role), which model answered, how much it used and how long it took.</summary>
 public sealed record UsageEntry(DateTimeOffset At, string? RunId, string Role, string Provider, string Model,
-    int InputTokens, int OutputTokens, int LatencyMs, int FirstTokenMs, decimal CostUsd, bool Failover);
+    int InputTokens, int OutputTokens, int LatencyMs, int FirstTokenMs, decimal CostUsd, bool Failover, string PromptId = "");
 
 public sealed record UsageGroup(string Name, int Calls, long InputTokens, long OutputTokens, decimal CostUsd, int LatencyP50Ms, int LatencyP95Ms);
 
@@ -73,7 +73,7 @@ public sealed class MeteredProvider(ILlmProvider inner, UsageLedger ledger, stri
                 var role = request.PromptId.Split('@')[0];
                 var entry = new UsageEntry(DateTimeOffset.UtcNow, runId, role, u.Provider, u.Model, u.InputTokens, u.OutputTokens,
                     u.LatencyMs > 0 ? u.LatencyMs : (int)watch.ElapsedMilliseconds, u.FirstTokenMs,
-                    u.CostUsd > 0 ? u.CostUsd : prices?.Cost(u.Model, u.InputTokens, u.OutputTokens) ?? 0m, u.Failover);
+                    u.CostUsd > 0 ? u.CostUsd : prices?.Cost(u.Model, u.InputTokens, u.OutputTokens) ?? 0m, u.Failover, request.PromptId);
                 ledger.Add(entry);
                 recorded?.Invoke(entry);
             }

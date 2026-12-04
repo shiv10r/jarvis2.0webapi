@@ -76,9 +76,9 @@ public sealed partial class WorkflowEngine(
 
     private async Task ApproveAsync(WorkflowState s, CancellationToken ct)
     {
-        var step = s.Steps.Last(x => x.Kind == PhaseKind.Plan);
+        var step = s.Steps.LastOrDefault(x => x.Kind == PhaseKind.Plan); // a continued run has no earlier steps
         var wait = Begin(s, PhaseKind.Plan, -1, 2);
-        Move(s, wait, StepEvent.RequestApproval, $"{s.Plan!.Tasks.Count} tasks: {step.Note}");
+        Move(s, wait, StepEvent.RequestApproval, $"{s.Plan!.Tasks.Count} tasks: {step?.Note ?? s.Plan.Summary}");
         var yes = await approvePlan(s.Plan, ct);
         ct.ThrowIfCancellationRequested();
         if (!yes)

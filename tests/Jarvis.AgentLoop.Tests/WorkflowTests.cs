@@ -153,6 +153,15 @@ internal static class WorkflowTests
             finally { if (Directory.Exists(folder)) Directory.Delete(folder, true); }
         });
 
+        await T("a refused plan can be continued: it is asked about again", async () =>
+        {
+            var store = new MemoryWorkflowStore();
+            var first = await Engine(With(TwoPlan), store, approve: (_, _) => Task.FromResult(false)).RunAsync(WorkflowState.New("w14", "x"), default);
+            var asked = 0;
+            var again = await Engine(With(TwoPlan), store, approve: (_, _) => { asked++; return Task.FromResult(true); }).RunAsync(first.ContinueAs("w15"), default);
+            True(again.Status == WorkflowStatus.Succeeded && asked == 1, "status " + again.Status + " " + again.Error + " asked " + asked);
+        });
+
         await T("the file store refuses an id that is not a plain name", () =>
         {
             var folder = Path.Combine(Path.GetTempPath(), "jarvis-wf-" + Guid.NewGuid().ToString("N")[..8]);
