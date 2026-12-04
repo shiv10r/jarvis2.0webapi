@@ -468,3 +468,7 @@ Newest first. Format and rules: [README.md](README.md).
 ## 2026-12-05 — W7 metering, model per role, busy retry
 - Every model call is recorded per run and role; `usage` events and `GET /api/v1/usage`. No built-in price list: a guessed price would mislead.
 - When live models are busy the router waits 3 s and tries them once more before the offline brain.
+
+## 2026-12-05 — W7 long-term memory and LLM-as-judge
+- Notes are saved only after the person approves the exact text (T2), kept per user, in `Jarvis:DataDir` when set.
+- Judge with schema-checked scores and 8 calibration answers. `evals/agent --judge-live` was NOT run: a live model call needs the owner's OK (rule 5).

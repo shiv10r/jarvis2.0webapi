@@ -204,3 +204,7 @@ Outside servers are listed in `Jarvis:McpServers` (`Name`, `Url`, optional `Toke
 ## Usage (built, W7)
 
 `GET /api/v1/usage` (owner only) → `{ "total": {...}, "byRole": [...], "byModel": [...], "byRun": [...] }`. Each group: `name`, `calls`, `inputTokens`, `outputTokens`, `costUsd`, `latencyP50Ms`, `latencyP95Ms`. Covers the newest 5000 calls since the API started. Cost is 0 unless `Jarvis:Prices:<model>:In` and `:Out` (per million tokens) are set. Models per role: `Jarvis:Models:Agent`, `:Planner`, `:Coder`, `:Reviewer`, optionally prefixed `groq:` or `gemini:`.
+
+## Memory (built, W7)
+
+`GET /api/v1/memory` → `{ "items": [{ "id", "text", "at" }] }`; `DELETE /api/v1/memory/{id}` → 204 or 404. Owner only. The agent saves notes with `memory.remember` (T2, always asks), reads them with `memory.recall` (T0) and removes them with `memory.forget` (T2). Anything that looks like a secret is refused.
