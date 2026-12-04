@@ -20,7 +20,7 @@ public interface IRunDriver
 /// Runs the agent loop for a run and turns its typed events into the agent-events.md envelopes (stored, then pushed to the run's hub group).
 /// Approvals go through the secured ApprovalStore: the human decides with POST /api/v1/approvals/{id}/decision (nonce, proof, caller and device checks).
 /// </summary>
-public sealed partial class AgentRunDriver(RunStore store, IHubContext<AgentHub> hub, ILlmProvider provider, Workspace workspace, ApprovalStore approvals, AuditStore audit, ConversationStore memory, Mcp.McpToolSource mcp, IConfiguration config, Jarvis.AgentLoop.Workflows.IWorkflowStore workflows, UndoStore undo) : IRunDriver
+public sealed partial class AgentRunDriver(RunStore store, IHubContext<AgentHub> hub, ILlmProvider provider, Workspace workspace, ApprovalStore approvals, AuditStore audit, ConversationStore memory, Mcp.McpToolSource mcp, IConfiguration config, Jarvis.AgentLoop.Workflows.IWorkflowStore workflows, UndoStore undo, UsageLedger usage) : IRunDriver
 {
     private readonly ConcurrentDictionary<string, CancellationTokenSource> _running = new();
     private readonly ConcurrentDictionary<string, List<string>> _runFiles = new(); // files written during a run, so the next turn can be told about them
@@ -49,8 +49,8 @@ public sealed partial class AgentRunDriver(RunStore store, IHubContext<AgentHub>
         if (store.Get(runId)?.Mode == "build" && !store.IsDemoRun(runId)) { await RunBuildAsync(runId, text, messageId, cts); return; }
         var tools = await ToolsForAsync(runId, cts.Token);
         var policy = PolicyFor(runId);
-        var loop = new AgentLoop.AgentLoop(provider, tools, policy,
-            (ask, ct) => AskHumanAsync(runId, ask, ct), e => Handle(runId, messageId, e));
+        var loop = new AgentLoop.AgentLoop(MeteredFor(runId), tools, policy,
+            (ask, ct) => AskHumanAsync(runId, ask, ct), e => Handle(runId, messageId, e), new AgentLoopOptions(Model: config["Jarvis:Models:Agent"]));
         var owner = store.OwnerOf(runId);
         var conversation = store.ConversationOf(runId);
         IReadOnlyList<ChatMessage> history = owner is null ? [] : memory.History(owner, conversation);
@@ -181,6 +181,10 @@ public sealed partial class AgentRunDriver(RunStore store, IHubContext<AgentHub>
         store.UpsertStep(runId, step);
         Send(runId, "plan.step.updated", step);
     }
+
+    /// <summary>Every model call of a run is recorded and sent to the screen as a "usage" event.</summary>
+    private ILlmProvider MeteredFor(string runId) => new MeteredProvider(provider, usage, runId, e => Send(runId, "usage",
+        new UsageData(e.Provider, e.Model, e.Role, e.InputTokens, e.OutputTokens, (double)e.CostUsd, e.LatencyMs, e.FirstTokenMs, e.Failover)), new PriceTable(name => config[name]));
 
     private static string Norm(string path) => path.Replace('\\', '/').Trim().ToLowerInvariant();
 

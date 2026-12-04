@@ -21,6 +21,7 @@ internal static class BuildModeTests
         public async IAsyncEnumerable<ProviderChunk> StreamAsync(ProviderRequest r, [EnumeratorCancellation] CancellationToken ct)
         {
             await Task.Yield();
+            yield return new ProviderChunk(ChunkKind.Done, Usage: new UsageRecord("scripted", "m", r.PromptId, 10, 5, 0m, 2, 1, false));
             if (r.PromptId.StartsWith("workflow.planner")) yield return new ProviderChunk(ChunkKind.TextDelta, Text: Plan);
             else if (r.PromptId.StartsWith("workflow.reviewer")) yield return new ProviderChunk(ChunkKind.TextDelta, Text: Review);
             else if (r.Messages.Any(m => m.Role == "tool")) yield return new ProviderChunk(ChunkKind.TextDelta, Text: "written");
@@ -134,6 +135,18 @@ internal static class BuildModeTests
                 using var second = await http.PostAsJsonAsync($"/api/v1/runs/{run}/undo", new { });
                 True((int)second.StatusCode == 409, "a changed file was not protected " + (int)second.StatusCode);
                 True(File.ReadAllText(Path.Combine(ws, "site", "index.html")) == "edited by the person", "the edit was lost");
+            });
+
+            await T("the usage report shows calls by role, and only the owner may read it", async () =>
+            {
+                using var doc = JsonDocument.Parse(await http.GetStringAsync("/api/v1/usage"));
+                var roles = doc.RootElement.GetProperty("byRole").EnumerateArray().Select(r => r.GetProperty("name").GetString()).ToList();
+                True(roles.Contains("workflow.planner") && roles.Contains("workflow.coder") && roles.Contains("workflow.reviewer"), string.Join(",", roles));
+                True(doc.RootElement.GetProperty("total").GetProperty("calls").GetInt32() > 0, "no calls");
+                using var demo = new HttpRequestMessage(HttpMethod.Get, "/api/v1/usage");
+                demo.Headers.Authorization = new System.Net.Http.Headers.AuthenticationHeaderValue("Bearer", "demo");
+                using var res = await http.SendAsync(demo);
+                True((int)res.StatusCode is 401 or 403, "demo " + (int)res.StatusCode);
             });
 
             await T("only a failed or stopped build run can be continued", async () =>
