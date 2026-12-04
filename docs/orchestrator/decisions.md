@@ -483,3 +483,8 @@ Newest first. Format and rules: [README.md](README.md).
 - A conversation that has read the web or an outside tool keeps asking in later runs; a new chat starts clean.
 - NOT applied: marking `fs.read`, `docs.search` and recalled memory as tainted. It would make every "improve this app" request ask for each file, against the owner's wish that building just happens. Remaining risk: text planted in a workspace file can lead to a NEW plain `.js`/`.html` file without a tap; nothing runs it unless something already references it. Owner may choose the stricter rule.
 - Build roles use a provider without the offline fallback, so a busy model is retried. CI actions are pinned to commits.
+
+## 2026-12-05 — W7 review round 2: preview files were readable by any website
+- `/preview/` has no sign-in and sent `Access-Control-Allow-Origin: *`. Removed; it now sends `Cross-Origin-Resource-Policy: same-origin`. Checked in a real browser: built apps still run in the web app, another origin can neither read nor embed.
+- `nodemon.json` joined the files that always ask.
+- Open for the deploy review: the local mock environment accepts requests without a token and does not check the Host header (DNS rebinding). Not changed in this wave.
