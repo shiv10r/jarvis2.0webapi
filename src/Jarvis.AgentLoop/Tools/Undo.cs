@@ -43,9 +43,14 @@ public sealed class UndoStore(int maxBytes = 20_000_000, int maxEntries = 500)
             if (e.Before is null) File.Delete(full);
             else
             {
-                var temp = full + ".jarvis-undo.tmp";
-                File.WriteAllBytes(temp, e.Before);
-                File.Move(temp, full, overwrite: true);
+                // A random name that must not exist yet: nothing planted in the folder can redirect this write somewhere else.
+                var temp = Path.Combine(Path.GetDirectoryName(full)!, ".jarvis-" + Guid.NewGuid().ToString("N") + ".tmp");
+                try
+                {
+                    using (var stream = new FileStream(temp, FileMode.CreateNew, FileAccess.Write)) stream.Write(e.Before);
+                    File.Move(temp, full, overwrite: true);
+                }
+                finally { if (File.Exists(temp)) File.Delete(temp); }
             }
             _entries.Remove(id);
             _bytes -= e.Before?.Length ?? 0;

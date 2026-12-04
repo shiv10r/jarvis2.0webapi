@@ -10,7 +10,8 @@ public sealed record PlanLimits(int MaxSteps, double BudgetUsd);
 public sealed record PlanStep(string Id, string Title, string Tool, string Tier, string? Level, bool NeedsApproval);
 public sealed record PlanProposedData(string PlanId, string PromptId, string Summary, IReadOnlyList<PlanStep> Steps, PlanLimits Limits);
 public sealed record Snapshot(string Kind, string Ref);
-public sealed record StepUpdatedData(string StepId, string Status, DateTimeOffset? StartedAt, DateTimeOffset? EndedAt, Snapshot? Snapshot, string? Error, string? Phase = null, string? Note = null);
+public sealed record StepUpdatedData(string StepId, string Status, DateTimeOffset? StartedAt, DateTimeOffset? EndedAt, Snapshot? Snapshot, StepError? Error, string? Phase = null, string? Note = null);
+public sealed record StepError(string Code, string Message);
 public sealed record ToolDecision(string Outcome, string Rule, string? ApprovalId);
 public sealed record ToolCallData(string CallId, string Phase, string? StepId = null, string? Tool = null, string? Tier = null,
     string? Level = null, IReadOnlyDictionary<string, object?>? Args = null, string? Origin = null, string? ParentAgentId = null,

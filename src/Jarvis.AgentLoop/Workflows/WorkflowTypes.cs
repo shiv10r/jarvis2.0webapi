@@ -29,6 +29,8 @@ public sealed class WorkflowState
 {
     public required string Id { get; set; }
     public required string Goal { get; set; }
+    /// <summary>Who started the run, so an interrupted one can be continued after a restart.</summary>
+    public string? Owner { get; set; }
     public WorkflowStatus Status { get; set; } = WorkflowStatus.Running;
     public WorkflowPlan? Plan { get; set; }
     public bool PlanApproved { get; set; }
@@ -38,6 +40,7 @@ public sealed class WorkflowState
     public int ReviewRounds { get; set; }
     public string Feedback { get; set; } = "";
     public string? Error { get; set; }
+    public string? ContinuedBy { get; set; }
     public List<WorkflowStep> Steps { get; set; } = [];
 
     public static WorkflowState New(string id, string goal) => new() { Id = id, Goal = goal };
@@ -45,7 +48,7 @@ public sealed class WorkflowState
     /// <summary>The same plan and progress under a new run id, ready to run again with fresh attempts.</summary>
     public WorkflowState ContinueAs(string id) => new()
     {
-        Id = id, Goal = Goal, Plan = Plan, PlanApproved = PlanApproved, Next = Next == PhaseKind.Plan ? PhaseKind.Plan : PhaseKind.Code,
+        Id = id, Goal = Goal, Owner = Owner, Plan = Plan, PlanApproved = PlanApproved, Next = Next == PhaseKind.Plan ? PhaseKind.Plan : PhaseKind.Code,
         TaskIndex = TaskIndex, Feedback = Feedback,
     };
 }

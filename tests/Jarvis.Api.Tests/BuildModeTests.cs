@@ -49,7 +49,7 @@ internal static class BuildModeTests
         Directory.CreateDirectory(ws);
         var model = new Model();
         var app = JarvisApp.Build(["--urls", "http://127.0.0.1:0", $"--Jarvis:WorkspaceRoot={ws}", "--Jarvis:EnableWeb=false"],
-            s => s.AddSingleton<ILlmProvider>(model));
+            s => { s.AddSingleton<ILlmProvider>(model); s.AddSingleton(new Jarvis.Api.Services.WorkflowModel(model)); });
         await app.StartAsync();
         using var http = new HttpClient { BaseAddress = new Uri(app.Urls.First()) };
 
@@ -112,6 +112,8 @@ internal static class BuildModeTests
                 True(Status(ev) == "failed", "status " + Status(ev));
                 True(ev.Count(e => e.Type == "approval.requested") == 1, "rewriting its own file after a review asked again");
                 True(ev.Any(e => e.Type == "error" && e.Data.GetProperty("message").GetString()!.Contains("no heading text")), "reason shown");
+                var last = ev.Last(e => e.Type == "plan.step.updated" && e.Data.GetProperty("stepId").GetString() == "task_0").Data;
+                True(last.GetProperty("status").GetString() == "failed" && last.GetProperty("error").GetProperty("message").GetString()!.Contains("no heading text"), "the task never showed as failed: " + last);
                 model.Review = """{"approved":true,"issues":[]}""";
                 using var res = await http.PostAsync($"/api/v1/runs/{first}/retry", null);
                 True((int)res.StatusCode == 202, "retry " + (int)res.StatusCode);
@@ -162,6 +164,40 @@ internal static class BuildModeTests
                 using var gone = await http.DeleteAsync("/api/v1/memory/" + note.Id);
                 using var again = await http.DeleteAsync("/api/v1/memory/" + note.Id);
                 True((int)gone.StatusCode == 204 && (int)again.StatusCode == 404, "delete " + (int)gone.StatusCode + " " + (int)again.StatusCode);
+            });
+
+            await T("stop while a plan waits: the cancel reaches the live connection, in order", async () =>
+            {
+                var run = await Start();
+                using var live = await HubReader.JoinAsync(http.BaseAddress!, run);
+                await live.UntilAsync(e => e.Type == "approval.requested");
+                using var res = await http.PostAsJsonAsync($"/api/v1/runs/{run}/stop", new { reason = "button" });
+                True((int)res.StatusCode == 202, "stop " + (int)res.StatusCode);
+                await live.UntilAsync(e => e.Type == "run.status" && e.Data.GetProperty("status").GetString() == "cancelled");
+                var seqs = live.Events.Select(e => e.Seq).Distinct().ToList();
+                True(live.Events.Select(e => e.Seq).Zip(live.Events.Select(e => e.Seq).Skip(1)).All(p => p.Second >= p.First), "pushed out of order: " + string.Join(",", live.Events.Select(e => e.Seq)));
+                using var again = await http.PostAsync($"/api/v1/runs/{run}/retry", null);
+                True((int)again.StatusCode == 202, "a stopped plan could not be continued " + (int)again.StatusCode);
+                using var doc = JsonDocument.Parse(await again.Content.ReadAsStringAsync());
+                var next = await Finish(doc.RootElement.GetProperty("runId").GetString()!, "approve");
+                True(Status(next) == "succeeded", "continued run " + Status(next) + " " + string.Join(" | ", next.Where(e => e.Type == "error").Select(e => e.Data.ToString())));
+            });
+
+            await T("a run cut off by a restart can be continued by the person who started it only", async () =>
+            {
+                var store = app.Services.GetRequiredService<Jarvis.AgentLoop.Workflows.IWorkflowStore>();
+                var me = JsonDocument.Parse(await http.GetStringAsync("/api/v1/me")).RootElement.GetProperty("user").GetProperty("id").GetString()!;
+                var mine = Jarvis.AgentLoop.Workflows.WorkflowState.New("run_lost1", "make a tiny site");
+                mine.Owner = me;
+                var theirs = Jarvis.AgentLoop.Workflows.WorkflowState.New("run_lost2", "make a tiny site");
+                theirs.Owner = "usr_someone_else";
+                store.Save(mine); store.Save(theirs);
+                using var refused = await http.PostAsync("/api/v1/runs/run_lost2/retry", null);
+                True((int)refused.StatusCode == 404, "another person's run " + (int)refused.StatusCode);
+                using var ok = await http.PostAsync("/api/v1/runs/run_lost1/retry", null);
+                True((int)ok.StatusCode == 202, "own run " + (int)ok.StatusCode);
+                using var doc = JsonDocument.Parse(await ok.Content.ReadAsStringAsync());
+                await Finish(doc.RootElement.GetProperty("runId").GetString()!, "approve");
             });
 
             await T("only a failed or stopped build run can be continued", async () =>

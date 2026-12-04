@@ -25,4 +25,8 @@ A run in `build` mode goes through a fixed state machine: **plan → (code → t
 
 ## Step ids and statuses
 
-`step_<n>`, in order of creation. Status follows `StepStateMachine`: pending, running, waiting_approval, succeeded, failed, skipped, cancelled, undone.
+Inside the engine and its saved state: `step_<n>` in order of creation, with the statuses of `StepStateMachine`. On the wire there is one step per plan task (`task_<n>`, see [agent-events.md](agent-events.md)): `running`, then `succeeded`, `failed` or `skipped` (stopped).
+
+## Continuing
+
+A failed or stopped run can be continued once, by someone who can see it; after a restart, by the owner who started it. Continuing counts against the run rate limit.

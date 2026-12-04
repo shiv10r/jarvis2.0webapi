@@ -72,7 +72,7 @@ public sealed class AgentLoop(
 
             if (text.Length > 0) messages.Add(new ChatMessage("assistant", text.ToString()));
             foreach (var call in calls)
-                messages.Add(new ChatMessage("tool", await RunCallAsync(call, $"call_{++callCounter}", ct)));
+                messages.Add(new ChatMessage("tool", await RunCallAsync(call, $"{_o.CallIdPrefix}call_{++callCounter}", ct)));
         }
 
         emit(new RunFailed("step_limit", $"No final answer after {_o.MaxSteps} steps."));

@@ -36,19 +36,28 @@ public static class RunControlEndpoints
 
     /// <summary>Continues a failed or stopped build run in a new run: finished steps are kept, the rest runs again.</summary>
     private static IResult Retry(HttpContext ctx, string id, IConfiguration config, RunStore runs, IRunDriver driver,
-        Jarvis.AgentLoop.Workflows.IWorkflowStore workflows, AuditStore audit)
+        Jarvis.AgentLoop.Workflows.IWorkflowStore workflows, AuditStore audit, RateGate gate)
     {
         var caller = Caller.From(ctx, config);
         if (caller is null) return Problems.Unauthenticated(ctx);
-        var run = runs.Get(id);
-        if (run is null || !runs.CanSee(id, caller.UserId, caller.IsOwner)) return Problems.NotFound(ctx);
         if (caller.IsDemo) return Problems.Forbidden(ctx, "forbidden", "Demo callers cannot build");
-        if (run.Status is not (RunStatus.Failed or RunStatus.Cancelled)) return Problems.Conflict(ctx, "run_not_retryable", "Only a failed or stopped run can be continued");
-        if (workflows.Load(id) is not { } state) return Problems.Conflict(ctx, "run_not_retryable", "This run has no saved plan");
-        var next = runs.Create(new CreateRunRequest(null, run.ProjectId, "build", new RunInput("text", state.Goal)));
+        var run = runs.Get(id);
+        var state = workflows.Load(id);
+        // A run cut off by a restart is no longer listed; its saved state remembers who started it.
+        if (run is null && !(state is not null && caller.IsOwner && state.Owner == caller.UserId)) return Problems.NotFound(ctx);
+        if (run is not null && !runs.CanSee(id, caller.UserId, caller.IsOwner)) return Problems.NotFound(ctx);
+        if (run is not null && run.Status is not (RunStatus.Failed or RunStatus.Cancelled)) return Problems.Conflict(ctx, "run_not_retryable", "Only a failed or stopped run can be continued");
+        if (state is null) return Problems.Conflict(ctx, "run_not_retryable", "This run has no saved plan");
+        // Continuing starts another run that calls a model, so it counts against the same limit as starting one.
+        if ((config["Jarvis:Environment"] ?? "mock") != "mock" && !gate.TryTake("run:" + caller.UserId, config.GetValue("Jarvis:RunsPerMinute", 30), TimeSpan.FromMinutes(1), out var wait))
+            return Problems.RateLimited(ctx, wait);
+        if (state.ContinuedBy is not null || !runs.TryClaimRetry(id)) return Problems.Conflict(ctx, "run_not_retryable", "This run has already been continued");
+        var next = runs.Create(new CreateRunRequest(null, run?.ProjectId, "build", new RunInput("text", state.Goal)));
         runs.SetOwner(next.Id, caller.UserId, false);
         if (runs.ConversationOf(id) is { } conversation) runs.SetConversation(next.Id, conversation);
         workflows.Save(state.ContinueAs(next.Id));
+        state.ContinuedBy = next.Id;
+        workflows.Save(state);
         audit.Add(AuditStore.Entry("run", new AuditActor("user", caller.UserId), "continued run " + id, next.Id));
         driver.Start(next.Id, state.Goal);
         return Results.Json(new CreateRunResponse(next.Id, RunStatus.Queued, "build", "run:" + next.Id), Json.Options, statusCode: 202);
