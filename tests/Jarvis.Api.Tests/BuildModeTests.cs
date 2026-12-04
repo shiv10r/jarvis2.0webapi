@@ -90,7 +90,7 @@ internal static class BuildModeTests
                 True(Status(ev) == "succeeded", "status " + Status(ev));
                 True(ev.Count(e => e.Type == "plan.proposed") == 1, "one plan");
                 True(File.Exists(Path.Combine(ws, "site", "index.html")) && File.Exists(Path.Combine(ws, "site", "about.html")), "files");
-                var done = ev.Where(e => e.Type == "plan.step.updated" && e.Data.GetProperty("status").GetString() == "succeeded").Select(e => e.Data.GetProperty("stepId").GetString()).ToList();
+                var done = ev.Where(e => e.Type == "plan.step.updated" && e.Data.GetProperty("status").GetString() == "succeeded" && e.Data.GetProperty("stepId").GetString()!.StartsWith("task_")).Select(e => e.Data.GetProperty("stepId").GetString()).ToList();
                 True(done.SequenceEqual(["task_0", "task_1"]), "tasks " + string.Join(",", done));
                 True(ev.Count(e => e.Type == "reply.final") == 1, "one final answer");
             });
@@ -119,6 +119,21 @@ internal static class BuildModeTests
                 True(Status(again) == "succeeded", "second status " + Status(again));
                 True(!again.Any(e => e.Type == "approval.requested" && e.Data.GetProperty("preview").GetProperty("tool").GetString() == "workflow.plan"),
                     "the approved plan is not asked about again");
+            });
+
+            await T("undo takes a written file back, newest first, and refuses a file changed since", async () =>
+            {
+                if (Directory.Exists(Path.Combine(ws, "site"))) Directory.Delete(Path.Combine(ws, "site"), true);
+                var run = await Start();
+                var ev = await Finish(run, "approve");
+                True(ev.Count(e => e.Type == "plan.step.updated" && e.Data.GetProperty("phase").GetString() == "write") == 2, "two undo points");
+                var about = Path.Combine(ws, "site", "about.html");
+                using var first = await http.PostAsJsonAsync($"/api/v1/runs/{run}/undo", new { });
+                True((int)first.StatusCode == 202 && !File.Exists(about), "newest write undone " + (int)first.StatusCode);
+                File.WriteAllText(Path.Combine(ws, "site", "index.html"), "edited by the person");
+                using var second = await http.PostAsJsonAsync($"/api/v1/runs/{run}/undo", new { });
+                True((int)second.StatusCode == 409, "a changed file was not protected " + (int)second.StatusCode);
+                True(File.ReadAllText(Path.Combine(ws, "site", "index.html")) == "edited by the person", "the edit was lost");
             });
 
             await T("only a failed or stopped build run can be continued", async () =>

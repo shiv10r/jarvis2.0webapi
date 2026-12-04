@@ -59,6 +59,7 @@ public static class JarvisApp
         builder.Services.AddSingleton<Jarvis.AgentLoop.Workflows.IWorkflowStore>(_ => builder.Configuration["Jarvis:DataDir"] is { Length: > 0 } dataDir
             ? new Jarvis.AgentLoop.Workflows.FileWorkflowStore(Path.Combine(dataDir, "workflows"))
             : new Jarvis.AgentLoop.Workflows.MemoryWorkflowStore());
+        builder.Services.AddSingleton(new Jarvis.AgentLoop.Tools.UndoStore());
         builder.Services.AddSingleton<AgentRunDriver>();
         // Jarvis:Driver=stub keeps the status-only walk (contract tests); the default is the real agent loop.
         builder.Services.AddSingleton<IRunDriver>(sp => builder.Configuration["Jarvis:Driver"] == "stub" ? sp.GetRequiredService<RunStubDriver>() : sp.GetRequiredService<AgentRunDriver>());
