@@ -443,3 +443,7 @@ Newest first. Format and rules: [README.md](README.md).
 - **What:** `C:\Users\ADMIN\Codebase\jarvis` is never changed. Code is reused by copying it into v2.0 and adapting it there.
 - **Why:** v1 is a separate, running product.
 - **Applied in:** `jarvisv2.0/CLAUDE.md`, guard hook (blocks writes and shell paths into v1).
+
+## 2026-12-02 — OpenCode driven by direct runs (rule 16)
+- Dispatcher micro-jobs wrote nothing (tokens 0); a direct `opencode run` with a full prompt in its own worktree worked: 5 test files, 304/304 tests, merged locally into the webapp wave branch `feature/jv-mvp` (rule 12, not a PR). Use direct runs for OpenCode work from now on; dispatcher queue left idle.
+- The long-running `opencode.exe` is the owner's interactive session, not a runaway; it did the runner merge and contract gaps. Monitored by git activity, not dispatcher status.
