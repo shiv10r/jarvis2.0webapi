@@ -464,3 +464,7 @@ Newest first. Format and rules: [README.md](README.md).
 ## 2026-12-05 — W7 undo
 - File snapshots are kept in memory (20 MB, 500 entries); after a restart a change can no longer be undone. Restore refuses a file changed since Jarvis wrote it.
 - Security fix found while building it: `POST /runs/{id}/undo` did not check who owned the run. It now does, and demo callers are refused.
+
+## 2026-12-05 — W7 metering, model per role, busy retry
+- Every model call is recorded per run and role; `usage` events and `GET /api/v1/usage`. No built-in price list: a guessed price would mislead.
+- When live models are busy the router waits 3 s and tries them once more before the offline brain.

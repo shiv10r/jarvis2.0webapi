@@ -20,7 +20,7 @@ public sealed partial class AgentRunDriver
             Send(runId, "voice.state", new VoiceStateData("thinking", null));
             var tools = await ToolsForAsync(runId, cts.Token);
             var policy = PolicyFor(runId); // one policy for the whole build, so the no-approval write limit covers the run, not each step
-            var roles = new LlmWorkflowRoles(provider, workspace, (task, ct) => CodeStepAsync(runId, messageId, tools, policy, task, ct),
+            var roles = new LlmWorkflowRoles(MeteredFor(runId), workspace, (task, ct) => CodeStepAsync(runId, messageId, tools, policy, task, ct),
                 config["Jarvis:Models:Planner"], config["Jarvis:Models:Reviewer"]);
             var state = workflows.Load(runId) ?? WorkflowState.New(runId, text);
             if (state.Plan is not null) PublishPlan(runId, state.Plan); // a continued run shows its plan again
@@ -53,12 +53,12 @@ public sealed partial class AgentRunDriver
         Func<ToolCall, IAgentTool, Jarvis.AgentLoop.PolicyDecision> policy, string task, CancellationToken ct)
     {
         RunFailed? failure = null;
-        var loop = new AgentLoop.AgentLoop(provider, tools, policy, (ask, token) => AskHumanAsync(runId, ask, token), e =>
+        var loop = new AgentLoop.AgentLoop(MeteredFor(runId), tools, policy, (ask, token) => AskHumanAsync(runId, ask, token), e =>
         {
             // Only tool activity is shown: a coding step must not end the run or speak as if it were the final answer.
             if (e is ToolStarted or ToolFinished or ToolDenied) Handle(runId, messageId, e);
             else if (e is RunFailed f) failure = f;
-        }, new AgentLoopOptions(PromptId: "workflow.coder@1"));
+        }, new AgentLoopOptions(PromptId: "workflow.coder@1", Model: config["Jarvis:Models:Coder"]));
         var result = await loop.RunAsync(task, ct);
         if (failure is { Code: ErrorCodes.ProviderUnavailable or ErrorCodes.Timeout }) throw new ProviderException(failure.Code, failure.Message); // the engine waits and tries again
         return new CodeOutcome(result.Succeeded, result.Succeeded ? result.FinalText : failure?.Message ?? "the coding step did not finish");

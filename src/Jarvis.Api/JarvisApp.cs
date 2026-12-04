@@ -54,12 +54,13 @@ public static class JarvisApp
         // With no key the offline brain answers, so a fresh checkout works end to end without any key.
         builder.Services.AddSingleton<Jarvis.Providers.ILlmProvider>(sp => Jarvis.Providers.Live.ProviderRegistry.Build(
             name => builder.Configuration[name], sp.GetRequiredService<System.Net.Http.HttpClient>(), new Jarvis.AgentLoop.OfflineProvider(modelsConfigured: Jarvis.Providers.Live.ProviderRegistry.Configured(name => builder.Configuration[name]).Count > 0),
-            new Jarvis.Providers.ProviderRouterOptions { OnFailure = m => sp.GetRequiredService<ILoggerFactory>().CreateLogger("Jarvis.Providers").LogWarning("model provider failed, falling back: {Reason}", m) }));
+            new Jarvis.Providers.ProviderRouterOptions { BusyRetryDelay = TimeSpan.FromSeconds(3), OnFailure = m => sp.GetRequiredService<ILoggerFactory>().CreateLogger("Jarvis.Providers").LogWarning("model provider failed, falling back: {Reason}", m) }));
         // Build mode saves each workflow after every step, so a failed or stopped run can be continued.
         builder.Services.AddSingleton<Jarvis.AgentLoop.Workflows.IWorkflowStore>(_ => builder.Configuration["Jarvis:DataDir"] is { Length: > 0 } dataDir
             ? new Jarvis.AgentLoop.Workflows.FileWorkflowStore(Path.Combine(dataDir, "workflows"))
             : new Jarvis.AgentLoop.Workflows.MemoryWorkflowStore());
         builder.Services.AddSingleton(new Jarvis.AgentLoop.Tools.UndoStore());
+        builder.Services.AddSingleton(new Jarvis.Providers.UsageLedger());
         builder.Services.AddSingleton<AgentRunDriver>();
         // Jarvis:Driver=stub keeps the status-only walk (contract tests); the default is the real agent loop.
         builder.Services.AddSingleton<IRunDriver>(sp => builder.Configuration["Jarvis:Driver"] == "stub" ? sp.GetRequiredService<RunStubDriver>() : sp.GetRequiredService<AgentRunDriver>());
@@ -92,6 +93,7 @@ public static class JarvisApp
         app.MapSpeakEndpoints();
         app.MapFeedbackEndpoints();
         app.MapWorkspaceEndpoints();
+        app.MapUsageEndpoints();
         app.MapHub<AgentHub>("/hubs/agent");
         return app;
     }

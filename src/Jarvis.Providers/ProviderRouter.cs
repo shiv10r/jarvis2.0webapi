@@ -10,6 +10,9 @@ public sealed class ProviderRouterOptions
     public TimeProvider Clock { get; init; } = TimeProvider.System;
     /// <summary>Told when a provider fails and the router moves on: provider name, error code and our own short message (never a key or a response body).</summary>
     public Action<string>? OnFailure { get; init; }
+    /// <summary>When set, and an earlier provider was busy, the router waits this long and tries them all once more before using the LAST provider (the fallback).</summary>
+    public TimeSpan? BusyRetryDelay { get; init; }
+    public Func<TimeSpan, CancellationToken, Task> Delay { get; init; } = Task.Delay;
 }
 
 /// <summary>
@@ -44,8 +47,17 @@ public sealed class ProviderRouter : ILlmProvider
     {
         var failedOver = false;
         ProviderException? last = null;
-        foreach (var provider in _providers)
+        var busy = false;
+        var retried = false;
+        for (var i = 0; i < _providers.Count; i++)
         {
+            if (!retried && busy && i == _providers.Count - 1 && i > 0 && _options.BusyRetryDelay is { } wait)
+            {
+                retried = true;
+                await _options.Delay(wait, cancellationToken);
+                i = 0;
+            }
+            var provider = _providers[i];
             var breaker = _breakers[provider.Name];
             if (!breaker.TryAcquire()) { failedOver = true; continue; }
 
@@ -54,6 +66,7 @@ public sealed class ProviderRouter : ILlmProvider
             {
                 breaker.RecordFailure();
                 last = attempt.Error;
+                busy |= last.Code is ErrorCodes.ProviderUnavailable or ErrorCodes.Timeout;
                 _options.OnFailure?.Invoke($"{provider.Name} failed ({last.Code}): {last.Message}");
                 if (!last.Failover) throw last;
                 failedOver = true;

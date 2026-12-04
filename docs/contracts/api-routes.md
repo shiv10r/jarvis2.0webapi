@@ -200,3 +200,7 @@ Outside servers are listed in `Jarvis:McpServers` (`Name`, `Url`, optional `Toke
 ## Later stages (shape reserved, not built in W1)
 
 `/api/v1/memory` (S4), `/api/v1/documents` and `/api/v1/search` (RAG, S4), `/api/v1/evals` (S5), `/api/v1/connectors` (W3 T-D). Their contracts are written at the start of their wave. Deleting Jarvis data uses `DELETE` with a `tap` approval and is a 30-day soft delete.
+
+## Usage (built, W7)
+
+`GET /api/v1/usage` (owner only) → `{ "total": {...}, "byRole": [...], "byModel": [...], "byRun": [...] }`. Each group: `name`, `calls`, `inputTokens`, `outputTokens`, `costUsd`, `latencyP50Ms`, `latencyP95Ms`. Covers the newest 5000 calls since the API started. Cost is 0 unless `Jarvis:Prices:<model>:In` and `:Out` (per million tokens) are set. Models per role: `Jarvis:Models:Agent`, `:Planner`, `:Coder`, `:Reviewer`, optionally prefixed `groq:` or `gemini:`.
