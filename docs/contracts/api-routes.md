@@ -114,6 +114,8 @@ A run is one spoken or typed request. Live progress comes from the AgentHub ([ag
 
 `POST /api/v1/runs/{id}/stop` `{ "reason": "voice" | "button" | "barge_in" }` → 202 `{ "status": "cancelling" }`. Kills the runner process tree and cancels TTS. Idempotent; 409 `run_not_active` if already ended.
 
+`POST /api/v1/runs/{id}/retry` (no body) → 202 as for create. Continues a `build` run that failed or was stopped: the saved plan and finished tasks are kept. 409 `run_not_retryable` otherwise.
+
 `POST /api/v1/runs/{id}/undo` `{ "stepId": "stp_3" }` (omit = last T1 step) → 202 `{ "undoStepId": "stp_9" }`. Reverts to the snapshot commit before that step. 409 `conflict` if the step has no snapshot.
 
 `POST /api/v1/runs/{id}/feedback` `{ "rating": "up" | "down", "note": "picked wrong file" }` → 204.

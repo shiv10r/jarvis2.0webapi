@@ -1,0 +1,141 @@
+using System.Net.Http.Json;
+using System.Runtime.CompilerServices;
+using System.Text.Json;
+using Jarvis.Api;
+using Jarvis.Providers;
+using Microsoft.Extensions.DependencyInjection;
+
+namespace Jarvis.Api.Tests;
+
+/// <summary>Build mode over HTTP with a scripted model: plan, approval, coding, checks, review, events, and continuing a failed run.</summary>
+internal static class BuildModeTests
+{
+    private const string Plan = """{"summary":"a tiny site","tasks":[{"title":"Home","detail":"home page","files":["site/index.html"]},{"title":"About","detail":"about page","files":["site/about.html"]}]}""";
+
+    /// <summary>Answers by prompt id. The coder writes the task's file, then says it is done.</summary>
+    private sealed class Model : ILlmProvider
+    {
+        public string Review = """{"approved":true,"issues":[]}""";
+        public string Name => "scripted";
+
+        public async IAsyncEnumerable<ProviderChunk> StreamAsync(ProviderRequest r, [EnumeratorCancellation] CancellationToken ct)
+        {
+            await Task.Yield();
+            if (r.PromptId.StartsWith("workflow.planner")) yield return new ProviderChunk(ChunkKind.TextDelta, Text: Plan);
+            else if (r.PromptId.StartsWith("workflow.reviewer")) yield return new ProviderChunk(ChunkKind.TextDelta, Text: Review);
+            else if (r.Messages.Any(m => m.Role == "tool")) yield return new ProviderChunk(ChunkKind.TextDelta, Text: "written");
+            else
+            {
+                var task = r.Messages.Last(m => m.Role == "user").Content;
+                var path = task.Contains("about.html") ? "site/about.html" : "site/index.html";
+                var args = JsonSerializer.SerializeToElement(new { path, content = "<h1>ok</h1>" });
+                yield return new ProviderChunk(ChunkKind.ToolCalls, ToolCalls: [new ToolCall("fs.write", args)]);
+            }
+        }
+    }
+
+    public static async Task<int> RunAll()
+    {
+        var failed = 0;
+        async Task T(string name, Func<Task> body)
+        {
+            try { await body(); Console.WriteLine($"PASS build-mode: {name}"); }
+            catch (Exception e) { failed++; Console.WriteLine($"FAIL build-mode: {name}: {e.Message}"); }
+        }
+        static void True(bool v, string what) { if (!v) throw new Exception(what); }
+
+        var ws = Path.Combine(Path.GetTempPath(), "jarvis-build-" + Guid.NewGuid().ToString("N")[..8]);
+        Directory.CreateDirectory(ws);
+        var model = new Model();
+        var app = JarvisApp.Build(["--urls", "http://127.0.0.1:0", $"--Jarvis:WorkspaceRoot={ws}", "--Jarvis:EnableWeb=false"],
+            s => s.AddSingleton<ILlmProvider>(model));
+        await app.StartAsync();
+        using var http = new HttpClient { BaseAddress = new Uri(app.Urls.First()) };
+
+        async Task<string> Start()
+        {
+            using var res = await http.PostAsJsonAsync("/api/v1/runs", new { mode = "build", input = new { kind = "text", text = "make a tiny site" } });
+            True((int)res.StatusCode == 202, "create " + (int)res.StatusCode);
+            using var doc = JsonDocument.Parse(await res.Content.ReadAsStringAsync());
+            return doc.RootElement.GetProperty("runId").GetString()!;
+        }
+
+        // Polls the stored events, answering the plan approval, until the run ends.
+        async Task<List<(string Type, JsonElement Data)>> Finish(string runId, string decision)
+        {
+            var answered = new HashSet<string>();
+            for (var i = 0; i < 400; i++)
+            {
+                using var doc = JsonDocument.Parse(await http.GetStringAsync($"/api/v1/runs/{runId}/events"));
+                var events = doc.RootElement.GetProperty("items").EnumerateArray().Select(e => (e.GetProperty("type").GetString()!, e.GetProperty("data").Clone())).ToList();
+                foreach (var ask in events.Where(e => e.Item1 == "approval.requested" && answered.Add(e.Item2.GetProperty("approvalId").GetString()!)))
+                {
+                    using var res = await http.PostAsJsonAsync($"/api/v1/approvals/{ask.Item2.GetProperty("approvalId").GetString()}/decision",
+                        new { decision, nonce = ask.Item2.GetProperty("nonce").GetString(), proof = new { method = "tap" } });
+                    True((int)res.StatusCode == 200, "decision " + (int)res.StatusCode);
+                }
+                if (events.Any(e => e.Item1 == "run.status" && e.Item2.GetProperty("status").GetString() is "succeeded" or "failed" or "cancelled")) return events;
+                await Task.Delay(25);
+            }
+            throw new TimeoutException("the run did not end");
+        }
+
+        static string Status(List<(string Type, JsonElement Data)> ev) => ev.Last(e => e.Type == "run.status").Data.GetProperty("status").GetString()!;
+
+        try
+        {
+            await T("an approved plan builds every file, reports each task and answers once", async () =>
+            {
+                var ev = await Finish(await Start(), "approve");
+                True(Status(ev) == "succeeded", "status " + Status(ev));
+                True(ev.Count(e => e.Type == "plan.proposed") == 1, "one plan");
+                True(File.Exists(Path.Combine(ws, "site", "index.html")) && File.Exists(Path.Combine(ws, "site", "about.html")), "files");
+                var done = ev.Where(e => e.Type == "plan.step.updated" && e.Data.GetProperty("status").GetString() == "succeeded").Select(e => e.Data.GetProperty("stepId").GetString()).ToList();
+                True(done.SequenceEqual(["task_0", "task_1"]), "tasks " + string.Join(",", done));
+                True(ev.Count(e => e.Type == "reply.final") == 1, "one final answer");
+            });
+
+            await T("a refused plan writes nothing", async () =>
+            {
+                Directory.Delete(Path.Combine(ws, "site"), true);
+                var ev = await Finish(await Start(), "deny");
+                True(Status(ev) == "cancelled", "status " + Status(ev));
+                True(!Directory.Exists(Path.Combine(ws, "site")), "nothing written");
+            });
+
+            await T("a run the reviewer rejects fails, and can be continued once the cause is gone", async () =>
+            {
+                model.Review = """{"approved":false,"issues":["no heading text"]}""";
+                var first = await Start();
+                var ev = await Finish(first, "approve");
+                True(Status(ev) == "failed", "status " + Status(ev));
+                True(ev.Count(e => e.Type == "approval.requested") == 1, "rewriting its own file after a review asked again");
+                True(ev.Any(e => e.Type == "error" && e.Data.GetProperty("message").GetString()!.Contains("no heading text")), "reason shown");
+                model.Review = """{"approved":true,"issues":[]}""";
+                using var res = await http.PostAsync($"/api/v1/runs/{first}/retry", null);
+                True((int)res.StatusCode == 202, "retry " + (int)res.StatusCode);
+                using var doc = JsonDocument.Parse(await res.Content.ReadAsStringAsync());
+                var again = await Finish(doc.RootElement.GetProperty("runId").GetString()!, "approve");
+                True(Status(again) == "succeeded", "second status " + Status(again));
+                True(!again.Any(e => e.Type == "approval.requested" && e.Data.GetProperty("preview").GetProperty("tool").GetString() == "workflow.plan"),
+                    "the approved plan is not asked about again");
+            });
+
+            await T("only a failed or stopped build run can be continued", async () =>
+            {
+                using var missing = await http.PostAsync("/api/v1/runs/run_nope/retry", null);
+                True((int)missing.StatusCode == 404, "missing " + (int)missing.StatusCode);
+                var ok = await Start();
+                await Finish(ok, "approve");
+                using var done = await http.PostAsync($"/api/v1/runs/{ok}/retry", null);
+                True((int)done.StatusCode == 409, "succeeded run " + (int)done.StatusCode);
+            });
+        }
+        finally
+        {
+            await app.StopAsync();
+            try { Directory.Delete(ws, true); } catch (IOException) { }
+        }
+        return failed;
+    }
+}

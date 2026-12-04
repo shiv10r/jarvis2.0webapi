@@ -75,6 +75,7 @@ failed += await SpeakTests.RunAll();
 failed += await PreviewTests.RunAll();
 failed += await FeedbackTests.RunAll();
 failed += await WorkspaceViewTests.RunAll();
+failed += await BuildModeTests.RunAll();
 var total = tests.Length + routeTests.Length;
 Console.WriteLine($"{total - failed}/{total} passed");
 return failed == 0 ? 0 : 1;

@@ -129,6 +129,12 @@ public sealed class RunStore
         return all.OrderByDescending(r => r.CreatedAt).ThenBy(r => r.Id, StringComparer.Ordinal).ToList();
     }
 
+    public void SetPlan(string id, PlanProposedData plan)
+    {
+        if (!_runs.TryGetValue(id, out var e)) return;
+        lock (e.Gate) e.Detail = e.Detail with { Plan = plan };
+    }
+
     /// <summary>Adds or replaces a step by id (the agent loop and undo use this).</summary>
     public bool UpsertStep(string id, StepUpdatedData step)
     {

@@ -1,0 +1,176 @@
+using Jarvis.AgentLoop.Helpers;
+using Jarvis.AgentLoop.Workflows;
+using Jarvis.Providers;
+
+namespace Jarvis.AgentLoop.Tests;
+
+internal static class WorkflowTests
+{
+    private const string OnePlan = """{"summary":"a page","tasks":[{"title":"Page","detail":"make it","files":["index.html"]}]}""";
+    private const string TwoPlan = """{"summary":"two","tasks":[{"title":"A","detail":"a","files":["a.html"]},{"title":"B","detail":"b","files":["b.html"]}]}""";
+    private const string Yes = """{"approved":true,"issues":[]}""";
+    private const string No = """{"approved":false,"issues":["title missing"]}""";
+
+    private sealed class Roles : IWorkflowRoles
+    {
+        public Queue<string> Plans { get; } = new();
+        public Queue<string> Reviews { get; } = new();
+        public Queue<string[]> Tests { get; } = new();
+        public Queue<Exception> CodeErrors { get; } = new();
+        public List<string> Coded { get; } = [];
+        public List<string> Feedback { get; } = [];
+        public int PlanCalls;
+        public Task<string> PlanAsync(string goal, string feedback, CancellationToken ct) { PlanCalls++; return Task.FromResult(Plans.Count > 1 ? Plans.Dequeue() : Plans.Peek()); }
+        public Task<CodeOutcome> CodeAsync(string goal, PlanTask task, string feedback, CancellationToken ct)
+        {
+            if (CodeErrors.Count > 0) throw CodeErrors.Dequeue();
+            Coded.Add(task.Title); Feedback.Add(feedback);
+            return Task.FromResult(new CodeOutcome(true, "done"));
+        }
+        public Task<IReadOnlyList<string>> TestAsync(PlanTask task, CancellationToken ct) => Task.FromResult<IReadOnlyList<string>>(Tests.Count > 0 ? Tests.Dequeue() : []);
+        public Task<string> ReviewAsync(string goal, PlanTask task, CancellationToken ct) => Task.FromResult(Reviews.Count > 0 ? Reviews.Dequeue() : Yes);
+    }
+
+    private static Roles With(string plan) { var r = new Roles(); r.Plans.Enqueue(plan); return r; }
+
+    private static WorkflowEngine Engine(Roles roles, IWorkflowStore? store = null, Func<WorkflowPlan, CancellationToken, Task<bool>>? approve = null, List<WorkflowStep>? seen = null) =>
+        new(roles, store ?? new MemoryWorkflowStore(), approve ?? ((_, _) => Task.FromResult(true)), s => seen?.Add(s.Copy()), delay: (_, _) => Task.CompletedTask);
+
+    public static async Task<int> Run()
+    {
+        var failed = 0;
+        async Task T(string name, Func<Task> body)
+        {
+            try { await body(); Console.WriteLine($"PASS workflow: {name}"); }
+            catch (Exception e) { failed++; Console.WriteLine($"FAIL workflow: {name}: {e.Message}"); }
+        }
+        static void True(bool v, string what) { if (!v) throw new Exception(what); }
+
+        await T("one task runs plan, code, test, review and succeeds without a plan approval", async () =>
+        {
+            var seen = new List<WorkflowStep>();
+            var asked = 0;
+            var s = await Engine(With(OnePlan), approve: (_, _) => { asked++; return Task.FromResult(true); }, seen: seen).RunAsync(WorkflowState.New("w1", "make a page"), default);
+            True(s.Status == WorkflowStatus.Succeeded, "status " + s.Status + " " + s.Error);
+            True(asked == 0, "a one-task plan is not asked about");
+            True(string.Join(",", s.Steps.Select(x => x.Kind)) == "Plan,Code,Test,Review", "order");
+            True(s.Steps.All(x => x.State == StepState.Succeeded), "all succeeded");
+            True(seen.Any(x => x.State == StepState.Running) && seen.Any(x => x.State == StepState.Succeeded), "events");
+        });
+
+        await T("a plan with two tasks waits for approval; a refusal runs no code", async () =>
+        {
+            var roles = With(TwoPlan);
+            var s = await Engine(roles, approve: (_, _) => Task.FromResult(false)).RunAsync(WorkflowState.New("w2", "x"), default);
+            True(s.Status == WorkflowStatus.Cancelled && s.Error == "plan_not_approved", "status " + s.Status);
+            True(roles.Coded.Count == 0, "no code ran");
+        });
+
+        await T("failed checks go back to the coder with the problems", async () =>
+        {
+            var roles = With(OnePlan);
+            roles.Tests.Enqueue(["index.html is empty"]);
+            var s = await Engine(roles).RunAsync(WorkflowState.New("w3", "x"), default);
+            True(s.Status == WorkflowStatus.Succeeded, "status " + s.Error);
+            True(roles.Coded.Count == 2 && roles.Feedback[1].Contains("index.html is empty"), "feedback");
+        });
+
+        await T("three failed attempts end the run as failed", async () =>
+        {
+            var roles = With(OnePlan);
+            for (var i = 0; i < 3; i++) roles.Tests.Enqueue(["still broken"]);
+            var s = await Engine(roles).RunAsync(WorkflowState.New("w4", "x"), default);
+            True(s.Status == WorkflowStatus.Failed && s.Error == "checks_failed", "status " + s.Error);
+            True(roles.Coded.Count == 3, "three attempts");
+        });
+
+        await T("a rejected review gets one more coding round, a second rejection fails with the issues", async () =>
+        {
+            var ok = With(OnePlan); ok.Reviews.Enqueue(No);
+            var a = await Engine(ok).RunAsync(WorkflowState.New("w5", "x"), default);
+            True(a.Status == WorkflowStatus.Succeeded && ok.Coded.Count == 2 && ok.Feedback[1].Contains("title missing"), "one more round");
+            var bad = With(OnePlan); bad.Reviews.Enqueue(No); bad.Reviews.Enqueue(No);
+            var b = await Engine(bad).RunAsync(WorkflowState.New("w6", "x"), default);
+            True(b.Status == WorkflowStatus.Failed && b.Error == "review_rejected" && b.Feedback.Contains("title missing"), "fails");
+        });
+
+        await T("bad plan JSON gets one repair, then fails", async () =>
+        {
+            var repaired = new Roles(); repaired.Plans.Enqueue("not json"); repaired.Plans.Enqueue(OnePlan);
+            var a = await Engine(repaired).RunAsync(WorkflowState.New("w7", "x"), default);
+            True(a.Status == WorkflowStatus.Succeeded && repaired.PlanCalls == 2, "repaired");
+            var hopeless = With("""{"summary":"s","tasks":[]}""");
+            var b = await Engine(hopeless).RunAsync(WorkflowState.New("w8", "x"), default);
+            True(b.Status == WorkflowStatus.Failed && b.Error == "invalid_json" && hopeless.PlanCalls == 2, "gave up");
+        });
+
+        await T("a plan wrapped in a code fence is accepted", async () =>
+        {
+            var s = await Engine(With("```json\n" + OnePlan + "\n```")).RunAsync(WorkflowState.New("w9", "x"), default);
+            True(s.Status == WorkflowStatus.Succeeded, "status " + s.Error);
+        });
+
+        await T("a transient model error is retried; a permanent one is not", async () =>
+        {
+            var roles = With(OnePlan);
+            roles.CodeErrors.Enqueue(new ProviderException(ErrorCodes.ProviderUnavailable, "busy"));
+            var a = await Engine(roles).RunAsync(WorkflowState.New("w10", "x"), default);
+            True(a.Status == WorkflowStatus.Succeeded, "retried " + a.Error);
+            var perm = With(OnePlan);
+            perm.CodeErrors.Enqueue(new ProviderException(ErrorCodes.MockFixtureMissing, "no"));
+            var b = await Engine(perm).RunAsync(WorkflowState.New("w11", "x"), default);
+            True(b.Status == WorkflowStatus.Failed && b.Error == ErrorCodes.MockFixtureMissing, "not retried " + b.Error);
+        });
+
+        await T("stop cancels and marks the running step cancelled", async () =>
+        {
+            using var cts = new CancellationTokenSource();
+            var roles = With(TwoPlan);
+            var s = WorkflowState.New("w12", "x");
+            var r = await Engine(roles, approve: (_, ct) => { cts.Cancel(); ct.ThrowIfCancellationRequested(); return Task.FromResult(true); }).RunAsync(s, cts.Token);
+            True(r.Status == WorkflowStatus.Cancelled, "status " + r.Status);
+            True(r.Steps.All(x => x.State != StepState.Running && x.State != StepState.WaitingApproval), "nothing left running");
+            True(roles.Coded.Count == 0, "no code ran");
+        });
+
+        await T("a saved run resumes at the unfinished task and never plans twice", async () =>
+        {
+            var folder = Path.Combine(Path.GetTempPath(), "jarvis-wf-" + Guid.NewGuid().ToString("N")[..8]);
+            try
+            {
+                var store = new FileWorkflowStore(folder);
+                var first = With(TwoPlan);
+                var crashing = new CrashOnSecondTask(first);
+                var engine = new WorkflowEngine(crashing, store, (_, _) => Task.FromResult(true), _ => { }, delay: (_, _) => Task.CompletedTask);
+                try { await engine.RunAsync(WorkflowState.New("w13", "x"), default); } catch (InvalidDataException) { }
+                var saved = store.Load("w13") ?? throw new Exception("nothing saved");
+                True(saved.TaskIndex == 1, "first task done, saved index " + saved.TaskIndex);
+                var second = With(TwoPlan);
+                var done = await Engine(second, store).RunAsync(saved, default);
+                True(done.Status == WorkflowStatus.Succeeded, "status " + done.Error);
+                True(second.PlanCalls == 0 && second.Coded.SequenceEqual(["B"]), "only B ran: " + string.Join(",", second.Coded));
+            }
+            finally { if (Directory.Exists(folder)) Directory.Delete(folder, true); }
+        });
+
+        await T("the file store refuses an id that is not a plain name", () =>
+        {
+            var folder = Path.Combine(Path.GetTempPath(), "jarvis-wf-" + Guid.NewGuid().ToString("N")[..8]);
+            var store = new FileWorkflowStore(folder);
+            foreach (var id in new[] { "../x", "a/b", "a\\b", "", "c:x" })
+                True(store.Load(id) is null, "loaded " + id);
+            return Task.CompletedTask;
+        });
+
+        return failed;
+    }
+
+    /// <summary>Stands in for a process that dies while the second task is being coded.</summary>
+    private sealed class CrashOnSecondTask(Roles inner) : IWorkflowRoles
+    {
+        public Task<string> PlanAsync(string g, string f, CancellationToken ct) => inner.PlanAsync(g, f, ct);
+        public Task<CodeOutcome> CodeAsync(string g, PlanTask t, string f, CancellationToken ct) => t.Title == "B" ? throw new InvalidDataException("crash") : inner.CodeAsync(g, t, f, ct);
+        public Task<IReadOnlyList<string>> TestAsync(PlanTask t, CancellationToken ct) => inner.TestAsync(t, ct);
+        public Task<string> ReviewAsync(string g, PlanTask t, CancellationToken ct) => inner.ReviewAsync(g, t, ct);
+    }
+}
