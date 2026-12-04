@@ -1,0 +1,147 @@
+{
+ "documents": [
+  {
+   "source": "setup.md",
+   "text": "# Setting up Lantern\n\nLantern is a small note keeping service. This page covers the first run on a new computer.\n\n## Requirements\n\nYou need the .NET runtime version ten and about two hundred megabytes of free disk space. No database server is required for local use.\n\n## First start\n\nRun the start script from the project folder. The server listens on port 7401 and prints a one time pairing code in the terminal. Enter that code in the web page to link the browser.\n\n## Common problems\n\nIf the port is already taken, set the LANTERN_PORT variable to another number. If the pairing code has expired, restart the server to print a new one. Pairing codes are valid for five minutes."
+  },
+  {
+   "source": "backups.md",
+   "text": "# Backups\n\nLantern keeps copies of your notes so that a mistake can be reversed.\n\n## Schedule\n\nA full copy is made every night at two in the morning, local time. Smaller incremental copies run every hour while the server is on.\n\n## Retention\n\nNightly copies are kept for fourteen days. Hourly copies are removed after forty eight hours.\n\n## Restoring\n\nTo restore, stop the server, run the restore command with the date you want, and start the server again. Restoring replaces the whole notebook, so export anything newer first."
+  },
+  {
+   "source": "security.md",
+   "text": "# Security\n\n## Passwords\n\nPasswords are stored as salted hashes using a slow hashing function. Nobody, including the administrator, can read a password back.\n\n## Sessions\n\nA session ends after thirty minutes without activity. Signing out revokes the token immediately on every device.\n\n## Rate limits\n\nAfter five failed sign in attempts the account is locked for fifteen minutes. Each further lock doubles the waiting time.\n\n## Reporting a problem\n\nSend security reports through the private form on the help page. Do not open a public issue for a vulnerability."
+  },
+  {
+   "source": "search.md",
+   "text": "# Search\n\n## Keyword search\n\nTyping a word finds notes that contain it. Rare words count for more than common ones, so a distinctive term brings the right note to the top.\n\n## Filters\n\nYou can narrow results by tag, by notebook and by date range. Filters can be combined.\n\n## Archived notes\n\nArchived notes are hidden from search unless you tick include archive. Deleted notes are never searchable.\n\n## Index\n\nThe index is rebuilt in the background after each change and is usually current within a few seconds."
+  },
+  {
+   "source": "sharing.md",
+   "text": "# Sharing\n\n## Links\n\nA note can be shared with a read only link. Links expire after seven days unless you choose a shorter period.\n\n## Editing together\n\nTwo people can edit the same note. When both change the same paragraph, Lantern keeps both versions and marks the conflict for you to resolve.\n\n## Removing access\n\nDeleting a link stops it at once. People who already downloaded an attachment keep their copy."
+  },
+  {
+   "source": "mobile.md",
+   "text": "# Mobile app\n\n## Offline use\n\nThe phone app keeps the twenty most recently opened notebooks available without a connection. Changes made offline are sent when the phone reconnects.\n\n## Voice notes\n\nHold the microphone button to record. Recordings are limited to ten minutes and are turned into text on the server.\n\n## Battery\n\nBackground syncing pauses when the battery is below fifteen percent and resumes while charging."
+  },
+  {
+   "source": "export.md",
+   "text": "# Export and deletion\n\n## Formats\n\nYou can export a notebook as Markdown files or as a single PDF document. Attachments are included in a folder beside the text.\n\n## Account deletion\n\nDeleting your account removes notes from the live server immediately. Copies inside backups disappear when those backups age out.\n\n## Moving elsewhere\n\nThe Markdown export keeps headings, lists and links, so most editors can open it without changes."
+  }
+ ],
+ "questions": [
+  {
+   "q": "Which port does the server listen on?",
+   "relevant": "setup.md",
+   "must_contain": "port 7401"
+  },
+  {
+   "q": "How long is a pairing code valid?",
+   "relevant": "setup.md",
+   "must_contain": "valid for five minutes"
+  },
+  {
+   "q": "What should I do if the port is already taken?",
+   "relevant": "setup.md",
+   "must_contain": "LANTERN_PORT"
+  },
+  {
+   "q": "How much free disk space is needed?",
+   "relevant": "setup.md",
+   "must_contain": "two hundred megabytes"
+  },
+  {
+   "q": "When is the full nightly copy made?",
+   "relevant": "backups.md",
+   "must_contain": "two in the morning"
+  },
+  {
+   "q": "How many days are nightly copies kept?",
+   "relevant": "backups.md",
+   "must_contain": "fourteen days"
+  },
+  {
+   "q": "How do I restore from a backup?",
+   "relevant": "backups.md",
+   "must_contain": "restore command"
+  },
+  {
+   "q": "How are passwords stored?",
+   "relevant": "security.md",
+   "must_contain": "salted hashes"
+  },
+  {
+   "q": "When does a session end without activity?",
+   "relevant": "security.md",
+   "must_contain": "thirty minutes"
+  },
+  {
+   "q": "What happens after failed sign in attempts?",
+   "relevant": "security.md",
+   "must_contain": "locked for fifteen minutes"
+  },
+  {
+   "q": "Where do I report a vulnerability?",
+   "relevant": "security.md",
+   "must_contain": "private form"
+  },
+  {
+   "q": "Are archived notes included in search results?",
+   "relevant": "search.md",
+   "must_contain": "include archive"
+  },
+  {
+   "q": "Which filters can narrow search results?",
+   "relevant": "search.md",
+   "must_contain": "by tag"
+  },
+  {
+   "q": "How soon is the search index current?",
+   "relevant": "search.md",
+   "must_contain": "within a few seconds"
+  },
+  {
+   "q": "How long before a shared link expires?",
+   "relevant": "sharing.md",
+   "must_contain": "seven days"
+  },
+  {
+   "q": "What happens when two people edit the same paragraph?",
+   "relevant": "sharing.md",
+   "must_contain": "keeps both versions"
+  },
+  {
+   "q": "How many notebooks are available offline on the phone?",
+   "relevant": "mobile.md",
+   "must_contain": "twenty most recently opened"
+  },
+  {
+   "q": "What is the limit on voice recordings?",
+   "relevant": "mobile.md",
+   "must_contain": "ten minutes"
+  },
+  {
+   "q": "When does background syncing pause on the phone?",
+   "relevant": "mobile.md",
+   "must_contain": "below fifteen percent"
+  },
+  {
+   "q": "Which export formats are offered for a notebook?",
+   "relevant": "export.md",
+   "must_contain": "single PDF"
+  },
+  {
+   "q": "What happens to backups after account deletion?",
+   "relevant": "export.md",
+   "must_contain": "age out"
+  }
+ ],
+ "unanswerable": [
+  "What is the monthly subscription price for teams?",
+  "Does Lantern integrate with a calendar provider?",
+  "Who founded the company and in which city?",
+  "Can invoices be paid by bank transfer?",
+  "Is there a plugin marketplace for developers?",
+  "What is the refund policy for annual plans?"
+ ]
+}
