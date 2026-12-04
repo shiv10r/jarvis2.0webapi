@@ -13,6 +13,7 @@ public static class RunControlEndpoints
         var g = app.MapGroup("/api/v1/runs");
         g.MapPost("/{id}/stop", Stop);
         g.MapPost("/{id}/undo", Undo);
+        g.MapPost("/{id}/retry", Retry);
     }
 
     private static IResult Stop(HttpContext ctx, string id, StopRunRequest? body, IConfiguration config,
@@ -31,6 +32,26 @@ public static class RunControlEndpoints
         driver.Stop(id); // cancels the agent loop if one is running
         audit.Add(AuditStore.Entry("stop", new AuditActor("user", caller.UserId), "stopped run: " + reason, id));
         return Results.Json(new StopRunResponse("cancelling"), Json.Options, statusCode: 202);
+    }
+
+    /// <summary>Continues a failed or stopped build run in a new run: finished steps are kept, the rest runs again.</summary>
+    private static IResult Retry(HttpContext ctx, string id, IConfiguration config, RunStore runs, IRunDriver driver,
+        Jarvis.AgentLoop.Workflows.IWorkflowStore workflows, AuditStore audit)
+    {
+        var caller = Caller.From(ctx, config);
+        if (caller is null) return Problems.Unauthenticated(ctx);
+        var run = runs.Get(id);
+        if (run is null || !runs.CanSee(id, caller.UserId, caller.IsOwner)) return Problems.NotFound(ctx);
+        if (caller.IsDemo) return Problems.Forbidden(ctx, "forbidden", "Demo callers cannot build");
+        if (run.Status is not (RunStatus.Failed or RunStatus.Cancelled)) return Problems.Conflict(ctx, "run_not_retryable", "Only a failed or stopped run can be continued");
+        if (workflows.Load(id) is not { } state) return Problems.Conflict(ctx, "run_not_retryable", "This run has no saved plan");
+        var next = runs.Create(new CreateRunRequest(null, run.ProjectId, "build", new RunInput("text", state.Goal)));
+        runs.SetOwner(next.Id, caller.UserId, false);
+        if (runs.ConversationOf(id) is { } conversation) runs.SetConversation(next.Id, conversation);
+        workflows.Save(state.ContinueAs(next.Id));
+        audit.Add(AuditStore.Entry("run", new AuditActor("user", caller.UserId), "continued run " + id, next.Id));
+        driver.Start(next.Id, state.Goal);
+        return Results.Json(new CreateRunResponse(next.Id, RunStatus.Queued, "build", "run:" + next.Id), Json.Options, statusCode: 202);
     }
 
     private static IResult Undo(HttpContext ctx, string id, UndoRunRequest? body, IConfiguration config,

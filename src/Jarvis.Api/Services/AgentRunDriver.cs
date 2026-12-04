@@ -20,7 +20,7 @@ public interface IRunDriver
 /// Runs the agent loop for a run and turns its typed events into the agent-events.md envelopes (stored, then pushed to the run's hub group).
 /// Approvals go through the secured ApprovalStore: the human decides with POST /api/v1/approvals/{id}/decision (nonce, proof, caller and device checks).
 /// </summary>
-public sealed partial class AgentRunDriver(RunStore store, IHubContext<AgentHub> hub, ILlmProvider provider, Workspace workspace, ApprovalStore approvals, AuditStore audit, ConversationStore memory, Mcp.McpToolSource mcp, IConfiguration config) : IRunDriver
+public sealed partial class AgentRunDriver(RunStore store, IHubContext<AgentHub> hub, ILlmProvider provider, Workspace workspace, ApprovalStore approvals, AuditStore audit, ConversationStore memory, Mcp.McpToolSource mcp, IConfiguration config, Jarvis.AgentLoop.Workflows.IWorkflowStore workflows) : IRunDriver
 {
     private readonly ConcurrentDictionary<string, CancellationTokenSource> _running = new();
     private readonly ConcurrentDictionary<string, List<string>> _runFiles = new(); // files written during a run, so the next turn can be told about them
@@ -46,36 +46,10 @@ public sealed partial class AgentRunDriver(RunStore store, IHubContext<AgentHub>
     private async Task RunAsync(string runId, string text, CancellationTokenSource cts)
     {
         var messageId = Ids.New("msg");
-        // A demo caller gets no tools at all: it must never read or write the owner's workspace.
-        // Outside MCP tools (only those the owner listed, always asking first) join the built-in ones. If discovering them fails for ANY reason
-        // the run goes on with the built-in tools only; a slow or broken outside server can never strand a run.
-        IReadOnlyList<IAgentTool> tools = [];
-        if (!store.IsDemoRun(runId))
-        {
-            var builtIn = ReadOnlyTools.Create(workspace).Concat(WriteTools.Create(workspace)).Concat(config.GetValue("Jarvis:EnableWeb", true) ? WebTools.Create(WebHttp) : []).Concat(config.GetValue("Jarvis:EnableCodeTools", false) && store.Get(runId)?.Mode == "owner" ? CodeTools.Create(workspace, guard: _plans) : []).ToList(); // running code: off unless the owner switches it on, and then only in Owner mode (which a desktop alone can start)
-            IReadOnlyList<IAgentTool> outside = [];
-            try { outside = await mcp.GetToolsAsync(cts.Token); }
-            catch (OperationCanceledException) when (cts.IsCancellationRequested) { /* stopped while loading: the loop below ends the run as cancelled */ }
-            catch (Exception) { /* outside tools are optional */ }
-            tools = builtIn.Concat(outside).ToList();
-        }
-        var created = 0;
-        // The owner asked that building should just happen: see WritePolicy for exactly when a write needs no approval and what switches that off
-        // (a run that has read the web, code-like or config files, dot-folders). Everything else, and every other tool above read-only, follows the normal policy.
-        Jarvis.AgentLoop.PolicyDecision Policy(ToolCall call, IAgentTool tool)
-        {
-            if (tool.Spec.Name == "fs.write")
-            {
-                var path = PathOf(call);
-                if (WritePolicy.AutoAllow(workspace, path, _tainted.ContainsKey(runId), IsOwnFileInConversation(runId, path), created))
-                {
-                    created++;
-                    return new Jarvis.AgentLoop.PolicyDecision(Verdict.Allow, "a plain web file in the workspace");
-                }
-            }
-            return DefaultPolicy.Decide(call, tool);
-        }
-        var loop = new AgentLoop.AgentLoop(provider, tools, Policy,
+        if (store.Get(runId)?.Mode == "build" && !store.IsDemoRun(runId)) { await RunBuildAsync(runId, text, messageId, cts); return; }
+        var tools = await ToolsForAsync(runId, cts.Token);
+        var policy = PolicyFor(runId);
+        var loop = new AgentLoop.AgentLoop(provider, tools, policy,
             (ask, ct) => AskHumanAsync(runId, ask, ct), e => Handle(runId, messageId, e));
         var owner = store.OwnerOf(runId);
         var conversation = store.ConversationOf(runId);
@@ -107,6 +81,41 @@ public sealed partial class AgentRunDriver(RunStore store, IHubContext<AgentHub>
             Status(runId, "failed", "internal_error");
         }
         finally { _running.TryRemove(runId, out _); _pushed.TryRemove(runId, out _); cts.Dispose(); }
+    }
+
+    /// <summary>The tools a run may use. Ask and Build mode share this, so neither can reach more than the other.</summary>
+    private async Task<IReadOnlyList<IAgentTool>> ToolsForAsync(string runId, CancellationToken ct)
+    {
+        // A demo caller gets no tools at all: it must never read or write the owner's workspace.
+        // Outside MCP tools (only those the owner listed, always asking first) join the built-in ones. If discovering them fails for ANY reason
+        // the run goes on with the built-in tools only; a slow or broken outside server can never strand a run.
+        if (store.IsDemoRun(runId)) return [];
+        var builtIn = ReadOnlyTools.Create(workspace).Concat(WriteTools.Create(workspace)).Concat(config.GetValue("Jarvis:EnableWeb", true) ? WebTools.Create(WebHttp) : []).Concat(config.GetValue("Jarvis:EnableCodeTools", false) && store.Get(runId)?.Mode == "owner" ? CodeTools.Create(workspace, guard: _plans) : []).ToList(); // running code: off unless the owner switches it on, and then only in Owner mode (which a desktop alone can start)
+        IReadOnlyList<IAgentTool> outside = [];
+        try { outside = await mcp.GetToolsAsync(ct); }
+        catch (OperationCanceledException) when (ct.IsCancellationRequested) { /* stopped while loading: the run ends as cancelled */ }
+        catch (Exception) { /* outside tools are optional */ }
+        return builtIn.Concat(outside).ToList();
+    }
+
+    // The owner asked that building should just happen: see WritePolicy for exactly when a write needs no approval and what switches that off
+    // (a run that has read the web, code-like or config files, dot-folders). Everything else, and every other tool above read-only, follows the normal policy.
+    private Func<ToolCall, IAgentTool, Jarvis.AgentLoop.PolicyDecision> PolicyFor(string runId)
+    {
+        var created = 0;
+        return (call, tool) =>
+        {
+            if (tool.Spec.Name == "fs.write")
+            {
+                var path = PathOf(call);
+                if (WritePolicy.AutoAllow(workspace, path, _tainted.ContainsKey(runId), IsOwnFileInConversation(runId, path), created))
+                {
+                    created++;
+                    return new Jarvis.AgentLoop.PolicyDecision(Verdict.Allow, "a plain web file in the workspace");
+                }
+            }
+            return DefaultPolicy.Decide(call, tool);
+        };
     }
 
     private void Handle(string runId, string messageId, LoopEvent e)
@@ -180,11 +189,14 @@ public sealed partial class AgentRunDriver(RunStore store, IHubContext<AgentHub>
 
     private bool IsOwnFileInConversation(string runId, string? path)
     {
-        if (path is null || store.ConversationOf(runId) is not { } conv || store.OwnerOf(runId) is not { } owner) return false;
+        if (path is null || workspace.Resolve(path, out _) is not { } full) return false;
+        var relative = Norm(Path.GetRelativePath(workspace.Root, full));
+        // A file this very run wrote is Jarvis's own too: fixing it after a failed check or review must not ask again.
+        if (_runFiles.TryGetValue(runId, out var mine))
+            lock (mine) if (mine.Any(f => Norm(f) == relative)) return true;
+        if (store.ConversationOf(runId) is not { } conv || store.OwnerOf(runId) is not { } owner) return false;
         if (!_madeInConversation.TryGetValue(owner + "|" + conv, out var set)) return false;
-        var full = workspace.Resolve(path, out _);
-        if (full is null) return false;
-        lock (set) return set.Contains(Norm(Path.GetRelativePath(workspace.Root, full)));
+        lock (set) return set.Contains(relative);
     }
 
     private static string Spoken(string markdown) => SpokenText.For(markdown); // never reads code, tables or long lists aloud

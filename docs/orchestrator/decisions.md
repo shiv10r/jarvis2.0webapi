@@ -455,3 +455,8 @@ Newest first. Format and rules: [README.md](README.md).
 ## 2026-12-05 — owner: build everything; push, open PRs and merge without asking
 - **Owner said:** the permission settings are updated; auto merge, PR and push are allowed; stop asking, complete all application development and report when it is done.
 - **Applied:** push, PR and merge need no further prompt. The rule 4 quality conditions stay (clean code review, security review when gated, CI green, milestone PR). Deploy, secrets, paid calls, the sandbox container switch and unlisted packages stay excluded.
+
+## 2026-12-05 — W7 workflow engine (contract: docs/contracts/workflow.md)
+- Build mode runs plan, then code, test and review per task, with limits, retry with a growing wait on a busy model, saved state and `POST /runs/{id}/retry`.
+- Policy: a file the current run itself wrote counts as Jarvis's own, so fixing it after a failed check or review needs no new approval. The 30-write limit and the web-taint rule still apply.
+- A plan with more than one task asks for one tap before any code is written.
