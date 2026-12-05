@@ -1,7 +1,7 @@
 {
   // Owner-only after W1 (docs/contracts/ownership.md). Mirrors docs/contracts/approvals-policy.md.
   // Patterns match the normalised input (lower case, one space, invisible characters removed).
-  "version": "2026-12-05.1",
+  "version": "2026-12-05.2",
   "deletePolicy": "layered",
 
   "modes": {
@@ -124,6 +124,14 @@
     { "rule": "blocked.secret_file", "re": "(^|/)(credentials|secrets?)(\\.[a-z0-9_-]+)*\\.(json|ya?ml|toml|xml|ini)$|(^|/)\\.?secrets(/|$)" },
     { "rule": "blocked.secret_file", "re": "(^|/)appsettings\\.(production|secrets|local)\\.json$|(^|/)service[-_]?account[^/]*\\.json$" }
   ],
+  // Example secret names, one group per pattern above. A wildcard in a sandbox command is refused if it could match one.
+  "secretSamples": [
+    ".env", ".env.local", ".env.production", "prod.env", ".envrc",
+    "server.pem", "server.key", "cert.pfx", "cert.p12", "key.ppk", "vault.kdbx", "app.jks", "app.keystore", "id_rsa", "id_rsa.pub", "id_dsa", "id_ecdsa", "id_ed25519",
+    ".npmrc", ".netrc", ".pypirc", ".git-credentials", ".ssh", ".aws", ".azure", ".gnupg", ".kube", ".git/config",
+    "secrets", ".secrets", "secrets.json", "secret.yaml", "secrets.yml", "secrets.local.json", "credentials.json", "credentials.toml", "credentials.xml", "credentials.ini",
+    "appsettings.production.json", "appsettings.secrets.json", "appsettings.local.json", "service-account.json", "service_account.json"
+  ],
   "passwordStorePaths": [
     { "rule": "blocked.password_storage", "re": "(^|/)(my[-_ ]?)?passwords?(\\.(txt|json|csv|md|ya?ml|xml|db|sqlite|ini|xlsx))?$" },
     { "rule": "blocked.password_storage", "re": "\\.kdbx$|(^|/)\\.(git-credentials|netrc)$" }
@@ -145,7 +153,7 @@
     "fs.patch": { "tier": "T1", "writes": true, "args": { "projectId": "id(prj_)", "path": "string(1..512)", "edits": "array(1..20):@edit" }, "pathArgs": ["path"] },
     "fs.delete": { "tier": "T1", "writes": true, "destructive": true, "args": { "projectId": "id(prj_)", "paths": "array(1..200):string(1..512)", "dryRun": "bool?", "confirmCount": "int(1..)?" }, "pathArgs": ["paths"] },
     "shell.run": { "tier": "T1", "args": { "projectId": "id(prj_)", "command": "string(1..500)", "cwd": "string(..512)?", "network": "bool?", "timeoutMs": "int(1000..300000)?", "stdin": "string(..4000)?" }, "commandArgs": ["command"], "commandMode": "sandbox", "pathArgs": ["cwd"], "escalate": { "network": { "tier": "T2" } } },
-    "test.run": { "tier": "T1", "args": { "projectId": "id(prj_)", "command": "string(1..300)?", "filter": "string(..200)?", "timeoutMs": "int(1000..600000)?" }, "commandArgs": ["command"], "commandMode": "sandbox" },
+    "test.run": { "tier": "T1", "args": { "projectId": "id(prj_)", "command": "string(1..300)?", "filter": "string(..200)?", "timeoutMs": "int(1000..600000)?" }, "commandArgs": ["command"], "commandMode": "sandbox", "commandExtraArgs": ["filter"] },
     "build.run": { "tier": "T1", "args": { "projectId": "id(prj_)", "command": "string(1..300)?", "timeoutMs": "int(1000..600000)?" }, "commandArgs": ["command"], "commandMode": "sandbox" },
     "search.code": { "tier": "T0", "args": { "projectId": "id(prj_)", "query": "string(1..200)", "mode": "enum(text|regex|semantic)?", "glob": "string(..100)?", "maxResults": "int(1..50)?" }, "globArgs": ["glob"] },
     "docs.search": { "tier": "T0", "args": { "projectId": "id(prj_)?", "query": "string(1..200)" } },

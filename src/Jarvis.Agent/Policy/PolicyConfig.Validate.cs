@@ -21,6 +21,7 @@ public sealed partial class PolicyConfig
         CheckSections();
         CheckHardRules();
         CompilePatterns();
+        CheckSecretSamples();
         foreach (var (name, t) in Tools) CheckTool(name, t);
     }
 
@@ -70,6 +71,16 @@ public sealed partial class PolicyConfig
     IEnumerable<List<PatternRule>> PatternLists()
         => [BlockedCommands, BlockedArgs, SelfModifyPaths, SelfModifyCommands, SecretPaths, PasswordStorePaths];
 
+    // Samples and patterns must cover each other, or a new secret pattern would be missed by wildcards.
+    void CheckSecretSamples()
+    {
+        Need(SecretSamples is { Count: > 0 }, "secret samples empty");
+        foreach (var s in SecretSamples)
+            Need(!string.IsNullOrEmpty(s) && s == TextNorm.SoftPath(s) && SecretPaths.Any(p => p.Compiled!.IsMatch(s)), "secret sample " + s);
+        foreach (var p in SecretPaths)
+            Need(SecretSamples.Any(s => p.Compiled!.IsMatch(s)), "secret pattern without a sample: " + p.Re);
+    }
+
     void CompilePatterns()
     {
         var timeout = TimeSpan.FromMilliseconds(Limits.RegexTimeoutMs);
@@ -88,11 +99,12 @@ public sealed partial class PolicyConfig
         if (t.CapLevel != null) Ranks.Level(t.CapLevel);
         t.Schema = ArgSpec.ParseObject(t.Args, Types, Limits);
         var referenced = t.PathArgs.Concat(t.HostPathArgs).Concat(t.GlobArgs).Concat(t.RefArgs).Concat(t.UrlArgs).Concat(t.CommandArgs)
-            .Concat(t.Escalate.Keys).Concat(t.BranchArg is null ? [] : [t.BranchArg]);
+            .Concat(t.CommandExtraArgs).Concat(t.Escalate.Keys).Concat(t.BranchArg is null ? [] : [t.BranchArg]);
         foreach (var a in referenced) Need(t.Args.ContainsKey(a), $"{name}: arg {a} not in schema");
         foreach (var e in t.Escalate.Values) { if (e.Tier != null) Ranks.Tier(e.Tier); if (e.Level != null) Ranks.Level(e.Level); }
         Need(t.CommandMode is null or "sandbox" or "host", name + ": commandMode");
         Need((t.CommandArgs.Count > 0) == (t.CommandMode != null), name + ": commandArgs and commandMode go together");
+        Need(t.CommandExtraArgs.Count == 0 || t.CommandMode == "sandbox", name + ": commandExtraArgs need a sandbox command");
         Need(t.Domains is null or "web" or "runner", name + ": domains");
         Need(!t.Handoff || t.CapLevel != null, name + ": handoff needs capLevel");
     }

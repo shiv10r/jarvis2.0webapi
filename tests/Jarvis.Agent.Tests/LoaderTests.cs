@@ -24,9 +24,9 @@ static class LoaderTests
         {
             foreach (var key in new[] { "version", "deletePolicy", "modes", "devices", "handsFree", "approvals", "tierRules", "levelRules", "deletePolicies", "limits",
                 "domains", "protectedBranches", "allowedBinaries", "hostAllowedCommands", "blockedCommands", "blockedArgs", "selfModifyPaths", "selfModifyCommands",
-                "secretPaths", "passwordStorePaths", "types", "tools" })
+                "secretPaths", "secretSamples", "passwordStorePaths", "types", "tools" })
                 Refused("without " + key, n => n.Remove(key));
-            foreach (var key in new[] { "modes", "devices", "tools", "protectedBranches", "blockedCommands", "selfModifyPaths", "secretPaths" })
+            foreach (var key in new[] { "modes", "devices", "tools", "protectedBranches", "blockedCommands", "selfModifyPaths", "secretPaths", "secretSamples" })
                 Refused("empty " + key, n => n[key] = n[key] is JsonArray ? new JsonArray() : new JsonObject());
         });
         T("loader: every mode, kind, tier, level, delete policy and limit is required", () =>
@@ -48,6 +48,9 @@ static class LoaderTests
             Refused("bad command mode", n => O(O(n["tools"])["host.exec"])["commandMode"] = "hosT");
             Refused("commands without a mode", n => O(O(n["tools"])["shell.run"]).Remove("commandMode"));
             Refused("escalation on a missing arg", n => O(O(n["tools"])["shell.run"])["escalate"] = new JsonObject { ["net"] = new JsonObject { ["tier"] = "T2" } });
+            Refused("sample no pattern catches", n => n["secretSamples"]!.AsArray().Add("readme.md"));
+            Refused("secret pattern without a sample", n => n["secretPaths"]!.AsArray().Add(new JsonObject { ["rule"] = "blocked.secret_file", ["re"] = "[.]vault$" }));
+            Refused("extra command args without a command", n => O(O(n["tools"])["fs.read"])["commandExtraArgs"] = new JsonArray("path"));
             Refused("duplicate key", File.ReadAllText(PolicyPath).Replace("\"deletePolicy\": \"layered\",", "\"deletePolicy\": \"strict\", \"deletePolicy\": \"layered\","));
             Refused("not json", "{");
             Refused("null", "null");
