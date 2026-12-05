@@ -70,3 +70,5 @@ Other endpoints to know: `POST /mcp` (Jarvis's read-only tools for MCP clients, 
 - Ask Jarvis to remember something and approve the text. Settings shows what it remembers, and what the models cost in calls, tokens and time.
 - A conversation that has read the web asks before every write until you start a new chat.
 
+
+Turn "did not work" answers into draft eval cases: `node scripts/feedback-to-cases.mjs <Jarvis__DataDir>/feedback.jsonl`.

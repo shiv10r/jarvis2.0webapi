@@ -52,6 +52,15 @@ jobs:
       - name: Test
         if: steps.s.outputs.sln == 'true'
         run: dotnet test --no-build -c Release
+      # The agent tools and the policy engine also have to behave on Linux (paths, links, git). The Windows job below covers the rest.
+      - name: Agent, policy and provider suites on Linux
+        if: steps.s.outputs.sln == 'true'
+        run: |
+          set -e
+          for p in Jarvis.Agent.Tests Jarvis.AgentLoop.Tests Jarvis.Providers.Tests; do
+            echo "=== $p"
+            dotnet run --no-build -c Release --project "tests/$p"
+          done
 
   # The .NET tests are plain console programs (xunit is not approved), so `dotnet test` above never ran them.
   # This job builds and runs every suite and the agent eval; any failure exits non-zero and fails the PR.
