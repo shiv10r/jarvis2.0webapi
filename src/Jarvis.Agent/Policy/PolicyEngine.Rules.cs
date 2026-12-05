@@ -75,7 +75,7 @@ public sealed partial class PolicyEngine
     {
         var b = c.R.Budget!; var rc = c.R.Recent!; var lim = _c.Limits;
         if (c.R.Agent!.Depth > lim.MaxAgentDepth) return Deny("budget.depth", "Agent depth limit reached.");
-        if (b.LimitUsd <= 0 || b.UsedUsd >= b.LimitUsd) return Deny("budget.cost", "The run's cost limit is reached.");
+        if (b.LimitUsd <= 0 || Left(b) <= MoneyTolerance) return Deny("budget.cost", "The run's cost limit is reached.");
         if (b.Steps >= b.MaxSteps) return Deny("budget.steps", "The run's step limit is reached.");
         if (c.Destructive && rc.DeletesLast5m >= lim.DestructivePer5m) return Deny("rate.destructive", "One destructive action per 5 minutes.");
         if (c.Level >= 2 && rc.SendsLastHour >= lim.SendsPerHour) return Deny("rate.sends", "Hourly send limit reached.");
@@ -136,7 +136,7 @@ public sealed partial class PolicyEngine
     {
         var rc = c.R.Recent!; var b = c.R.Budget!; var lim = _c.Limits;
         var acts = c.Tier >= 1 || c.Level >= 1;
-        return (acts && (b.UsedUsd >= lim.AnomalyBudgetFraction * b.LimitUsd || rc.DeletesLast5m >= lim.AnomalyDeletes))
+        return (acts && (Committed(b) >= lim.AnomalyBudgetFraction * b.LimitUsd || rc.DeletesLast5m >= lim.AnomalyDeletes))
             || (rc.NewDomain && (c.T.UrlArgs.Count > 0 || c.Level >= 2))
             || (c.Level >= 2 && rc.SendsLastHour >= lim.AnomalySends);
     }

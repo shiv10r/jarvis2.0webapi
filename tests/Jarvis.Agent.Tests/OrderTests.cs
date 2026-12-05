@@ -8,7 +8,7 @@ namespace Jarvis.Agent.Tests;
 static class OrderTests
 {
     static PolicyRequest Write(string path, string mode = "code") => Make("fs.write", Json(new { projectId = "prj_web", path, content = "x" }), mode);
-    static PolicyRequest Spent(PolicyRequest r) => r with { Budget = new BudgetInfo(0.5, 0.5, 1, 20) };
+    static PolicyRequest Spent(PolicyRequest r) => r with { Budget = new BudgetInfo(0.5, 0.5, 1, 20, 0) };
     static PolicyRequest Tainted(PolicyRequest r) => r with { Origin = new OriginInfo("model", ["tool_output:tc_1"]) };
 
     public static void Run()
@@ -24,7 +24,7 @@ static class OrderTests
             var r = Sample("fs.read");
             foreach (var broken in new[] { r with { RunId = "" }, r with { CallId = null }, r with { UserId = " " }, r with { Device = null }, r with { Mode = null },
                 r with { Tool = null }, r with { Origin = null }, r with { Agent = null }, r with { Budget = null }, r with { Recent = null },
-                r with { Budget = new BudgetInfo(double.NaN, 1, 0, 1) }, r with { Recent = new RecentInfo(-1, 0, false) }, r with { Recent = new RecentInfo(0, 0, false, 0, -1) } })
+                r with { Budget = new BudgetInfo(double.NaN, 1, 0, 1, 0) }, r with { Recent = new RecentInfo(-1, 0, false) }, r with { Recent = new RecentInfo(0, 0, false, 0, -1) } })
                 Expect(broken, "schema.invalid", "incomplete");
             True(Engine.Evaluate(null).Rule == "schema.invalid", "null request");
         });
@@ -97,7 +97,7 @@ static class OrderTests
                   "tool": { "name":"git.push", "tier":"T2", "level":null, "destructive":false },
                   "args": { "projectId":"prj_web", "branch":"jarvis/fix-login-test" },
                   "origin": { "kind":"model", "taintedBy":[] }, "agent": { "id":"agt_root", "depth":0, "parentCap":null },
-                  "budget": { "usedUsd":0.012, "limitUsd":0.05, "steps":4, "maxSteps":20 },
+                  "budget": { "usedUsd":0.012, "limitUsd":0.05, "steps":4, "maxSteps":20, "reservedUsd":0 },
                   "recent": { "deletesLast5m":0, "sendsLastHour":0, "newDomain":false } }
                 """);
             var d = Engine.Evaluate(req);

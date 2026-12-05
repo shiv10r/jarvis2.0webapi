@@ -1,4 +1,3 @@
-using System.Diagnostics;
 using System.Text.Json;
 using Jarvis.AgentLoop;
 using Jarvis.AgentLoop.Tools;
@@ -59,9 +58,7 @@ internal static class WriteToolTests
         await T("refuses a junction that points outside the workspace", async () =>
         {
             var link = Path.Combine(root, "escape");
-            var p = Process.Start(new ProcessStartInfo("cmd.exe", $"/c mklink /J \"{link}\" \"{outside}\"") { CreateNoWindow = true, RedirectStandardOutput = true })!;
-            p.WaitForExit();
-            if (!Directory.Exists(link)) { Console.WriteLine("  (junction not created on this platform; skipped)"); return; }
+            TestLinks.Folder(link, outside); // a junction or a symlink: a test that cannot create it fails, it is never skipped
             var r = await Call(new { path = "escape/pwned.txt", content = "x" });
             True(!r.Ok && !File.Exists(Path.Combine(outside, "pwned.txt")), "wrote through the junction: " + r.Output);
         });

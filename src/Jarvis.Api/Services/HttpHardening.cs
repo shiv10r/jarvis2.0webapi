@@ -32,6 +32,24 @@ public static class HttpHardening
     }
 
     /// <summary>
+    /// Local mode accepts requests without a login, so it must only answer requests ADDRESSED to this computer. Otherwise a website can point
+    /// its own name at 127.0.0.1 (DNS rebinding) and talk to the API as if it were the same site. Outside local mode every request needs a token.
+    /// Jarvis:AllowedHosts (comma separated) adds names, for example this computer's address on the home network.
+    /// </summary>
+    public static void UseLocalHostOnly(this WebApplication app)
+    {
+        var config = app.Services.GetRequiredService<IConfiguration>();
+        if ((config["Jarvis:Environment"] ?? "mock") != "mock") return;
+        var allowed = new HashSet<string>(["localhost", "127.0.0.1", "[::1]", "::1"], StringComparer.OrdinalIgnoreCase);
+        foreach (var extra in (config["Jarvis:AllowedHosts"] ?? "").Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)) allowed.Add(extra);
+        app.Use(async (ctx, next) =>
+        {
+            if (allowed.Contains(ctx.Request.Host.Host)) { await next(); return; }
+            ctx.Response.StatusCode = StatusCodes.Status421MisdirectedRequest;
+        });
+    }
+
+    /// <summary>
     /// One line per request: method, path, status, milliseconds. The query string is never logged (the live-stream connection carries
     /// the login token in it), and neither are headers or bodies.
     /// </summary>

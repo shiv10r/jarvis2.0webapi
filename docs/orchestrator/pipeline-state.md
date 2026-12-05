@@ -2,7 +2,7 @@
 
 Read first in every session. Flow: WORKFLOW.md, HANDOFF.md, REAL-MVP-PLAN.md, RUNNING.md, OWNER-CHECKLIST.md. Updated 2026-12-04.
 
-- **Autopilot:** on. On 2026-12-04 the owner approved all recommended changes and asked to complete everything pending without stopping.
+- **Autopilot:** on until wave W9 is merged. W9: git.commit approval bound to content, policy items 1, 3 and 4, local-mode host check, web.read fallback, draft eval cases from feedback, Linux CI.
 - **Yardstick:** `docs/PLAN.md`, reviewed in `docs/findings/plan-vs-reality.md` (about 45 to 50% of the original plan on 2026-12-02).
 - **Integration:** one `feature/jv-w7-<topic>` branch per item, merged locally into `feature/jv-mvp`.
 
@@ -23,9 +23,9 @@ Read first in every session. Flow: WORKFLOW.md, HANDOFF.md, REAL-MVP-PLAN.md, RU
 | Retrieval: 3 chunking strategies, hybrid search, citations, refusal, retrieval eval | done on the standard library, in memory |
 | Usage and memory screens | done |
 | Security and code review of W7, screenshot gallery, milestone PRs | done and merged |
-| Policy engine: rule file and tests (not wired) | wave W8, in progress |
-| Local git tools (off by default) | wave W8, in progress |
-| UI polish | wave W8, in progress |
+| Policy engine: rule file and tests (not wired) | done and merged |
+| Local git tools (off by default) | done and merged |
+| UI polish | done and merged |
 | Runner wired to the agent | blocked: needs the sandbox container switch (the lite runner is not a sandbox) |
 | Opening pull requests from Jarvis | needs a GitHub token (owner) |
 

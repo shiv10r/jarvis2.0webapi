@@ -17,7 +17,7 @@ static class Req
             new DeviceInfo("dev_1", device ?? (mode == "owner" ? "desktop" : "phone"), true), mode, "default",
             new ToolInfo(tool, null, null, def?.Destructive ?? false), J(args),
             new OriginInfo("model", []), new AgentInfo("agt_root", 0, null),
-            new BudgetInfo(0.01, 0.5, 1, 20), new RecentInfo(0, 0, false), null);
+            new BudgetInfo(0.01, 0.5, 1, 20, 0), new RecentInfo(0, 0, false), null);
     }
 
     public static PolicyDecision Eval(PolicyRequest r) => Engine.Evaluate(r);

@@ -55,6 +55,7 @@ Local mode (the default, `Jarvis__Environment` unset) accepts requests without a
 | `Jarvis__Models__Agent`, `__Planner`, `__Coder`, `__Reviewer` | model per role, optionally `groq:<name>` or `gemini:<name>` | the provider's current model |
 | `Jarvis__Prices__<model>__In`, `__Out` | price per million tokens, for the usage screen | 0 |
 | `Jarvis__RagUrl`, `Jarvis__RagToken` | the local retrieval service (`ai-service/README.md`); only `http://127.0.0.1` or `localhost` | off (keyword search) |
+| `Jarvis__AllowedHosts` | extra host names local mode answers to (for example this computer's address on your network) | only localhost |
 | `Jarvis__RunsPerMinute`, `Jarvis__DemoRunsPerMinute` | run-start rate limits | 30 and 5 |
 | `Jarvis__VoiceCallsPerMinute`, `Jarvis__McpCallsPerMinute` | speech-to-text and MCP rate limits | 30 and 120 |
 | `Jarvis__McpToken` | turns on `POST /mcp` (Jarvis's read-only tools for MCP clients) with its OWN token; the owner token is never accepted there, so a leaked MCP client config is read-only | off (403 `mcp_disabled`) |
@@ -69,3 +70,5 @@ Other endpoints to know: `POST /mcp` (Jarvis's read-only tools for MCP clients, 
 - Ask Jarvis to remember something and approve the text. Settings shows what it remembers, and what the models cost in calls, tokens and time.
 - A conversation that has read the web asks before every write until you start a new chat.
 
+
+Turn "did not work" answers into draft eval cases: `node scripts/feedback-to-cases.mjs <Jarvis__DataDir>/feedback.jsonl`.

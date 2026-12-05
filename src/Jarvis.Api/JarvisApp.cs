@@ -83,6 +83,7 @@ public static class JarvisApp
         var live = Jarvis.Providers.Live.ProviderRegistry.Configured(name => builder.Configuration[name]);
         app.Logger.LogInformation("Models: {Models}", live.Count == 0 ? "none (offline brain only: no GROQ_API_KEY or GEMINI_API_KEY seen by this process)" : string.Join(", ", live));
         app.UseSecurityHeaders();
+        app.UseLocalHostOnly();
         app.UseRequestLog();
         app.UseExceptionHandler();
         app.UseCors();

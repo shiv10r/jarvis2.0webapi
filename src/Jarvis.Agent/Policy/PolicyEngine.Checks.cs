@@ -46,6 +46,7 @@ public sealed partial class PolicyEngine
                 var d = CheckCommand(c, cmd);
                 if (d != null) return d;
             }
+        if (CheckCommandInputs(c) is { } input) return input;
         if (t.BranchArg != null)
             foreach (var b in Strings(c.Args, t.BranchArg)) { var d = CheckBranch(b, c.R.Project?.BaseBranch); if (d != null) return d; }
         foreach (var p in _c.BlockedArgs)
@@ -106,6 +107,7 @@ public sealed partial class PolicyEngine
         foreach (var ch in cmd)
             if (CmdMeta.Contains(ch) || ch > 126 || (TextNorm.IsInvisible(ch) && ch != '\t'))
                 return Deny("blocked.command", "Shell chaining, redirects and unusual characters are not allowed.");
+        if (c.T.CommandMode == "sandbox" && NamesSecret(cmd)) return SecretDeny();
         if (c.T.CommandMode == "host")
         {
             return _c.HostAllowedCommands.Any(h => TextNorm.Soft(h) == soft) ? null

@@ -49,9 +49,11 @@ Deterministic C# in `src/Jarvis.Agent/Policy/` (ai-engineer). No model call insi
   "args": { "projectId":"prj_web", "branch":"jarvis/fix-login-test" },
   "origin": { "kind":"model", "taintedBy":[] },
   "agent": { "id":"agt_root", "depth":0, "parentCap":null },
-  "budget": { "usedUsd":0.012, "limitUsd":0.05, "steps":4, "maxSteps":20 },
+  "budget": { "usedUsd":0.012, "limitUsd":0.05, "steps":4, "maxSteps":20, "reservedUsd":0 },
   "recent": { "deletesLast5m":0, "sendsLastHour":0, "newDomain":false } }
 ```
+`budget.reservedUsd` (required) is what live child agents were given and have not yet returned; spending checks use what is left after it. The host must evaluate and reserve under one per-run lock. Every field except the tool name and its arguments comes from server state (`EvaluateCall(ServerContext, toolName, args)`), never from the model or a client header.
+
 `origin.taintedBy` lists sources whose text the model read before proposing this call (`"tool_output:tc_41"`, `"doc:readme.md"`, `"web:example.com"`). It is filled by the agent loop, not the model.
 
 ### PolicyDecision
