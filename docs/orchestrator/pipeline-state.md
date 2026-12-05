@@ -2,7 +2,7 @@
 
 Read first in every session. Flow: WORKFLOW.md, HANDOFF.md, REAL-MVP-PLAN.md, RUNNING.md, OWNER-CHECKLIST.md. Updated 2026-12-04.
 
-- **Autopilot:** blocked - what is left of substance needs the owner (list below): sandbox switch for the runner, a database and an OK to install the Python packages, an OK for live model runs, a GitHub token, deploy, phone checks. Small unblocked follow-ups are listed in `docs/findings/open-issues.md`.
+- **Autopilot:** on. Wave W9: the follow-ups that do not need the owner (see `docs/findings/open-issues.md`). Owner-gated items stay listed below.
 - **Yardstick:** `docs/PLAN.md`, reviewed in `docs/findings/plan-vs-reality.md` (about 45 to 50% of the original plan on 2026-12-02).
 - **Integration:** one `feature/jv-w7-<topic>` branch per item, merged locally into `feature/jv-mvp`.
 

@@ -67,3 +67,5 @@ Read before every wave (CLAUDE.md rule 11). Newest first. Format: what happened 
 
 - 2026-12-05: a table written as a C# raw string passed locally and failed on CI because a Windows checkout ends lines in CRLF. Rule: trim when splitting text from source files, and check a CRLF checkout when a test parses embedded text.
 - 2026-12-05: heredoc scripts turned escaped backslashes into control characters (a regex got a backspace). Rule: edit lines containing backslashes with the file editor.
+
+- 2026-12-05: I wrote "Autopilot: blocked" while my own list held follow-ups that needed nothing from the owner, and the owner had to ask why I stopped. Rule: "blocked" is allowed only when every remaining item needs the owner; check the open list item by item before writing it.
