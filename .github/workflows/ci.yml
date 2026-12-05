@@ -92,7 +92,7 @@ jobs:
         shell: bash
         run: |
           set -e
-          for p in Jarvis.AgentLoop.Tests Jarvis.Providers.Tests Jarvis.Providers.Live.Tests Jarvis.MockServer.Tests Jarvis.Api.Tests; do
+          for p in Jarvis.AgentLoop.Tests Jarvis.Providers.Tests Jarvis.Providers.Live.Tests Jarvis.MockServer.Tests Jarvis.Api.Tests Jarvis.Agent.Tests; do
             echo "=== $p"
             dotnet run --no-build -c Release --project "tests/$p"
           done

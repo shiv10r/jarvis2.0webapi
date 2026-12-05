@@ -493,3 +493,8 @@ Newest first. Format and rules: [README.md](README.md).
 - API #14 and web #16 merged into `devlop01`. Conditions met: code-reviewer PASS (round 2), security-reviewer PASS (round 3), CI green on the head commit, one milestone PR per repo.
 - `main` was left alone: hosting builds from it and deploying is not covered.
 - The connection dropped during the first merge call and the three W8 agents stalled; they were relaunched with commit-after-each-step instructions.
+
+## 2026-12-05 — W8: policy rules, local git tools
+- Policy engine choices where the contracts are silent or conflict (listed for the owner's review): deleting a whole workspace is denied everywhere (so `pin_second_device` is unimplemented); demo tools are `ask.user` and `plan.create`; `tap` outranks `tap_voice`; domain, program and host-command allow-lists are minimal. The engine is still NOT wired into the API.
+- Git tools differ from the contract: `git.commit` is T2 (stricter than T1), commits go to a new `jarvis/` branch, they run in the API, not the runner. Off by default.
+- Security gate PASS for the git tools. Low, accepted for now: the approval card shows the message and file names, not the content; a second run could change a file during the approval window. Local commit only. Follow-up: hash files at approval time.
