@@ -55,6 +55,22 @@ internal static class HardeningTests
             True(Header(bad, "X-Content-Type-Options") == "nosniff", "error response lost its headers");
         });
 
+        await T("in local mode only requests addressed to this computer are answered", async () =>
+        {
+            async Task<int> Status(string host)
+            {
+                using var request = new HttpRequestMessage(HttpMethod.Get, "/api/v1/me");
+                request.Headers.Host = host;
+                using var r = await http.SendAsync(request);
+                return (int)r.StatusCode;
+            }
+            var port = http.BaseAddress!.Port;
+            foreach (var mine in new[] { $"127.0.0.1:{port}", $"localhost:{port}", "LOCALHOST", $"[::1]:{port}" })
+                True(await Status(mine) == 200, "refused this computer: " + mine);
+            foreach (var other in new[] { $"rebind.attacker.example:{port}", "localhost.attacker.example", "192.168.1.20:5080", "127.0.0.1.nip.io" })
+                True(await Status(other) == 421, "answered another name: " + other);
+        });
+
         await app.StopAsync();
         return failed;
     }

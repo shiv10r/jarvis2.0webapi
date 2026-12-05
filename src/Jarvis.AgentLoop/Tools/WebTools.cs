@@ -45,6 +45,7 @@ public static class WebTools
     private sealed class State
     {
         public readonly HashSet<string> Allowed = new(StringComparer.Ordinal);
+        public readonly Dictionary<string, string> Summaries = new(StringComparer.Ordinal); // what the feed said about each link
         public int Calls;
         public TimeSpan Timeout;
     }
@@ -105,6 +106,8 @@ public static class WebTools
                     var link = Normalize(UpgradeToHttps(RealLink(item.Element("link")?.Value)));
                     if (link is null) continue;
                     state.Allowed.Add(link);
+                    var summary = HtmlText.Extract(item.Element("description")?.Value ?? "", 600).Text;
+                    if (summary.Length > 0) state.Summaries[link] = Plain(item.Element("title")?.Value, 160) + "\n" + summary;
                     var title = Plain(item.Element("title")?.Value, 160);
                     var source = Plain(item.Elements().FirstOrDefault(e => e.Name.LocalName == "Source")?.Value, 60);
                     var date = Plain(item.Element("pubDate")?.Value, 32);
@@ -160,19 +163,25 @@ public static class WebTools
                         current = next;
                         continue;
                     }
-                    if (!res.IsSuccessStatusCode) return new(false, $"read_failed ({(int)res.StatusCode})");
+                    if (!res.IsSuccessStatusCode) return Fallback(url, ((int)res.StatusCode).ToString(), $"read_failed ({(int)res.StatusCode})");
                     var type = res.Content.Headers.ContentType?.MediaType ?? "";
                     if (!(type.StartsWith("text/", StringComparison.OrdinalIgnoreCase) || type == "application/xhtml+xml")) return new(false, "unsupported_type: only text and web pages can be read, nothing is downloaded");
                     var html = await ReadLimitedAsync(res, MaxReadBytes, ct);
                     var (title, text) = type.Contains("html", StringComparison.OrdinalIgnoreCase) || type == "application/xhtml+xml" ? HtmlText.Extract(html, MaxReturnChars) : ("", Plain(html, MaxReturnChars));
+                    if (text.Length == 0 && Fallback(url, "no readable text", "") is { Ok: true } summarised) return summarised;
                     return new(true, (title.Length > 0 ? "Title: " + title + "\n\n" : "") + (text.Length > 0 ? text : "(the page has no readable text)"));
                 }
                 return new(false, "too_many_redirects");
             }
-            catch (OperationCanceledException) when (limit.IsCancellationRequested && !outer.IsCancellationRequested) { return new(false, "read_timed_out"); }
+            catch (OperationCanceledException) when (limit.IsCancellationRequested && !outer.IsCancellationRequested) { return Fallback(url, "timed out", "read_timed_out"); }
             catch (Exception e) when (HasBlockedAddress(e)) { return new(false, "blocked_address: that site resolves to a private address"); }
-            catch (Exception e) when (e is HttpRequestException or IOException or UriFormatException) { return new(false, "read_unavailable"); }
+            catch (Exception e) when (e is HttpRequestException or IOException or UriFormatException) { return Fallback(url, "unavailable", "read_unavailable"); }
         }
+
+        /// <summary>Only for a page that could not be fetched or held no text; a refused address or redirect stays a plain refusal.</summary>
+        private ToolResult Fallback(string url, string why, string failure) => state.Summaries.TryGetValue(url, out var summary)
+            ? new(true, $"The page itself could not be read ({why}). This is only what the search feed said about it, not the article:\n\n{summary}")
+            : new(false, failure);
     }
 
     /// <summary>The connection layer wraps what the address guard throws, so look through the whole chain.</summary>
