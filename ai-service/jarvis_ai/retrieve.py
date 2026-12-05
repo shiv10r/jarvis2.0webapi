@@ -1,9 +1,10 @@
 """Chunk, embed and search: keyword (BM25), vector, or both fused with reciprocal rank fusion."""
 
 from . import bm25, chunking, fusion
+from .rerank import rerank
 from .store import Record
 
-MODES = ("keyword", "vector", "hybrid")
+MODES = ("keyword", "vector", "hybrid", "rerank")
 _CANDIDATES = 20
 
 # Words that appear in almost any question or document say nothing about whether the documents can answer it.
@@ -45,10 +46,10 @@ class Retriever:
         if not query.strip() or limit <= 0:
             return []
         keyword, vector = [], []
-        if mode in ("keyword", "hybrid"):
+        if mode in ("keyword", "hybrid", "rerank"):
             docs = {r.id: r.heading + "\n" + r.text for r in self.store.records(project)}
             keyword = bm25.Bm25(docs).search(query, limit=_CANDIDATES)
-        if mode in ("vector", "hybrid"):
+        if mode in ("vector", "hybrid", "rerank"):
             vector = self.store.vector_search(project, self.embedder.embed([query])[0], _CANDIDATES)
         if mode == "keyword":
             ranked = keyword
@@ -56,8 +57,10 @@ class Retriever:
             ranked = vector
         else:
             ranked = fusion.rrf([[i for i, _ in keyword], [i for i, _ in vector]])
-        found = [(self.store.get(project, record_id), score) for record_id, score in ranked[:limit]]
-        return [(record, score) for record, score in found if record is not None]
+        keep = _CANDIDATES if mode == "rerank" else limit
+        found = [(self.store.get(project, record_id), score) for record_id, score in ranked[:keep]]
+        found = [(record, score) for record, score in found if record is not None]
+        return rerank(query, found)[:limit] if mode == "rerank" else found
 
     def answerable(self, project, query, results):
         """False when the retrieved text shares too little with the question to answer it: better to say so than to guess."""

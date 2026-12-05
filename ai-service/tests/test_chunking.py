@@ -153,7 +153,7 @@ class SliceInvariantTest(unittest.TestCase):
 
     def test_strategies_registry(self):
         self.assertEqual(
-            set(STRATEGIES), {"fixed", "recursive", "markdown"}
+            set(STRATEGIES), {"fixed", "recursive", "markdown", "code"}
         )
         self.assertIs(STRATEGIES["fixed"], fixed_chunks)
         self.assertIs(STRATEGIES["recursive"], recursive_chunks)

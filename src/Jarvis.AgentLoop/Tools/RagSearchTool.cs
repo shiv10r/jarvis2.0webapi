@@ -46,7 +46,7 @@ public sealed class RagSearchTool : IAgentTool
         try
         {
             await SyncAsync(ct);
-            using var response = await SendAsync(HttpMethod.Post, $"projects/{_project}/search", new { query = q, limit = 5 }, ct);
+            using var response = await SendAsync(HttpMethod.Post, $"projects/{_project}/search", new { query = q, limit = 5, mode = "rerank" }, ct);
             using var doc = JsonDocument.Parse(await response.Content.ReadAsStringAsync(ct));
             return new ToolResult(true, Format(doc.RootElement));
         }
@@ -74,13 +74,19 @@ public sealed class RagSearchTool : IAgentTool
                 seen.Add(name);
                 if (!there.Contains(name))
                     (await SendAsync(HttpMethod.Put, $"projects/{_project}/sources/{Uri.EscapeDataString(name)}",
-                        new { text, strategy = path.EndsWith(".md", StringComparison.OrdinalIgnoreCase) ? "markdown" : "recursive" }, ct)).Dispose();
+                        new { text, strategy = StrategyFor(path) }, ct)).Dispose();
             }
             foreach (var old in there.Where(s => !seen.Contains(s)))
                 (await SendAsync(HttpMethod.Delete, $"projects/{_project}/sources/{Uri.EscapeDataString(old)}", null, ct)).Dispose();
         }
         finally { gate.Release(); }
     }
+
+    private static readonly HashSet<string> CodeFiles = new(StringComparer.OrdinalIgnoreCase) { ".cs", ".ts", ".tsx", ".js", ".mjs", ".py" };
+
+    /// <summary>Documents split by headings, code by function or class, everything else by paragraphs.</summary>
+    private static string StrategyFor(string path) =>
+        path.EndsWith(".md", StringComparison.OrdinalIgnoreCase) ? "markdown" : CodeFiles.Contains(Path.GetExtension(path)) ? "code" : "recursive";
 
     private async Task<HttpResponseMessage> SendAsync(HttpMethod method, string path, object? body, CancellationToken ct)
     {
