@@ -488,3 +488,8 @@ Newest first. Format and rules: [README.md](README.md).
 - `/preview/` has no sign-in and sent `Access-Control-Allow-Origin: *`. Removed; it now sends `Cross-Origin-Resource-Policy: same-origin`. Checked in a real browser: built apps still run in the web app, another origin can neither read nor embed.
 - `nodemon.json` joined the files that always ask.
 - Open for the deploy review: the local mock environment accepts requests without a token and does not check the Host header (DNS rebinding). Not changed in this wave.
+
+## 2026-12-05 — W7 milestone merged (rule 4)
+- API #14 and web #16 merged into `devlop01`. Conditions met: code-reviewer PASS (round 2), security-reviewer PASS (round 3), CI green on the head commit, one milestone PR per repo.
+- `main` was left alone: hosting builds from it and deploying is not covered.
+- The connection dropped during the first merge call and the three W8 agents stalled; they were relaunched with commit-after-each-step instructions.

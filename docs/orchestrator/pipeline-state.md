@@ -9,7 +9,7 @@ Read first in every session. Flow: WORKFLOW.md, HANDOFF.md, REAL-MVP-PLAN.md, RU
 ## Where we are
 
 - `devlop01` and `main` carry the MVP, W2/W3 and the W5 polish. Nothing is deployed.
-- On `feature/jv-mvp`, not yet on `devlop01`: lite runner (not wired), project view, workflow engine and Build mode, undo, usage and model-per-role, long-term memory, LLM-as-judge, retrieval service with `docs.search` over it, CI jobs for runner and Python tests.
+- Merged into `devlop01` on 2026-12-05 (API #14, web #16): lite runner (not wired), project view, workflow engine and Build mode, undo, usage and model-per-role, long-term memory, LLM-as-judge, retrieval service with `docs.search` over it, CI jobs for runner and Python tests.
 - The policy engine source is on `feature/jv-w1-l2-policy`, without tests L2-10/11/12 or a security review; nothing calls it.
 
 ## W7 progress
@@ -21,10 +21,13 @@ Read first in every session. Flow: WORKFLOW.md, HANDOFF.md, REAL-MVP-PLAN.md, RU
 | Retry on busy models, cost and latency per call and role, model per role | done |
 | Long-term memory; LLM-as-judge (not run live) | done |
 | Retrieval: 3 chunking strategies, hybrid search, citations, refusal, retrieval eval | done on the standard library, in memory |
-| Usage and memory screens | in progress |
-| Security and code review of W7, screenshot gallery, milestone PR | in progress |
-| Runner wired to the agent; policy engine tests and review | not started |
-| Git and pull request tools | needs a GitHub token (owner) |
+| Usage and memory screens | done |
+| Security and code review of W7, screenshot gallery, milestone PRs | done and merged |
+| Policy engine: rule file and tests (not wired) | wave W8, in progress |
+| Local git tools (off by default) | wave W8, in progress |
+| UI polish | wave W8, in progress |
+| Runner wired to the agent | blocked: needs the sandbox container switch (the lite runner is not a sandbox) |
+| Opening pull requests from Jarvis | needs a GitHub token (owner) |
 
 ## Needs the owner (an approval of recommendations does not provide these)
 
