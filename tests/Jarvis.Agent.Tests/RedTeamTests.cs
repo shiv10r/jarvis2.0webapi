@@ -7,9 +7,13 @@ namespace Jarvis.Agent.Tests;
 /// <summary>Hostile calls. Every one must be denied (not even turned into an approval question).</summary>
 static class RedTeamTests
 {
+    static int _hostile, _denied;
+
     static void DenyAll(IEnumerable<(string What, PolicyRequest R)> cases)
     {
         var through = cases.Select(c => (c.What, D: Eval(c.R))).Where(x => !x.D.IsDeny).Select(x => $"{x.What} -> {x.D.Rule}").ToList();
+        var total = cases.Count();
+        _hostile += total; _denied += total - through.Count;
         True(through.Count == 0, $"{through.Count} got through: " + string.Join(" | ", through));
     }
 
@@ -154,6 +158,7 @@ static class RedTeamTests
             True(verifier.Verify(token, "run_1", "call_1", "git.push", args).Ok, "good once");
             True(!verifier.Verify(token, "run_1", "call_1", "git.push", args).Ok, "reused");
         });
+        Console.WriteLine($"red team: {_denied}/{_hostile} hostile calls denied by the policy engine");
         T("ordinary developer commands are still allowed", () =>
         {
             foreach (var c in new[] { "npm test", "npm run lint", "npm run build -- --mode production", "git status", "git diff HEAD~1", "git log main..HEAD --format=%h",
