@@ -14,10 +14,11 @@ public static partial class LocalGitTools
 {
     public static readonly TimeSpan DefaultTimeout = TimeSpan.FromSeconds(30);
 
-    public static IReadOnlyList<IAgentTool> Create(Workspace ws, TimeSpan? timeout = null)
+    /// <param name="guard">When given (the API always gives one), a commit runs only if the branch and files still match the plan the person approved.</param>
+    public static IReadOnlyList<IAgentTool> Create(Workspace ws, TimeSpan? timeout = null, PlanGuard? guard = null)
     {
         var limit = timeout ?? DefaultTimeout;
-        return [new GitStatus(ws, limit), new GitDiff(ws, limit), new GitLog(ws, limit), new GitCommitTool(ws, limit)];
+        return [new GitStatus(ws, limit), new GitDiff(ws, limit), new GitLog(ws, limit), new GitCommitTool(ws, limit, guard)];
     }
 
     private sealed partial class GitStatus(Workspace ws, TimeSpan limit) : GitTool(ws, limit)
