@@ -44,6 +44,7 @@ Local mode (the default, `Jarvis__Environment` unset) accepts requests without a
 | `Jarvis__OwnerToken`, `Jarvis__DemoToken` | login tokens | none (nobody can log in) |
 | `Jarvis__TrustedDevices` | `id:kind:secret;...` trusted devices | none |
 | `Jarvis__EnableCodeTools` | `true` adds the `code.test` tool (run `dotnet test`, `npm test` or `node --test`). Tier T3: Owner mode, PIN, desktop only. Not a sandbox. Never set it on a hosted server | off |
+| `Jarvis__EnableGitTools` | `true` adds local git: `git.status`, `git.diff`, `git.log`, and `git.commit` (always asks; commits only on a `jarvis/` branch). No push or fetch. Repositories with hooks paths, filters, submodules or other unusual settings are refused. Never for demo callers | off |
 | `Jarvis__OwnerPin` | PIN for the highest-risk approvals | off |
 | `Jarvis__AllowedOrigins` | the web app's address (CORS) | the local dev origin only |
 | `Jarvis__WorkspaceRoot` | the folder Jarvis may read and write | `/data/workspace` in the image |

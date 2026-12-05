@@ -37,6 +37,13 @@ public static class OutputRedactor
         return text;
     }
 
+    /// <summary>
+    /// True when the text holds a recognisable key (well-known prefixes, private key blocks, JWTs) or one of this process's own secrets.
+    /// Narrower than <see cref="Redact"/>: ordinary code such as "password = input" does not count. Used to refuse a commit.
+    /// </summary>
+    public static bool ContainsKeyMaterial(string text) =>
+        Whole.Any(rx => rx.IsMatch(text)) || OwnSecretValues().Any(v => text.Contains(v, StringComparison.Ordinal));
+
     private static IEnumerable<string> OwnSecretValues()
     {
         var list = new List<string>();
