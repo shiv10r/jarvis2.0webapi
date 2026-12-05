@@ -146,3 +146,11 @@ Cosine search in memory and reciprocal rank fusion with BM25 (`store.py`, `fusio
 ### 13. Workflow orchestration
 `src/Jarvis.AgentLoop/Workflows/`: plan, code, test, review per task; retries with a growing wait; plan approval; saved state; `POST /runs/{id}/retry`. 11 engine tests and 6 end-to-end tests with a scripted model. **Completion rate with a real model is not measured.**
 
+## Built in wave W8 (2026-12-05)
+
+### 4. Guardrails: deterministic policy engine (not yet wired)
+`src/Jarvis.Agent/Policy/` with `policy.json`: modes, devices, tiers, levels, delete policy, taint, budgets, signed single-use grants. 84 tests; 489 of 489 hostile calls denied (`tests/Jarvis.Agent.Tests`). **The running API still uses the simpler policy; wiring this engine is not built.**
+
+### 3, 12. Local git tools
+`git.status`, `git.diff`, `git.log` (read) and `git.commit` (asks first, on a `jarvis/` branch), for repositories treated as hostile: `src/Jarvis.AgentLoop/Tools/Git*.cs`, `LocalGitTools.cs`. Off unless `Jarvis:EnableGitTools=true`. No push or pull request.
+

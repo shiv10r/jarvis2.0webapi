@@ -102,7 +102,8 @@ public sealed partial class AgentRunDriver(RunStore store, IHubContext<AgentHub>
         var undoable = builtIn.Select(t => t.Spec.Name == "fs.write" ? new UndoableWrite(t, workspace, undo, (snapshot, path) => RecordSnapshot(runId, snapshot, path)) : t);
         // Long-term notes belong to the person who started the run. Saving or deleting one is T2, so it always asks.
         var memoryTools = store.OwnerOf(runId) is { } who ? MemoryTools.Create(notes, who) : [];
-        return undoable.Concat(memoryTools).Concat(outside).ToList();
+        var gitTools = config.GetValue("Jarvis:EnableGitTools", false) ? LocalGitTools.Create(workspace) : []; // local only, off unless switched on; demo callers returned above
+        return undoable.Concat(gitTools).Concat(memoryTools).Concat(outside).ToList();
     }
 
     // The owner asked that building should just happen: see WritePolicy for exactly when a write needs no approval and what switches that off

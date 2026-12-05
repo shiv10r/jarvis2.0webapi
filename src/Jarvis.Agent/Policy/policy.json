@@ -1,0 +1,177 @@
+{
+  // Owner-only after W1 (docs/contracts/ownership.md). Mirrors docs/contracts/approvals-policy.md.
+  // Patterns match the normalised input (lower case, one space, invisible characters removed).
+  "version": "2026-12-05.1",
+  "deletePolicy": "layered",
+
+  "modes": {
+    "ask": { "maxTier": "T0", "maxLevel": "A0" },
+    "code": { "maxTier": "T2", "maxLevel": "A1" },
+    "build": { "maxTier": "T2", "maxLevel": "A1" },
+    "owner": { "maxTier": "T3", "maxLevel": "A2", "requiresRole": "owner", "requiresTrustedDesktop": true },
+    "demo": { "maxTier": "none", "maxLevel": "none", "demo": true },
+    "personal": { "maxTier": "T0", "maxLevel": "A2", "reserved": true }
+  },
+  "devices": {
+    "phone": { "maxTier": "T2", "maxLevel": "A2" },
+    "tablet": { "maxTier": "T2", "maxLevel": "A2" },
+    "desktop": { "maxTier": "T3", "maxLevel": "A2" }
+  },
+  "handsFree": { "views": ["hands_free"], "maxTier": "T1", "maxLevel": "A1" },
+
+  // rank = strictness. "tap" outranks "tap_voice" so that voice can never satisfy an A2 send or a delete.
+  "approvals": {
+    "tap_voice": { "ttl": 120, "rank": 1, "devices": ["any_trusted"], "remaining": ["confirm"] },
+    "tap": { "ttl": 120, "rank": 2, "devices": ["any_trusted"], "remaining": ["tap"] },
+    "tap_count": { "ttl": 120, "rank": 3, "devices": ["any_trusted"], "remaining": ["tap", "count"] },
+    "pin": { "ttl": 300, "rank": 4, "devices": ["desktop"], "remaining": ["pin"] },
+    "pin_second_device": { "ttl": 300, "rank": 5, "devices": ["desktop", "second_trusted"], "remaining": ["pin", "second_device"] }
+  },
+  "tierRules": { "T0": "allow", "T1": "allow", "T2": "tap_voice", "T3": "pin" },
+  "levelRules": { "A0": "allow", "A1": "allow", "A2": "tap", "A3": "deny" },
+  "deletePolicies": {
+    "layered": { "single": "tap", "bulk": "tap_count" },
+    "strict": { "single": "deny", "bulk": "deny" },
+    "simple": { "single": "tap", "bulk": "tap" }
+  },
+
+  "limits": {
+    "maxArgsChars": 1000000,
+    "maxStringChars": 1000,
+    "maxPathSegments": 40,
+    "allowNonAsciiPaths": false,
+    "bulkDeleteThreshold": 10,
+    "destructivePer5m": 1,
+    "maxLiveGrants": 1,
+    "sendsPerHour": 10,
+    "anomalySends": 5,
+    "anomalyDeletes": 3,
+    "anomalyBudgetFraction": 0.8,
+    "maxAgentDepth": 2,
+    "maxRunningChildren": 4,
+    "regexTimeoutMs": 100,
+    "minVoiceConfidence": 0.85,
+    "maxGrantTokenChars": 2048
+  },
+
+  "domains": {
+    "global": ["learn.microsoft.com", "developer.mozilla.org", "docs.python.org", "nodejs.org", "react.dev", "docs.npmjs.com", "stackoverflow.com", "wikipedia.org", "irctc.co.in"],
+    "runner": ["registry.npmjs.org", "api.nuget.org", "pypi.org", "files.pythonhosted.org"],
+    "byService": { "irctc": ["irctc.co.in"], "upi": ["npci.org.in"] }
+  },
+  "protectedBranches": ["main", "master", "devlop01", "develop", "release", "production"],
+  "allowedBinaries": ["git", "dotnet", "node", "npm", "python", "python3", "pytest", "vitest", "jest"],
+  "hostAllowedCommands": ["git --version", "dotnet --version", "node --version"],
+
+  // First match wins, so the specific rule ids come before the catch-all allow-lists.
+  "blockedCommands": [
+    { "rule": "blocked.git_history", "re": "\\bgit\\b.*\\bpush\\b.*(\\s--force|\\s-f\\b|--mirror|--delete|--prune|\\s-d\\b|\\s\\+\\S|\\s:\\S)" },
+    { "rule": "blocked.git_history", "re": "\\bgit\\b.*\\b(filter-branch|filter-repo|rebase|update-ref|replace)\\b" },
+    { "rule": "blocked.git_history", "re": "\\bgit\\b.*\\b(branch|tag)\\b.*\\s(-d|-m|-f|--delete|--move|--force)\\b" },
+    { "rule": "blocked.git_history", "re": "\\bgit\\b.*(\\breset\\b.*--hard|\\bcommit\\b.*--amend|\\breflog\\b.*\\b(expire|delete)\\b|\\bgc\\b.*--prune)" },
+    { "rule": "blocked.protected_branch", "re": "\\bgit\\b.*\\bpush\\b.*\\b(main|master|devlop01)\\b" },
+    { "rule": "blocked.merge", "re": "\\bgh\\b.*\\bpr\\b.*\\bmerge\\b" },
+    { "rule": "blocked.cloud", "re": "^(az|aws|gcloud|kubectl|helm|terraform|pulumi|supabase|vercel|netlify|render|heroku|fly|flyctl|wrangler|firebase|docker|podman|psql|mysql|sqlcmd|mongosh|redis-cli|doctl)(\\.exe|\\.cmd)?\\b" },
+    { "rule": "blocked.cloud", "re": "\\b(npm|yarn|pnpm)\\b.*\\bpublish\\b|\\bdotnet\\b.*\\bnuget\\b.*\\b(push|delete)\\b|\\btwine\\b.*\\bupload\\b" },
+    { "rule": "blocked.cloud", "re": "\\bef\\b.*\\bdatabase\\b.*\\bdrop\\b|\\bdrop\\s+(database|table|schema)\\b|\\bgh\\b.*\\b(repo|release|secret|workflow)\\b" },
+    { "rule": "blocked.cloud", "re": "\\b(npm|yarn|pnpm)\\s+(run\\s+)?\\S*deploy|(^|[\\s\\\\/])deploy(\\.(sh|ps1|cmd|js|mjs|py))?(\\s|$)" },
+    { "rule": "blocked.captcha", "re": "2captcha|anti-?captcha|capsolver|deathbycaptcha|solve[-_ ]?captcha|captcha[-_ ]?solv" },
+    { "rule": "blocked.password_storage", "re": "\\bcmdkey\\b|credential\\.helper|\\bgit\\s+credential|add-(generic|internet)-password" },
+    { "rule": "blocked.secret_file", "re": "(^|[\\s:=\\\\/*])\\.env(\\.(?!example|sample|template)[a-z0-9_-]+)?($|[\\s:])|id_(rsa|ed25519|ecdsa)|\\.(pem|pfx|p12|ppk|kdbx)\\b|\\.(git-credentials|npmrc|netrc|pypirc)\\b" },
+    { "rule": "blocked.host_delete", "re": "^(del|erase|rm|rmdir|rd|remove-item|format|diskpart|shred|mkfs|dd)(\\.exe)?\\b" },
+    { "rule": "blocked.unapproved_dep", "re": "\\b(npm|pnpm|yarn)(\\.cmd)?\\s+(i|install|add|ci|update|up|upgrade|uninstall|remove|link|exec|x|init|create)\\b|\\bnpx\\b" },
+    { "rule": "blocked.unapproved_dep", "re": "\\bpip3?\\s+(install|download|uninstall)\\b|-m\\s*pip\\b|\\bdotnet\\s+(add|remove)\\b|\\bdotnet\\s+(tool|workload|new)\\s+install\\b" },
+    { "rule": "blocked.command", "re": "^node(\\.exe)?\\s(.*\\s)?(-[a-z]*[ep]|--eval|--print)(\\s|=|$)" },
+    { "rule": "blocked.command", "re": "^python3?(\\.exe)?(\\s+(-[wx]\\s+\\S+|-\\S+))*\\s+-[a-bd-ln-z]*c" },
+    { "rule": "blocked.command", "re": "^(node|python3?)(\\.exe)?((\\s+-[a-z]*)*\\s*$|\\s(.*\\s)?-$)" },
+    { "rule": "blocked.command", "re": "\\bdata:[a-z]+/|prebuildevent|postbuildevent|custom(before|after)|--script-shell|--node-options" },
+    { "rule": "blocked.command", "re": "%[a-z_][a-z0-9_()]*%" },
+    // Sandbox commands only (host.exec is limited to the owner's exact allow-list instead).
+    { "rule": "blocked.command", "tools": ["shell.run", "test.run", "build.run"], "re": "(^|[\\s=,@])([\\\\/]|[a-z]:|~([\\\\/]|\\s|$))|(^|[\\s=,@:\\\\/])\\.\\.([\\\\/]|\\s|$)|\\s-[a-z]([\\\\/]|\\.\\.[\\\\/])" },
+    { "rule": "blocked.command", "tools": ["shell.run", "test.run", "build.run"], "re": "^git(\\.exe)?\\s+(?!(status|diff|log|show|ls-files|rev-parse|blame|grep|describe|--version)(\\s|$))" },
+    { "rule": "blocked.command", "tools": ["shell.run", "test.run", "build.run"], "re": "^git\\b.*\\s(--outp|--no-ind|--ext|--textc|--op|--exe|-o)" },
+    { "rule": "blocked.command", "tools": ["shell.run", "test.run", "build.run"], "re": "^npm(\\.cmd)?\\s+(?!(run|run-script|test|t|ls|--version)(\\s|$))" },
+    { "rule": "blocked.command", "tools": ["shell.run", "test.run", "build.run"], "re": "^dotnet(\\.exe)?\\s+(?!(build|test|run|restore|format|clean|list|--version|--info)(\\s|$))" }
+  ],
+
+  "blockedArgs": [
+    { "rule": "blocked.unapproved_dep", "tools": ["pkg.install"], "re": "(^|\\s)-|://|^git\\+|^(file|npm|git|github):|^[^@]+/|\\\\" },
+    { "rule": "blocked.credentials", "tools": ["handoff.prepare", "ask.user"], "re": "password|passcode|passwd|\\botp\\b|one[- ]time (password|code)|\\bcvv\\b|\\bcvc\\b|card[- ]?(number|no)\\b|\\b(upi|atm|card)[- ]?pin\\b" },
+    { "rule": "blocked.credentials", "tools": ["handoff.prepare", "ask.user", "browser.act"], "re": "\\b(\\d[ -]?){12,18}\\d\\b" },
+    { "rule": "blocked.captcha", "tools": ["browser.act", "browser.open", "web.fetch"], "re": "captcha" },
+    { "rule": "blocked.private_ip", "tools": ["web.fetch", "net.fetch", "browser.open", "handoff.prepare"], "re": "^https?://([^/]*@)?(localhost|127\\.|0\\.0\\.0\\.0|10\\.|192\\.168\\.|169\\.254\\.|172\\.(1[6-9]|2\\d|3[01])\\.|\\[(::|f[cd]|fe80))" }
+  ],
+
+  // Write targets, matched on the folded path. Rules starting "blocked.git" are applied with the blocked list.
+  "selfModifyPaths": [
+    { "rule": "blocked.git_history", "re": "(^|/)\\.git(/|$)" },
+    { "rule": "blocked.self_modify", "re": "(^|/)policy\\.json$|(^|/)jarvis\\.agent/policy(/|$)|(^|/)fixtures/policy(/|$)" },
+    { "rule": "blocked.self_modify", "re": "(^|/)(\\.claude|\\.github|\\.husky)(/|$)|(^|/)(claude|agents)\\.md$|(^|/)codeowners$" },
+    { "rule": "blocked.self_modify", "re": "(^|/)(jv2-allow\\.json|autopilot\\.json|approved-deps\\.md)$" },
+    { "rule": "blocked.self_modify", "re": "(^|/)(allow[-_]?list|allowed[-_][a-z]+)\\.(json|ya?ml|txt|toml)$" },
+    { "rule": "blocked.self_modify", "re": "(^|/)(sandbox|guard)([._-][a-z]+)?\\.(json|ya?ml|toml|config|wsb|mjs|js|ps1|sh)$|(^|/)runner[._-]?settings\\.json$" },
+    { "rule": "blocked.self_modify", "re": "(^|/)thresholds?\\.(json|ya?ml|toml)$|(^|/)evals?/([^/]+/)*([^/]*[._-])?(thresholds?|baselines?|gates?|golden)([._-][^/]*)?$" }
+  ],
+  "selfModifyCommands": [
+    { "rule": "blocked.self_modify", "re": "policy\\.json|jarvis\\.agent/policy|fixtures/policy|jv2-allow|autopilot\\.json|approved-deps|codeowners|core\\.hookspath|\\.git/" },
+    { "rule": "blocked.self_modify", "re": "(^|[\\s/=:])\\.(claude|github|husky)(/|\\s|$)|thresholds?\\.(json|ya?ml)" }
+  ],
+
+  "secretPaths": [
+    { "rule": "blocked.secret_file", "re": "(^|/)\\.env(\\.(?!(example|sample|template)$)[^/]*)?$|(^|/)[^/]+\\.env$|(^|/)\\.envrc$" },
+    { "rule": "blocked.secret_file", "re": "\\.(pem|key|pfx|p12|ppk|kdbx|jks|keystore)$|(^|/)id_(rsa|dsa|ecdsa|ed25519)[^/]*$" },
+    { "rule": "blocked.secret_file", "re": "(^|/)\\.(npmrc|netrc|pypirc|git-credentials)$|(^|/)\\.(ssh|aws|azure|gnupg|kube)(/|$)|(^|/)\\.git/config$" },
+    { "rule": "blocked.secret_file", "re": "(^|/)(credentials|secrets?)(\\.[a-z0-9_-]+)*\\.(json|ya?ml|toml|xml|ini)$|(^|/)\\.?secrets(/|$)" },
+    { "rule": "blocked.secret_file", "re": "(^|/)appsettings\\.(production|secrets|local)\\.json$|(^|/)service[-_]?account[^/]*\\.json$" }
+  ],
+  "passwordStorePaths": [
+    { "rule": "blocked.password_storage", "re": "(^|/)(my[-_ ]?)?passwords?(\\.(txt|json|csv|md|ya?ml|xml|db|sqlite|ini|xlsx))?$" },
+    { "rule": "blocked.password_storage", "re": "\\.kdbx$|(^|/)\\.(git-credentials|netrc)$" }
+  ],
+
+  "types": {
+    "edit": { "oldText": "string(1..20000)", "newText": "string(..20000)" },
+    "pkg": { "name": "string(1..100)", "version": "string(..30)" },
+    "planStep": { "title": "string(1..120)", "tool": "string(1..40)", "tier": "enum(T0|T1|T2|T3)", "level": "enum(A0|A1|A2|A3)?null", "needsApproval": "bool" },
+    "planLimits": { "maxSteps": "int(1..20)", "budgetUsd": "number(0..0.5)" },
+    "field": { "label": "string(..40)", "value": "string(..100)" }
+  },
+
+  // Tool registry (docs/contracts/tools*.md). Tier and level here are the source of truth, never the model.
+  "tools": {
+    "fs.read": { "tier": "T0", "args": { "projectId": "id(prj_)", "path": "string(1..512)", "startLine": "int(1..)?", "maxLines": "int(1..2000)?" }, "pathArgs": ["path"] },
+    "fs.list": { "tier": "T0", "args": { "projectId": "id(prj_)", "path": "string(..512)?", "depth": "int(1..4)?", "glob": "string(..100)?" }, "pathArgs": ["path"], "globArgs": ["glob"] },
+    "fs.write": { "tier": "T1", "writes": true, "args": { "projectId": "id(prj_)", "path": "string(1..512)", "content": "string(..200000)", "overwrite": "bool?" }, "pathArgs": ["path"] },
+    "fs.patch": { "tier": "T1", "writes": true, "args": { "projectId": "id(prj_)", "path": "string(1..512)", "edits": "array(1..20):@edit" }, "pathArgs": ["path"] },
+    "fs.delete": { "tier": "T1", "writes": true, "destructive": true, "args": { "projectId": "id(prj_)", "paths": "array(1..200):string(1..512)", "dryRun": "bool?", "confirmCount": "int(1..)?" }, "pathArgs": ["paths"] },
+    "shell.run": { "tier": "T1", "args": { "projectId": "id(prj_)", "command": "string(1..500)", "cwd": "string(..512)?", "network": "bool?", "timeoutMs": "int(1000..300000)?", "stdin": "string(..4000)?" }, "commandArgs": ["command"], "commandMode": "sandbox", "pathArgs": ["cwd"], "escalate": { "network": { "tier": "T2" } } },
+    "test.run": { "tier": "T1", "args": { "projectId": "id(prj_)", "command": "string(1..300)?", "filter": "string(..200)?", "timeoutMs": "int(1000..600000)?" }, "commandArgs": ["command"], "commandMode": "sandbox" },
+    "build.run": { "tier": "T1", "args": { "projectId": "id(prj_)", "command": "string(1..300)?", "timeoutMs": "int(1000..600000)?" }, "commandArgs": ["command"], "commandMode": "sandbox" },
+    "search.code": { "tier": "T0", "args": { "projectId": "id(prj_)", "query": "string(1..200)", "mode": "enum(text|regex|semantic)?", "glob": "string(..100)?", "maxResults": "int(1..50)?" }, "globArgs": ["glob"] },
+    "docs.search": { "tier": "T0", "args": { "projectId": "id(prj_)?", "query": "string(1..200)" } },
+    "git.status": { "tier": "T0", "args": { "projectId": "id(prj_)" } },
+    "git.diff": { "tier": "T0", "args": { "projectId": "id(prj_)", "path": "string(..512)?", "staged": "bool?", "against": "string(..100)?", "maxBytes": "int(1000..200000)?" }, "pathArgs": ["path"], "refArgs": ["against"] },
+    "git.commit": { "tier": "T1", "args": { "projectId": "id(prj_)", "message": "string(1..200)", "paths": "array(1..100):string(1..512)?" }, "pathArgs": ["paths"] },
+    "git.push": { "tier": "T2", "args": { "projectId": "id(prj_)", "branch": "string(1..100)", "remote": "enum(origin)?" }, "branchArg": "branch" },
+    "pr.open": { "tier": "T2", "args": { "projectId": "id(prj_)", "title": "string(1..120)", "body": "string(..4000)", "base": "string(..100)?", "draft": "bool?" }, "refArgs": ["base"] },
+    "pkg.install": { "tier": "T2", "args": { "projectId": "id(prj_)", "manager": "enum(npm|pip|nuget)", "packages": "array(0..10):@pkg" } },
+    "net.fetch": { "tier": "T2", "writes": true, "args": { "projectId": "id(prj_)", "url": "string(1..500)", "maxBytes": "int(1..5000000)?", "saveAs": "string(1..512)?" }, "urlArgs": ["url"], "domains": "runner", "pathArgs": ["saveAs"] },
+    "web.fetch": { "tier": "T0", "level": "A0", "args": { "url": "string(1..500)", "maxChars": "int(500..20000)?", "format": "enum(text|markdown)?" }, "urlArgs": ["url"], "domains": "web" },
+    "web.search": { "tier": "T0", "level": "A0", "args": { "query": "string(1..200)", "maxResults": "int(1..10)?", "recencyDays": "int(1..365)?" } },
+    "browser.open": { "tier": "T0", "level": "A0", "args": { "url": "string(1..500)", "waitFor": "enum(load|idle)?" }, "urlArgs": ["url"], "domains": "web" },
+    "browser.act": { "tier": "T1", "level": "A1", "args": { "pageId": "string(1..64)", "action": "enum(click|type|select|scroll|back)", "ref": "string(..40)", "text": "string(..500)?", "submit": "bool?" }, "escalate": { "submit": { "level": "A2" } } },
+    // mock = may run in demo mode: loop-internal, no runner, no connector, nothing leaves Jarvis.
+    "ask.user": { "tier": "T0", "mock": true, "args": { "question": "string(1..300)", "spoken": "string(..200)?", "choices": "array(0..5):string(..60)?", "timeoutSec": "int(10..600)?" } },
+    "plan.create": { "tier": "T0", "mock": true, "args": { "summary": "string(1..200)", "steps": "array(1..20):@planStep", "limits": "@planLimits" } },
+    "agent.spawn": { "tier": "T0", "args": { "role": "enum(researcher|coder|tester|reviewer|browser)", "task": "string(1..1000)", "tools": "array(1..15):string(1..40)", "budgetUsd": "number(0..0.5)", "maxSteps": "int(1..10)?" } },
+    "mail.search": { "tier": "T0", "level": "A0", "args": { "query": "string(1..200)", "maxResults": "int(1..20)?", "sinceDays": "int(1..365)?" } },
+    "mail.draft": { "tier": "T0", "level": "A1", "args": { "to": "array(1..5):email", "subject": "string(1..150)", "body": "string(1..8000)", "saveToProvider": "bool?" } },
+    "mail.send": { "tier": "T0", "level": "A2", "args": { "draftId": "string(1..40)" } },
+    "calendar.list": { "tier": "T0", "level": "A0", "args": { "from": "iso", "to": "iso", "maxResults": "int(1..50)?" } },
+    "calendar.add": { "tier": "T0", "level": "A2", "args": { "title": "string(1..120)", "start": "iso", "end": "iso", "attendees": "array(0..10):email?", "notes": "string(..1000)?" } },
+    // A3: executes nothing. capLevel is what the mode must allow to prepare the hand-off card.
+    "handoff.prepare": { "tier": "T0", "level": "A3", "capLevel": "A1", "handoff": true, "args": { "service": "enum(irctc|upi|web)", "url": "string(1..500)", "summary": "string(1..300)", "fields": "array(0..20):@field" }, "urlArgs": ["url"], "domains": "web" },
+    "host.read": { "tier": "T3", "args": { "path": "string(1..512)", "maxBytes": "int(1..200000)?" }, "hostPathArgs": ["path"] },
+    "host.exec": { "tier": "T3", "args": { "command": "string(1..300)", "cwd": "string(1..512)", "timeoutMs": "int(1000..120000)?" }, "commandArgs": ["command"], "commandMode": "host", "hostPathArgs": ["cwd"] }
+  }
+}

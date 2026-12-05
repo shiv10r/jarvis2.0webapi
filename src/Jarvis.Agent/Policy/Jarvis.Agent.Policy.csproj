@@ -1,0 +1,14 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- Self-contained policy engine: BCL only, no NuGet packages (rule 2). -->
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
+    <RootNamespace>Jarvis.Agent.Policy</RootNamespace>
+    <AssemblyName>Jarvis.Agent.Policy</AssemblyName>
+  </PropertyGroup>
+  <ItemGroup>
+    <None Include="policy.json" CopyToOutputDirectory="PreserveNewest" Condition="Exists('policy.json')" />
+  </ItemGroup>
+</Project>
