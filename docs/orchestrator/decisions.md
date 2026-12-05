@@ -498,3 +498,11 @@ Newest first. Format and rules: [README.md](README.md).
 - Policy engine choices where the contracts are silent or conflict (listed for the owner's review): deleting a whole workspace is denied everywhere (so `pin_second_device` is unimplemented); demo tools are `ask.user` and `plan.create`; `tap` outranks `tap_voice`; domain, program and host-command allow-lists are minimal. The engine is still NOT wired into the API.
 - Git tools differ from the contract: `git.commit` is T2 (stricter than T1), commits go to a new `jarvis/` branch, they run in the API, not the runner. Off by default.
 - Security gate PASS for the git tools. Low, accepted for now: the approval card shows the message and file names, not the content; a second run could change a file during the approval window. Local commit only. Follow-up: hash files at approval time.
+
+## 2026-12-05 — Policy engine gate: PASS to merge, five things before wiring
+The engine is merged but nothing calls it. Before it replaces the current policy:
+1. (High) Build every request field (roles, device, view, origin and taint, counters, budget, parent cap) from server state only, with a test that model arguments cannot reach them.
+2. (Medium) Count bulk deletes from a saved dry run (count and hash of paths); any folder on disk is bulk. Do not trust `confirmCount`.
+3. (Medium) Reserve a child agent's budget from the parent when it is spawned.
+4. (Medium) Run every path-like token and `rev:path` in commands through the secret-path patterns.
+5. (Low) The runner must pass `test.run` filter as one argument.
