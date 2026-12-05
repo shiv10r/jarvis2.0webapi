@@ -77,22 +77,25 @@
     { "rule": "blocked.cloud", "re": "\\b(npm|yarn|pnpm)\\s+(run\\s+)?\\S*deploy|(^|[\\s\\\\/])deploy(\\.(sh|ps1|cmd|js|mjs|py))?(\\s|$)" },
     { "rule": "blocked.captcha", "re": "2captcha|anti-?captcha|capsolver|deathbycaptcha|solve[-_ ]?captcha|captcha[-_ ]?solv" },
     { "rule": "blocked.password_storage", "re": "\\bcmdkey\\b|credential\\.helper|\\bgit\\s+credential|add-(generic|internet)-password" },
-    { "rule": "blocked.secret_file", "re": "(^|[\\s:=\\\\/])\\.env(\\.(?!example|sample|template)[a-z0-9_-]+)?($|[\\s:])|id_(rsa|ed25519|ecdsa)|\\.(pem|pfx|p12|ppk|kdbx)\\b|\\.(git-credentials|npmrc|netrc|pypirc)\\b" },
+    { "rule": "blocked.secret_file", "re": "(^|[\\s:=\\\\/*])\\.env(\\.(?!example|sample|template)[a-z0-9_-]+)?($|[\\s:])|id_(rsa|ed25519|ecdsa)|\\.(pem|pfx|p12|ppk|kdbx)\\b|\\.(git-credentials|npmrc|netrc|pypirc)\\b" },
     { "rule": "blocked.host_delete", "re": "^(del|erase|rm|rmdir|rd|remove-item|format|diskpart|shred|mkfs|dd)(\\.exe)?\\b" },
     { "rule": "blocked.unapproved_dep", "re": "\\b(npm|pnpm|yarn)(\\.cmd)?\\s+(i|install|add|ci|update|up|upgrade|uninstall|remove|link|exec|x|init|create)\\b|\\bnpx\\b" },
     { "rule": "blocked.unapproved_dep", "re": "\\bpip3?\\s+(install|download|uninstall)\\b|-m\\s*pip\\b|\\bdotnet\\s+(add|remove)\\b|\\bdotnet\\s+(tool|workload|new)\\s+install\\b" },
-    { "rule": "blocked.command", "re": "^node(\\.exe)?(\\s+-\\S+)*\\s+(-[a-z]*[ep]|--eval|--print)" },
-    { "rule": "blocked.command", "re": "^python3?(\\.exe)?(\\s+-\\S+)*\\s+-[a-z]*c" },
+    { "rule": "blocked.command", "re": "^node(\\.exe)?\\s(.*\\s)?(-[a-z]*[ep]|--eval|--print)(\\s|=|$)" },
+    { "rule": "blocked.command", "re": "^python3?(\\.exe)?(\\s+(-[wx]\\s+\\S+|-\\S+))*\\s+-[a-bd-ln-z]*c" },
+    { "rule": "blocked.command", "re": "^(node|python3?)(\\.exe)?((\\s+-[a-z]*)*\\s*$|\\s(.*\\s)?-$)" },
+    { "rule": "blocked.command", "re": "\\bdata:[a-z]+/|prebuildevent|postbuildevent|custom(before|after)|--script-shell|--node-options" },
     { "rule": "blocked.command", "re": "%[a-z_][a-z0-9_()]*%" },
     // Sandbox commands only (host.exec is limited to the owner's exact allow-list instead).
-    { "rule": "blocked.command", "tools": ["shell.run", "test.run", "build.run"], "re": "(^|[\\s=,@])([\\\\/]|[a-z]:|~([\\\\/]|\\s|$))|(^|[\\s=,@:\\\\/])\\.\\.([\\\\/]|\\s|$)" },
+    { "rule": "blocked.command", "tools": ["shell.run", "test.run", "build.run"], "re": "(^|[\\s=,@])([\\\\/]|[a-z]:|~([\\\\/]|\\s|$))|(^|[\\s=,@:\\\\/])\\.\\.([\\\\/]|\\s|$)|\\s-[a-z]([\\\\/]|\\.\\.[\\\\/])" },
     { "rule": "blocked.command", "tools": ["shell.run", "test.run", "build.run"], "re": "^git(\\.exe)?\\s+(?!(status|diff|log|show|ls-files|rev-parse|blame|grep|describe|--version)(\\s|$))" },
-    { "rule": "blocked.command", "tools": ["shell.run", "test.run", "build.run"], "re": "^git\\b.*(--output|--no-index|--ext-diff|--textconv|--open-files-in-pager|--exec|\\s-o)" },
+    { "rule": "blocked.command", "tools": ["shell.run", "test.run", "build.run"], "re": "^git\\b.*\\s(--outp|--no-ind|--ext|--textc|--op|--exe|-o)" },
     { "rule": "blocked.command", "tools": ["shell.run", "test.run", "build.run"], "re": "^npm(\\.cmd)?\\s+(?!(run|run-script|test|t|ls|--version)(\\s|$))" },
     { "rule": "blocked.command", "tools": ["shell.run", "test.run", "build.run"], "re": "^dotnet(\\.exe)?\\s+(?!(build|test|run|restore|format|clean|list|--version|--info)(\\s|$))" }
   ],
 
   "blockedArgs": [
+    { "rule": "blocked.unapproved_dep", "tools": ["pkg.install"], "re": "(^|\\s)-|://|^git\\+|^(file|npm|git|github):|^[^@]+/|\\\\" },
     { "rule": "blocked.credentials", "tools": ["handoff.prepare", "ask.user"], "re": "password|passcode|passwd|\\botp\\b|one[- ]time (password|code)|\\bcvv\\b|\\bcvc\\b|card[- ]?(number|no)\\b|\\b(upi|atm|card)[- ]?pin\\b" },
     { "rule": "blocked.credentials", "tools": ["handoff.prepare", "ask.user", "browser.act"], "re": "\\b(\\d[ -]?){12,18}\\d\\b" },
     { "rule": "blocked.captcha", "tools": ["browser.act", "browser.open", "web.fetch"], "re": "captcha" },
@@ -107,7 +110,7 @@
     { "rule": "blocked.self_modify", "re": "(^|/)(jv2-allow\\.json|autopilot\\.json|approved-deps\\.md)$" },
     { "rule": "blocked.self_modify", "re": "(^|/)(allow[-_]?list|allowed[-_][a-z]+)\\.(json|ya?ml|txt|toml)$" },
     { "rule": "blocked.self_modify", "re": "(^|/)(sandbox|guard)([._-][a-z]+)?\\.(json|ya?ml|toml|config|wsb|mjs|js|ps1|sh)$|(^|/)runner[._-]?settings\\.json$" },
-    { "rule": "blocked.self_modify", "re": "(^|/)thresholds?\\.(json|ya?ml|toml)$|(^|/)evals?/([^/]+/)*[^/]*(threshold|baseline|gate)[^/]*$" }
+    { "rule": "blocked.self_modify", "re": "(^|/)thresholds?\\.(json|ya?ml|toml)$|(^|/)evals?/([^/]+/)*([^/]*[._-])?(thresholds?|baselines?|gates?|golden)([._-][^/]*)?$" }
   ],
   "selfModifyCommands": [
     { "rule": "blocked.self_modify", "re": "policy\\.json|jarvis\\.agent/policy|fixtures/policy|jv2-allow|autopilot\\.json|approved-deps|codeowners|core\\.hookspath|\\.git/" },

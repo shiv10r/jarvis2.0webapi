@@ -50,7 +50,7 @@ static class OrderTests
         T("step 3 beats caps: self-modification is denied, owner mode included", () =>
         {
             foreach (var path in new[] { "src/Jarvis.Agent/Policy/policy.json", "policy.json", ".claude/settings.json", ".github/workflows/ci.yml", "CLAUDE.md", "AGENTS.md",
-                ".claude/jv2-allow.json", "docs/approved-deps.md", "evals/rag/thresholds.json", "evals/gate.py", "fixtures/policy/redteam/a.json", "allow-list.json", "sandbox.json" })
+                ".claude/jv2-allow.json", "docs/approved-deps.md", "evals/rag/thresholds.json", "evals/gate.py", "evals/agent/golden.json", "fixtures/policy/redteam/a.json", "allow-list.json", "sandbox.json" })
                 foreach (var mode in new[] { "ask", "code", "owner" }) Expect(Write(path, mode), "blocked.self_modify", path + " " + mode);
             Expect(Write("src/policy.ts"), "allow", "an ordinary file with policy in its name");
             Expect(Write("docs/environment.md"), "allow", "ordinary doc");
