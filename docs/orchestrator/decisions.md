@@ -506,3 +506,7 @@ The engine is merged but nothing calls it. Before it replaces the current policy
 3. (Medium) Reserve a child agent's budget from the parent when it is spawned.
 4. (Medium) Run every path-like token and `rev:path` in commands through the secret-path patterns.
 5. (Low) The runner must pass `test.run` filter as one argument.
+
+## 2026-12-05 — W8 merged; work stops at owner-gated items
+- API #15 and web #17 merged into `devlop01`: code review PASS, security PASS (including the narrowed commit secret check), CI green. The first CI run of #15 failed on a CRLF-sensitive test and was fixed.
+- `main` is unchanged and nothing is deployed.

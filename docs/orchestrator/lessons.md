@@ -64,3 +64,6 @@ Read before every wave (CLAUDE.md rule 11). Newest first. Format: what happened 
 - 2026-12-05: two reviewers found 16 real problems in W7 code whose tests all passed: stop events lost by push order, failed tasks never shown as failed, a crash on continuing a refused plan, a retry path dead with live keys, auto-writable tool config files. The web test injected an event the server never sends. Rule: assert on what the server really sends (over the live connection for ordering), and run both reviewers per wave before calling it done.
 
 - 2026-12-05: the connection dropped, three agents stalled with nothing committed, and the owner waited without knowing. Rule: agents commit after every small step; after any network error, check the real state of PRs and worktrees before reporting anything.
+
+- 2026-12-05: a table written as a C# raw string passed locally and failed on CI because a Windows checkout ends lines in CRLF. Rule: trim when splitting text from source files, and check a CRLF checkout when a test parses embedded text.
+- 2026-12-05: heredoc scripts turned escaped backslashes into control characters (a regex got a backspace). Rule: edit lines containing backslashes with the file editor.

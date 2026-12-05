@@ -1,15 +1,27 @@
 # Open issues (read this first)
 
-Updated after every test round. Remove a line when it is fixed and tested.
+Updated after every test round. Remove a line when it is fixed and tested. Last updated 2026-12-05, after waves W7 and W8.
 
-**Biggest gaps against the original plan** (full list in [plan-vs-reality.md](plan-vs-reality.md)): no workflow engine, no undo, runner not wired, no RAG (no Python service, no embeddings, no vector database), no Postgres, no Docker sandbox, no LLM-as-judge or RAG eval, no pull-request tool. 6 of the 14 FDE topics are not built.
+**Biggest gaps against the original plan** (full list in [plan-vs-reality.md](plan-vs-reality.md)): runner not wired and no sandbox, no Postgres or pgvector, no learned embeddings, no pull requests from Jarvis, not deployed.
 
-- [ ] Web research: search works live (Bing News RSS, real headlines with sources). `web.read` of full article pages often fails (news sites block bots or need scripts); the security review of the web tools is pending.
-- [ ] The end-to-end replay of the owner's sessions (`scripts/ui-replay.mjs`) has not passed yet: the free model quota ran out during the last run. Re-run it when the quota is back.
-- [ ] Files from an earlier conversation still ask before being overwritten (two approval cards for "get me react dashboard").
-- [ ] UI polish: the built apps and the Jarvis screens are functional but plain. Next, now that the functions pass.
-- [ ] The free tiers rate-limit when many requests come quickly; Jarvis falls back across 3 Groq models and Gemini, then says "busy" honestly. A retry-with-wait on 429 is not built.
-- [ ] Natural server voice stays off (paid); the browser's most natural voice is used. Open Jarvis in Microsoft Edge.
+## Needs the owner
+- [ ] Runner and any command execution: the sandbox container switch in `.claude/jv2-allow.json`.
+- [ ] Database: a Postgres with pgvector, and an OK to install the approved Python packages from a requirements file in the repo.
+- [ ] Live model runs: the end-to-end replay (`scripts/ui-replay.mjs`), judge calibration (`evals/agent --judge-live`), Build mode completion rate, answer faithfulness.
+- [ ] Pull requests from Jarvis: a GitHub token as an environment variable.
+- [ ] Deploy: hosting accounts, dashboard secrets, go-ahead.
+- [ ] Real phone check (iPhone and Android).
+
+## Can be done without the owner (not done)
+- [ ] `git.commit` approval card shows the message and file names, not the content; hash the files at approval time and refuse a commit if they changed. Do this before enabling `Jarvis:EnableGitTools`.
+- [ ] Policy engine items 1, 3 and 4 in `decisions.md` (items 2 and 5 need the runner; wiring waits for all).
+- [ ] The git, policy and agent-loop suites run only on Windows in CI; the Linux paths are never tested.
+- [ ] `web.read` of full article pages often fails.
+- [ ] Feedback is saved, but nothing turns it into eval cases.
 - [ ] Previews are local only (404 on a hosted server) until they have a proper sign-in.
-- [ ] Feedback is saved (in memory, and to `feedback.jsonl` when `Jarvis__DataDir` is set); nothing yet turns it into eval cases automatically.
-- [ ] Real phone check (iPhone and Android) not done.
+- [ ] Local mode accepts requests without a token and does not check the Host header; review before any shared use.
+
+## By design
+- Files from an earlier conversation ask before being overwritten.
+- A conversation that has read the web asks before every write until a new chat.
+- Natural server voice is off (paid); use Microsoft Edge for the best free voices.

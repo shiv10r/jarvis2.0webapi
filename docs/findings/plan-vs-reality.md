@@ -1,5 +1,20 @@
 # Original plan vs what exists (honest review, 2026-12-02)
 
+> **Update 2026-12-05 (after waves W7 and W8).** The tables below are the 2026-12-02 picture and are kept for history. "Built" here means tested with scripted or offline models; several items have not been measured with a live model.
+>
+> | FDE topic | Now |
+> |---|---|
+> | 1 LLM fundamentals, 2 prompts, 3 tool calling, 11 MCP, 12 agent basics | built (1: no context budget; 12: includes long-term memory) |
+> | 4 evaluation and guardrails, 13 workflow, 14 agent quality | built; judge, completion rate and cost per task not measured live |
+> | 6 RAG architecture | built, in memory |
+> | 7 chunking and embeddings | partial: 3 strategies; embeddings are feature hashing, not a learned model |
+> | 8 vector search | partial: cosine plus rank fusion; no pgvector |
+> | 9 RAG evaluation | partial: recall, MRR, refusal on a small invented corpus; no faithfulness |
+> | 10 RAG applications | partial: document questions with citations; "ask my resume" not built |
+> | 5 end-to-end application | partial: not deployed, not checked on a phone |
+>
+> Also built since: undo, usage screen, local git tools (off by default), policy engine rules and tests (not wired). Still not built: runner wiring and sandbox, Postgres, pull requests, deploy.
+
 Source: `docs/PLAN.md` (architecture table, safety tiers, stages S0 to S7) and `docs/FDE-TOPICS.md` (14 interview topics). Checked against the code on `main` plus the branches pushed today.
 
 **Why earlier percentages were wrong:** they were measured against the shrunk "real MVP" (D-037: chat, read tools, approvals, a web page, no new packages), not against this plan. That MVP is about 90% done. Against the original plan the product is about **45 to 50%** done (estimate). RAG, the Python service, Postgres, the workflow engine, the runner and undo were dropped from the MVP definition and were never reported as missing. They should have been.
