@@ -4,6 +4,13 @@
     <ProjectReference Include="..\Jarvis.Contracts\Jarvis.Contracts.csproj" />
   </ItemGroup>
 
+  <!-- Policy/ is its own project: without this, its sources and obj/ files are compiled twice and the build fails. -->
+  <ItemGroup>
+    <Compile Remove="Policy\**" />
+    <None Remove="Policy\**" />
+    <ProjectReference Include="Policy\Jarvis.Agent.Policy.csproj" />
+  </ItemGroup>
+
   <PropertyGroup>
   </PropertyGroup>
 
