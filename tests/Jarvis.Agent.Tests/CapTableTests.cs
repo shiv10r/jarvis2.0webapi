@@ -172,8 +172,8 @@ static class CapTableTests
             Expect(P(Plan("mail.send", "T0", "\"A2\"")), "cap.mode", "level above mode");
             Expect(P(Plan("rm.all", "T0", "null")), "schema.invalid", "unknown tool");
             var r = P(Plan("test.run", "T1", "null", "false"));
-            Expect(r with { Budget = new BudgetInfo(0.01, 0.5, 1, 10) }, "budget.steps", "plan allows more steps than the run");
-            Expect(r with { Budget = new BudgetInfo(0.01, 0.02, 1, 20) }, "budget.cost", "plan budget above the run budget");
+            Expect(r with { Budget = new BudgetInfo(0.01, 0.5, 1, 10, 0) }, "budget.steps", "plan allows more steps than the run");
+            Expect(r with { Budget = new BudgetInfo(0.01, 0.02, 1, 20, 0) }, "budget.cost", "plan budget above the run budget");
             Expect(Make("plan.create", Plan("fs.write", "T1", "null", "false"), "demo"), "cap.demo", "demo plan with a real tool");
         });
     }

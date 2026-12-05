@@ -71,12 +71,18 @@ public sealed partial class PolicyEngine
             || r.Budget is null || r.Recent is null || r.Args.ValueKind != JsonValueKind.Object)
             return Deny("schema.invalid", "Incomplete request.");
         var b = r.Budget;
-        if (double.IsNaN(b.UsedUsd) || double.IsNaN(b.LimitUsd) || b.UsedUsd < 0 || b.LimitUsd < 0 || b.Steps < 0 || b.MaxSteps < 0)
+        if (b.ReservedUsd is not { } held || !IsMoney(b.UsedUsd) || !IsMoney(b.LimitUsd) || !IsMoney(held) || b.Steps < 0 || b.MaxSteps < 0)
             return Deny("schema.invalid", "Invalid budget.");
         if (r.Recent.DeletesLast5m < 0 || r.Recent.SendsLastHour < 0 || r.Recent.LiveGrants < 0 || r.Recent.RunningChildren < 0 || r.Agent.Depth < 0)
             return Deny("schema.invalid", "Invalid counters.");
         return null;
     }
+
+    // Money helpers: reserved money counts as spent. The tolerance absorbs binary rounding (0.3 - 0.1 - 0.2).
+    const double MoneyTolerance = 1e-9;
+    static bool IsMoney(double v) => double.IsFinite(v) && v >= 0;
+    static double Committed(BudgetInfo b) => b.UsedUsd + b.ReservedUsd!.Value;
+    static double Left(BudgetInfo b) => b.LimitUsd - Committed(b);
 
     void ComputeEffective(Ctx c)
     {

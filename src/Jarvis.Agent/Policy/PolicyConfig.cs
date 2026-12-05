@@ -51,6 +51,7 @@ public sealed class ToolDef
     public List<string> UrlArgs { get; set; } = new();
     public string? Domains { get; set; }           // "web" | "runner"
     public List<string> CommandArgs { get; set; } = new();
+    public List<string> CommandExtraArgs { get; set; } = new();   // appended to the command by the runner
     public string? CommandMode { get; set; }       // "sandbox" | "host"
     public string? BranchArg { get; set; }         // arg holding the branch to push
     public Dictionary<string, Escalation> Escalate { get; set; } = new();
@@ -104,6 +105,8 @@ public sealed partial class PolicyConfig
     [JsonRequired] public List<PatternRule> SelfModifyPaths { get; set; } = new();
     [JsonRequired] public List<PatternRule> SelfModifyCommands { get; set; } = new();
     [JsonRequired] public List<PatternRule> SecretPaths { get; set; } = new();
+    // One or more example names per secret pattern; a wildcard in a command is refused if it could match one.
+    [JsonRequired] public List<string> SecretSamples { get; set; } = new();
     [JsonRequired] public List<PatternRule> PasswordStorePaths { get; set; } = new();
     [JsonRequired] public Dictionary<string, Dictionary<string, string>> Types { get; set; } = new();
     [JsonRequired] public Dictionary<string, ToolDef> Tools { get; set; } = new();

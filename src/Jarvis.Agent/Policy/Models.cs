@@ -10,7 +10,10 @@ public sealed record ToolInfo(string? Name, string? Tier, string? Level, bool De
 public sealed record OriginInfo(string? Kind, IReadOnlyList<string>? TaintedBy, bool UserIntent = false);
 public sealed record CapInfo(string? Tier, string? Level);
 public sealed record AgentInfo(string? Id, int Depth, CapInfo? ParentCap);
-public sealed record BudgetInfo(double UsedUsd, double LimitUsd, int Steps, int MaxSteps);
+// ReservedUsd: money held for child agents that are still running and not yet counted in UsedUsd. Required (null denies).
+// The host adds a child's budget when its spawn is allowed, and when the child ends moves the real spend into UsedUsd and
+// releases the rest. Evaluate and reserve under one lock per run, or two spawns can be promised the same money.
+public sealed record BudgetInfo(double UsedUsd, double LimitUsd, int Steps, int MaxSteps, double? ReservedUsd);
 // LiveGrants: grants minted and not yet used or expired for this user (rule: at most 1 live).
 // RunningChildren: child agents of this run still running (rule: at most 4).
 public sealed record RecentInfo(int DeletesLast5m, int SendsLastHour, bool NewDomain, int LiveGrants = 0, int RunningChildren = 0);
