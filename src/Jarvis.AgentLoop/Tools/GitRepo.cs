@@ -15,7 +15,8 @@ internal sealed class GitRepo
     private static readonly Regex AllowedKey = new(
         @"^(core\.(repositoryformatversion|filemode|bare|logallrefupdates|symlinks|ignorecase|autocrlf|eol|safecrlf|precomposeunicode|longpaths|fscache|quotepath)"
         + @"|user\.(name|email)|init\.defaultbranch|gui\.(wmstate|geometry)|lfs\.repositoryformatversion"
-        + @"|remote\..+\.(url|fetch|pushurl|gh-resolved|tagopt|prune)|branch\..+\.(remote|merge|rebase|vscode-merge-base))$",
+        + @"|pull\.(rebase|ff)|push\.(default|autosetupremote)|fetch\.prune"
+        + @"|remote\..+\.(url|fetch|pushurl|gh-resolved|tagopt|prune)|branch\..+\.(remote|merge|rebase|vscode-merge-base|github-pr-owner-number))$",
         RegexOptions.NonBacktracking);
 
     private readonly GitProcess git;

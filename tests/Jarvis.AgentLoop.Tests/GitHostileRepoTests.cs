@@ -176,8 +176,36 @@ internal static class GitHostileRepoTests
             Need(!(await r.Run("git.commit", Commit)).Ok, "commit");
         });
 
+        await c.T("a planted symbolic ref cannot steer the new branch onto another one", async () =>
+        {
+            using var r = new GitTestRepo();
+            r.Git("symbolic-ref", "refs/heads/jarvis/m", "refs/heads/release");
+            r.Write("a.txt", "two");
+            var res = await r.Run("git.commit", Commit);
+            Need(res.Ok && res.Output.Contains("\"jarvis/m-2\""), res.Output);
+            Need(!HasBranch(r, "release"), "release was created");
+
+            using var empty = new GitTestRepo(commit: false);
+            empty.Git("symbolic-ref", "refs/heads/jarvis/m", "refs/heads/main");
+            empty.Write("a.txt", "x");
+            var first = await empty.Run("git.commit", Commit);
+            Need(first.Ok && first.Output.Contains("\"jarvis/m-2\""), first.Output);
+            Need(!HasBranch(empty, "main"), "main was created");
+        });
+
+        await c.T("a list of paths too long for a command line is refused", async () =>
+        {
+            using var r = new GitTestRepo();
+            var paths = Enumerable.Range(0, 100).Select(i => new string('p', 300) + i).ToArray();
+            var res = await r.Run("git.commit", System.Text.Json.JsonSerializer.Serialize(new { message = "m", paths }));
+            Need(!res.Ok && res.Output == "paths_invalid", res.Output);
+        });
+
         return c.Failed;
     }
+
+    // "--list" prints nothing (and succeeds) when there is no such branch.
+    private static bool HasBranch(GitTestRepo r, string name) => r.Git("branch", "--list", name).Length > 0;
 
     /// <summary>A folder link: a junction on Windows (no admin right needed), a symbolic link elsewhere.</summary>
     private static void Link(string link, string target)

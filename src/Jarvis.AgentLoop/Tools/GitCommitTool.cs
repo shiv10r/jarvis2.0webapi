@@ -13,6 +13,7 @@ internal sealed class GitCommitTool(Workspace ws, TimeSpan limit) : LocalGitTool
     private const int MaxPaths = 100;
     private const int MaxMessage = 200;
     private const long MaxFileBytes = 2_000_000;
+    private const int MaxPathChars = 20_000; // stays well under the operating system's command line limit
     private const string Heads = "refs/heads/";
 
     public override ToolSpec Spec { get; } = new("git.commit",
@@ -26,7 +27,8 @@ internal sealed class GitCommitTool(Workspace ws, TimeSpan limit) : LocalGitTool
         if (string.IsNullOrEmpty(message) || message.Length > MaxMessage || message.Contains('\0')) return new(false, "message_invalid");
         if (OutputRedactor.ContainsKeyMaterial(message)) return new(false, "blocked.secret_in_content");
         if (!args.TryGetProperty("paths", out var list) || list.ValueKind != JsonValueKind.Array || list.GetArrayLength() is < 1 or > MaxPaths
-            || list.EnumerateArray().Any(p => p.ValueKind != JsonValueKind.String)) return new(false, "paths_invalid");
+            || list.EnumerateArray().Any(p => p.ValueKind != JsonValueKind.String)
+            || list.EnumerateArray().Sum(p => p.GetString()!.Length + 3) > MaxPathChars) return new(false, "paths_invalid");
         var paths = list.EnumerateArray().Select(p => p.GetString()!.Replace('\\', '/')).Distinct(StringComparer.Ordinal).ToList();
 
         foreach (var marker in new[] { "MERGE_HEAD", "CHERRY_PICK_HEAD", "REVERT_HEAD", "rebase-merge", "rebase-apply", "sequencer" })
@@ -118,6 +120,9 @@ internal sealed class GitCommitTool(Workspace ws, TimeSpan limit) : LocalGitTool
         for (var i = 1; i <= 20; i++)
         {
             var name = "jarvis/" + slug + (i == 1 ? "" : "-" + i);
+            // A name already in use is skipped. So is a planted symbolic ref, even a dangling one: writing "through" it would
+            // create or move a branch with another name, such as main.
+            if ((await repo.RunAsync(["symbolic-ref", "-q", Heads + name], ct)).Ok) continue;
             if ((await repo.RunAsync(["show-ref", "--verify", "--quiet", Heads + name], ct)).Ok) continue;
             // The empty last value means "only if it does not exist".
             if (head is not null && !(await repo.RunAsync(["update-ref", Heads + name, head, ""], ct)).Ok) continue;
