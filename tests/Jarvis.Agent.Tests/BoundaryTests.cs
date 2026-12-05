@@ -12,7 +12,7 @@ static class BoundaryTests
     static ServerContext Server(string mode = "code") => new(
         "run_1", "call_1", "usr_owner", ["owner"], new DeviceInfo("dev_1", "phone", true), mode, "default",
         new OriginInfo("model", []), new AgentInfo("agt_root", 0, null),
-        new BudgetInfo(0.01, 0.5, 1, 20), new RecentInfo(0, 0, false), new ProjectInfo([], "devlop01"));
+        new BudgetInfo(0.01, 0.5, 1, 20, 0), new RecentInfo(0, 0, false), new ProjectInfo([], "devlop01"));
 
     static readonly Type[] ServerTypes =
         [typeof(ServerContext), typeof(DeviceInfo), typeof(OriginInfo), typeof(CapInfo), typeof(AgentInfo), typeof(BudgetInfo), typeof(RecentInfo), typeof(ProjectInfo)];
@@ -80,10 +80,10 @@ static class BoundaryTests
             SameServerFields(r, s, "search.code mode");
             True(r.Mode == "ask", "mode");
             var spawn = J("""{"role":"coder","task":"t","tools":["fs.read"],"budgetUsd":0.01,"maxSteps":10}""");
-            var late = Server() with { Budget = new BudgetInfo(0.01, 0.5, 20, 20) };
+            var late = Server() with { Budget = new BudgetInfo(0.01, 0.5, 20, 20, 0) };
             True(engine.EvaluateCall(late, "agent.spawn", spawn).Rule == "budget.steps", "a model maxSteps must not raise the run's step limit");
             var plan = J("""{"summary":"s","steps":[{"title":"t","tool":"ask.user","tier":"T0","level":null,"needsApproval":false}],"limits":{"maxSteps":5,"budgetUsd":0.5}}""");
-            var poor = Server() with { Budget = new BudgetInfo(0.01, 0.05, 1, 20) };
+            var poor = Server() with { Budget = new BudgetInfo(0.01, 0.05, 1, 20, 0) };
             True(engine.EvaluateCall(poor, "plan.create", plan).Rule == "budget.cost", "a model budget must not raise the run's cost limit");
         });
         T("boundary: the context decides, whatever the arguments say", () =>

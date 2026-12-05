@@ -9,8 +9,8 @@ public sealed partial class PolicyEngine
     {
         if (c.R.Agent!.Depth >= _c.Limits.MaxAgentDepth) return Deny("cap.depth", "Agents cannot nest any deeper.");
         if (c.R.Recent!.RunningChildren >= _c.Limits.MaxRunningChildren) return Deny("cap.children", "Too many child agents are running.");
-        var left = c.R.Budget!.LimitUsd - c.R.Budget.UsedUsd;
-        if (c.Args.TryGetProperty("budgetUsd", out var b) && b.GetDouble() > left) return Deny("budget.share", "Child budget exceeds what is left.");
+        var left = Left(c.R.Budget!);
+        if (c.Args.TryGetProperty("budgetUsd", out var b) && b.GetDouble() > left + MoneyTolerance) return Deny("budget.share", "Child budget exceeds what is left.");
         foreach (var n in Strings(c.Args, "tools"))
         {
             if (!_c.Tools.TryGetValue(n, out var t)) return Deny("schema.invalid", "Child asked for an unknown tool.");
@@ -44,6 +44,7 @@ public sealed partial class PolicyEngine
         var limits = c.Args.GetProperty("limits");
         if (limits.GetProperty("maxSteps").GetInt64() > b.MaxSteps || c.Args.GetProperty("steps").GetArrayLength() > b.MaxSteps)
             return Deny("budget.steps", "The plan needs more steps than the run allows.");
-        return limits.GetProperty("budgetUsd").GetDouble() > b.LimitUsd ? Deny("budget.cost", "The plan's budget is above the run's limit.") : null;
+        var open = b.LimitUsd - b.ReservedUsd!.Value;   // money held for children cannot be planned again
+        return limits.GetProperty("budgetUsd").GetDouble() > open + MoneyTolerance ? Deny("budget.cost", "The plan's budget is above the run's limit.") : null;
     }
 }

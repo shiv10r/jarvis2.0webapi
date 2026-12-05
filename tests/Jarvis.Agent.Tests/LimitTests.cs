@@ -10,7 +10,7 @@ static class LimitTests
     static PolicyRequest From(PolicyRequest r, string kind, bool intent, params string[] by) => r with { Origin = new OriginInfo(kind, by, intent) };
     static PolicyRequest Recent(PolicyRequest r, int deletes = 0, int sends = 0, bool newDomain = false, int grants = 0)
         => r with { Recent = new RecentInfo(deletes, sends, newDomain, grants) };
-    static PolicyRequest Used(PolicyRequest r, double used, int steps = 1) => r with { Budget = new BudgetInfo(used, 0.5, steps, 20) };
+    static PolicyRequest Used(PolicyRequest r, double used, int steps = 1) => r with { Budget = new BudgetInfo(used, 0.5, steps, 20, 0) };
 
     public static void Run()
     {
@@ -36,7 +36,7 @@ static class LimitTests
         T("budgets: cost, steps and depth", () =>
         {
             Expect(Used(Sample("fs.read"), 0.5), "budget.cost", "cost reached");
-            Expect(Sample("fs.read") with { Budget = new BudgetInfo(0, 0, 1, 20) }, "budget.cost", "no budget");
+            Expect(Sample("fs.read") with { Budget = new BudgetInfo(0, 0, 1, 20, 0) }, "budget.cost", "no budget");
             Expect(Used(Sample("fs.read"), 0.01, 20), "budget.steps", "steps reached");
             Expect(Used(Sample("fs.read"), 0.01, 19), "allow", "last step");
             Expect(Sample("fs.read") with { Agent = new AgentInfo("a", 3, new CapInfo("T2", "A1")) }, "budget.depth", "too deep");
