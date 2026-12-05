@@ -51,7 +51,7 @@ public sealed partial class AgentRunDriver(RunStore store, IHubContext<AgentHub>
         var tools = await ToolsForAsync(runId, cts.Token);
         var policy = PolicyFor(runId);
         var loop = new AgentLoop.AgentLoop(MeteredFor(runId), tools, policy,
-            (ask, ct) => AskHumanAsync(runId, ask, ct), e => Handle(runId, messageId, e), new AgentLoopOptions(Model: config["Jarvis:Models:Agent"]));
+            (ask, ct) => AskHumanAsync(runId, ask, ct), e => Handle(runId, messageId, e), new AgentLoopOptions(Model: config["Jarvis:Models:Agent"], MaxContextTokens: ContextTokens(), Temperature: TemperatureFor("Agent")));
         var owner = store.OwnerOf(runId);
         var conversation = store.ConversationOf(runId);
         IReadOnlyList<ChatMessage> history = owner is null ? [] : memory.History(owner, conversation);
@@ -191,6 +191,10 @@ public sealed partial class AgentRunDriver(RunStore store, IHubContext<AgentHub>
         store.UpsertStep(runId, step);
         Send(runId, "plan.step.updated", step);
     }
+
+    private int ContextTokens() => Math.Clamp(config.GetValue("Jarvis:Context:MaxTokens", 24_000), 1000, 200_000);
+
+    private double? TemperatureFor(string role) => config.GetValue<double?>("Jarvis:Temperature:" + role);
 
     /// <summary>Every model call of a run is recorded and sent to the screen as a "usage" event.</summary>
     private ILlmProvider MeteredFor(string runId, ILlmProvider? model = null) => new MeteredProvider(model ?? provider, usage, runId, e => Send(runId, "usage",

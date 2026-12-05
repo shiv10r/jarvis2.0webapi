@@ -23,6 +23,20 @@ var groqTool = "data: {\"choices\":[{\"delta\":{\"tool_calls\":[{\"index\":0,\"f
 var gemText = "data: {\"candidates\":[{\"content\":{\"parts\":[{\"text\":\"Hi \"}]}}]}\n\ndata: {\"candidates\":[{\"content\":{\"parts\":[{\"text\":\"there\"}]}}],\"usageMetadata\":{\"promptTokenCount\":9,\"candidatesTokenCount\":2}}\n\n";
 var gemTool = "data: {\"candidates\":[{\"content\":{\"parts\":[{\"functionCall\":{\"name\":\"fs.list\",\"args\":{\"path\":\".\"}}}]}}]}\n\n";
 
+await T("temperature is sent only when it is set, within range", async () =>
+{
+    foreach (var (value, groqWant, gemWant) in new (double?, string?, string?)[] { (0.2, "\"temperature\":0.2", "\"generationConfig\":{\"temperature\":0.2}"), (9, "\"temperature\":2", "\"generationConfig\":{\"temperature\":2}"), (null, null, null) })
+    {
+        var request = Req() with { Temperature = value };
+        var groq = new Fake(HttpStatusCode.OK, groqText);
+        await Drain(new GroqProvider(Client(groq), () => Key), request);
+        var gem = new Fake(HttpStatusCode.OK, gemText);
+        await Drain(new GeminiProvider(Client(gem), () => Key), request);
+        True(groqWant is null ? !groq.LastBody!.Contains("temperature") : groq.LastBody!.Contains(groqWant), "groq " + value);
+        True(gemWant is null ? !gem.LastBody!.Contains("temperature") : gem.LastBody!.Contains(gemWant), "gemini " + value);
+    }
+});
+
 await T("groq: streams text deltas and reports usage", async () =>
 {
     var f = new Fake(HttpStatusCode.OK, groqText);

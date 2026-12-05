@@ -13,7 +13,8 @@ public sealed record ProviderRequest(
     string PromptId,
     IReadOnlyList<ChatMessage> Messages,
     IReadOnlyList<ToolSpec>? Tools = null,
-    string? Model = null);
+    string? Model = null,
+    double? Temperature = null);
 
 /// <summary>Shape of the agent-events.md "usage" event data (minus runId/seq/ts).</summary>
 public sealed record UsageRecord(

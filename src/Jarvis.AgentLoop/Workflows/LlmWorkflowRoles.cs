@@ -14,7 +14,9 @@ public sealed class LlmWorkflowRoles(
     Workspace workspace,
     Func<string, CancellationToken, Task<CodeOutcome>> runCoder,
     string? plannerModel = null,
-    string? reviewerModel = null) : IWorkflowRoles
+    string? reviewerModel = null,
+    double? plannerTemperature = null,
+    double? reviewerTemperature = null) : IWorkflowRoles
 {
     private const int MaxReviewChars = 12_000;
     private const int MaxAnswerChars = 20_000;
@@ -22,7 +24,7 @@ public sealed class LlmWorkflowRoles(
     public Task<string> PlanAsync(string goal, string feedback, CancellationToken ct)
     {
         var user = "Goal:\n" + goal + (feedback.Length == 0 ? "" : "\n\nYour last answer was refused: " + feedback + "\nAnswer with the JSON only.");
-        return AskAsync(PromptRegistry.PlannerId, user, plannerModel, ct);
+        return AskAsync(PromptRegistry.PlannerId, user, plannerModel, plannerTemperature, ct);
     }
 
     public Task<CodeOutcome> CodeAsync(string goal, PlanTask task, string feedback, CancellationToken ct)
@@ -50,14 +52,14 @@ public sealed class LlmWorkflowRoles(
         var shown = body.Length > MaxReviewChars ? body.ToString(0, MaxReviewChars) + "\n[truncated]" : body.ToString();
         shown = shown.Replace("</tool_output", "&lt;/tool_output", StringComparison.OrdinalIgnoreCase);
         var user = $"Overall goal: {goal}\nStep: {task.Title}\n{task.Detail}\n\n<tool_output name=\"files\">\n{shown}\n</tool_output>";
-        return AskAsync(PromptRegistry.ReviewerId, user, reviewerModel, ct);
+        return AskAsync(PromptRegistry.ReviewerId, user, reviewerModel, reviewerTemperature, ct);
     }
 
-    private async Task<string> AskAsync(string promptId, string user, string? model, CancellationToken ct)
+    private async Task<string> AskAsync(string promptId, string user, string? model, double? temperature, CancellationToken ct)
     {
         var system = PromptRegistry.Find(promptId)!;
         var answer = new StringBuilder();
-        var request = new ProviderRequest(promptId, [new ChatMessage("system", system.Text), new ChatMessage("user", user)], null, model);
+        var request = new ProviderRequest(promptId, [new ChatMessage("system", system.Text), new ChatMessage("user", user)], null, model, temperature);
         await foreach (var chunk in provider.StreamAsync(request, ct))
         {
             if (chunk.Kind is ChunkKind.TextDelta or ChunkKind.Json && chunk.Text is { Length: > 0 }) answer.Append(chunk.Text);

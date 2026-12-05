@@ -23,7 +23,7 @@ public sealed partial class AgentRunDriver
             var policy = PolicyFor(runId); // one policy for the whole build, so the no-approval write limit covers the run, not each step
             var step = 0; // keeps tool call ids unique across the coding steps of one run
             var roles = new LlmWorkflowRoles(MeteredFor(runId, workflowModel.Provider), workspace,
-                (task, ct) => CodeStepAsync(runId, messageId, tools, policy, $"s{++step}_", task, ct), config["Jarvis:Models:Planner"], config["Jarvis:Models:Reviewer"]);
+                (task, ct) => CodeStepAsync(runId, messageId, tools, policy, $"s{++step}_", task, ct), config["Jarvis:Models:Planner"], config["Jarvis:Models:Reviewer"], TemperatureFor("Planner"), TemperatureFor("Reviewer"));
             state = workflows.Load(runId) ?? WorkflowState.New(runId, text);
             state.Owner ??= store.OwnerOf(runId);
             if (state.Plan is not null) ShowProgress(runId, state); // a continued run shows its plan and what is already done
@@ -62,7 +62,7 @@ public sealed partial class AgentRunDriver
             // Only tool activity is shown: a coding step must not end the run or speak as if it were the final answer.
             if (e is ToolStarted or ToolFinished or ToolDenied) Handle(runId, messageId, e);
             else if (e is RunFailed f) failure = f;
-        }, new AgentLoopOptions(PromptId: "workflow.coder@1", Model: config["Jarvis:Models:Coder"], CallIdPrefix: idPrefix));
+        }, new AgentLoopOptions(PromptId: "workflow.coder@1", Model: config["Jarvis:Models:Coder"], CallIdPrefix: idPrefix, MaxContextTokens: ContextTokens(), Temperature: TemperatureFor("Coder")));
         var result = await loop.RunAsync(task, ct);
         if (failure is { Code: ErrorCodes.ProviderUnavailable or ErrorCodes.Timeout }) throw new ProviderException(failure.Code, failure.Message); // the engine waits and tries again
         return new CodeOutcome(result.Succeeded, result.Succeeded ? result.FinalText : failure?.Message ?? "the coding step did not finish");
