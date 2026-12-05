@@ -27,7 +27,7 @@ public sealed partial class AgentRunDriver(RunStore store, IHubContext<AgentHub>
     private readonly ConcurrentDictionary<string, HashSet<string>> _madeInConversation = new(); // files Jarvis created in a conversation: it may edit those again without a new approval
     private readonly TaintBook _taint = new(); // runs and conversations that have read the web or an outside tool: their writes ask
     private readonly ConcurrentDictionary<string, bool> _stopped = new(); // runs the person stopped (as opposed to running out of time)
-    private readonly PlanGuard _plans = new(); // what a test run looked like when the person approved it
+    private readonly ConcurrentDictionary<string, PlanGuard> _plans = new(); // per run: what a test run or commit looked like on its approval card
 
     public void Start(string runId, string? text)
     {
@@ -79,8 +79,12 @@ public sealed partial class AgentRunDriver(RunStore store, IHubContext<AgentHub>
         Flush(runId);
         _running.TryRemove(runId, out _); _sent.TryRemove(runId, out _); _runFiles.TryRemove(runId, out _); _stopped.TryRemove(runId, out _);
         _taint.EndRun(runId);
+        _plans.TryRemove(runId, out _);
         cts.Dispose();
     }
+
+    // One guard per run, so another run asking for the same arguments cannot replace what this run's person was shown.
+    private PlanGuard PlansFor(string runId) => _plans.GetOrAdd(runId, _ => new PlanGuard());
 
     private string? ConversationKey(string runId) => store.ConversationOf(runId) is { } c && store.OwnerOf(runId) is { } o ? o + "|" + c : null;
 
@@ -93,7 +97,7 @@ public sealed partial class AgentRunDriver(RunStore store, IHubContext<AgentHub>
         if (store.IsDemoRun(runId)) return [];
         // With a local retrieval service configured, docs.search uses it (hybrid search); otherwise the built-in keyword search.
         var rag = RagSearchTool.TryCreate(workspace, config["Jarvis:RagUrl"], config["Jarvis:RagToken"], RagHttp);
-        var builtIn = ReadOnlyTools.Create(workspace).Select(t => t.Spec.Name == "docs.search" && rag is not null ? rag : t).Concat(WriteTools.Create(workspace)).Concat(config.GetValue("Jarvis:EnableWeb", true) ? WebTools.Create(WebHttp) : []).Concat(config.GetValue("Jarvis:EnableCodeTools", false) && store.Get(runId)?.Mode == "owner" ? CodeTools.Create(workspace, guard: _plans) : []).ToList(); // running code: off unless the owner switches it on, and then only in Owner mode (which a desktop alone can start)
+        var builtIn = ReadOnlyTools.Create(workspace).Select(t => t.Spec.Name == "docs.search" && rag is not null ? rag : t).Concat(WriteTools.Create(workspace)).Concat(config.GetValue("Jarvis:EnableWeb", true) ? WebTools.Create(WebHttp) : []).Concat(config.GetValue("Jarvis:EnableCodeTools", false) && store.Get(runId)?.Mode == "owner" ? CodeTools.Create(workspace, guard: PlansFor(runId)) : []).ToList(); // running code: off unless the owner switches it on, and then only in Owner mode (which a desktop alone can start)
         IReadOnlyList<IAgentTool> outside = [];
         try { outside = await mcp.GetToolsAsync(ct); }
         catch (OperationCanceledException) when (ct.IsCancellationRequested) { /* stopped while loading: the run ends as cancelled */ }
@@ -102,7 +106,7 @@ public sealed partial class AgentRunDriver(RunStore store, IHubContext<AgentHub>
         var undoable = builtIn.Select(t => t.Spec.Name == "fs.write" ? new UndoableWrite(t, workspace, undo, (snapshot, path) => RecordSnapshot(runId, snapshot, path)) : t);
         // Long-term notes belong to the person who started the run. Saving or deleting one is T2, so it always asks.
         var memoryTools = store.OwnerOf(runId) is { } who ? MemoryTools.Create(notes, who) : [];
-        var gitTools = config.GetValue("Jarvis:EnableGitTools", false) ? LocalGitTools.Create(workspace) : []; // local only, off unless switched on; demo callers returned above
+        var gitTools = config.GetValue("Jarvis:EnableGitTools", false) ? LocalGitTools.Create(workspace, guard: PlansFor(runId)) : []; // local only, off unless switched on; demo callers returned above
         return undoable.Concat(gitTools).Concat(memoryTools).Concat(outside).ToList();
     }
 
@@ -164,9 +168,9 @@ public sealed partial class AgentRunDriver(RunStore store, IHubContext<AgentHub>
 
     private async Task<bool> AskHumanAsync(string runId, ApprovalNeeded ask, CancellationToken ct)
     {
-        if (ask.Name == "code.test") _plans.Record(ask.ArgsJson, CodePlan.Hash(workspace, ask.ArgsJson)); // the same moment the card is built
+        var preview = await ApprovalPreview.BuildAsync(workspace, PlansFor(runId), ask.Name, ask.ArgsJson, ct);
         var rec = approvals.Create(runId, ask.CallId, ask.Tier, $"Allow {ask.Name}?", $"Jarvis wants to run {ask.Name}. Allow it?",
-            ApprovalPreview.Build(workspace, ask.Name, ask.ArgsJson), TimeSpan.FromSeconds(120),
+            preview, TimeSpan.FromSeconds(120),
             kind: ask.Tier == "T3" ? "pin" : "tap"); // the highest tier always needs the PIN, never just a tap
         Send(runId, "approval.requested", new ApprovalRequestedData(rec.Id, rec.CallId, rec.StepId, rec.Nonce, rec.Kind, rec.Tier, rec.Level,
             rec.Title, rec.Spoken, rec.Preview, rec.DryRun, rec.ExpiresAt, rec.AllowedDevices, rec.Remaining));

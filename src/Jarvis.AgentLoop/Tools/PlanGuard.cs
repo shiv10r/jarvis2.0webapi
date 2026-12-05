@@ -3,7 +3,7 @@ using System.Collections.Concurrent;
 namespace Jarvis.AgentLoop.Tools;
 
 /// <summary>
-/// Remembers what a test run's project files looked like when the person was shown the plan, and lets the run start only if they still look the same.
+/// Remembers what a test run's or a commit's files looked like when the person was shown the plan, and lets the call start only if they still look the same.
 /// Keyed by the exact argument text of the call (the same text the signed grant is bound to). One use per approval: a second run needs a new plan and a new approval.
 /// </summary>
 public sealed class PlanGuard
