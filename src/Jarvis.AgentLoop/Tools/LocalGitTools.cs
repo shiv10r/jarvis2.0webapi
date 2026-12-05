@@ -65,6 +65,7 @@ public static partial class LocalGitTools
     {
         private const int MaxFiles = 200;
         private const int MaxPathChars = 20_000; // stays well under the operating system's command line limit
+        private const string EmptyTree = "4b825dc642cb6eb9a060e54bf8d69288fbee4904"; // git's well-known id of a tree with nothing in it (SHA-1 repositories)
 
         public override ToolSpec Spec { get; } = new("git.diff",
             "Show what changed in a git repository: against is a commit or branch (default HEAD), staged compares only what is staged, path limits it to one file or folder.",
@@ -78,7 +79,13 @@ public static partial class LocalGitTools
             var against = Str(args, "against") ?? "HEAD";
             if (!SafeRef().IsMatch(against) || against.StartsWith('-') || against.Contains("..")) return new(false, "ref_invalid");
             var rev = await repo.RunAsync(["rev-parse", "--verify", "--quiet", "--end-of-options", against + "^{commit}"], ct);
-            if (!rev.Ok) return new(false, "not_found");
+            var baseId = rev.Stdout.Trim();
+            if (!rev.Ok)
+            {
+                // Before the first commit there is no HEAD: compare with the empty tree, so everything counts as new.
+                if (against != "HEAD" || (await repo.RunAsync(["rev-parse", "--verify", "--quiet", "HEAD"], ct)).Ok) return new(false, "not_found");
+                baseId = EmptyTree;
+            }
 
             var path = Str(args, "path")?.Replace('\\', '/');
             if (path is "" or ".") path = null;
@@ -86,7 +93,7 @@ public static partial class LocalGitTools
 
             var common = new List<string> { "--no-color", "--no-ext-diff", "--no-textconv", "--no-renames", "--ignore-submodules=all" };
             if (args.TryGetProperty("staged", out var s) && s.ValueKind == JsonValueKind.True) common.Add("--cached");
-            common.Add(rev.Stdout.Trim());
+            common.Add(baseId);
 
             // Names first, then the text of only the files that may be shown.
             var names = await repo.RunAsync(["diff", "--name-only", "-z", .. common, "--", .. path is null ? Array.Empty<string>() : [path]], ct);

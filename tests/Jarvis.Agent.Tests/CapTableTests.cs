@@ -47,7 +47,8 @@ static class CapTableTests
 
     public static void Run()
     {
-        var rows = Table.Split('\n', StringSplitOptions.RemoveEmptyEntries).Select(l => l.Split(' ', StringSplitOptions.RemoveEmptyEntries)).ToList();
+        // Lines are trimmed: a Windows checkout ends them in CRLF, which would leave a stray character on the last column.
+        var rows = Table.Split('\n', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries).Select(l => l.Split(' ', StringSplitOptions.RemoveEmptyEntries)).ToList();
         string[] modes = ["ask", "code", "build", "owner", "demo"];
         T("the mode table covers every registered tool", () =>
         {

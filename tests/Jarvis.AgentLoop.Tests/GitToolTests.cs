@@ -30,6 +30,31 @@ internal static class GitToolTests
             return Task.CompletedTask;
         });
 
+        await c.T("names that only look like key prefixes can be committed; real-looking keys cannot", () =>
+        {
+            foreach (var ordinary in new[] { "AddPrimaryKey(name: PK_AspNetUserRoles)", "CONSTRAINT pk_order_items PRIMARY KEY (id)", ".sk-circle-fade-dot { color: red }", "const rk_table_row_height = 4" })
+                Need(!OutputRedactor.ContainsKeyMaterial(ordinary), "refused ordinary code: " + ordinary);
+            // Made-up values in the shape of keys; none of them is a real credential.
+            var body = "A1b2C3d4E5f6G7h8I9j0K1l2M3n4";
+            foreach (var key in new[] { "gsk_" + body, "sk-proj-" + body, "sk_live_" + body, "ghp_" + body, "AIza" + body + "AbCd", "-----BEGIN PRIVATE KEY-----\nabc" })
+                Need(OutputRedactor.ContainsKeyMaterial("value " + key), "a key was not noticed: " + key[..6]);
+            return Task.CompletedTask;
+        });
+
+        await c.T("diff works before the first commit, staged or not", async () =>
+        {
+            using var r = new GitTestRepo(commit: false);
+            r.Write("new.txt", "hello\n");
+            r.Git("add", "new.txt");
+            var staged = await r.Run("git.diff", """{"staged":true}""");
+            Need(staged.Ok && staged.Output.Contains("hello"), "staged: " + staged.Output);
+            r.Write("new.txt", "hello again\n");
+            var all = await r.Run("git.diff", "{}");
+            Need(all.Ok && all.Output.Contains("hello again"), "working tree: " + all.Output);
+            var missing = await r.Run("git.diff", """{"against":"nope"}""");
+            Need(!missing.Ok, "a missing ref must still fail");
+        });
+
         await c.T("status lists changed, new and deleted files; secret files never appear", async () =>
         {
             using var r = new GitTestRepo();
