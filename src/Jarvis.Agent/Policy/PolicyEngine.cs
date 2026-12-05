@@ -73,7 +73,7 @@ public sealed partial class PolicyEngine
         var b = r.Budget;
         if (double.IsNaN(b.UsedUsd) || double.IsNaN(b.LimitUsd) || b.UsedUsd < 0 || b.LimitUsd < 0 || b.Steps < 0 || b.MaxSteps < 0)
             return Deny("schema.invalid", "Invalid budget.");
-        if (r.Recent.DeletesLast5m < 0 || r.Recent.SendsLastHour < 0 || r.Recent.LiveGrants < 0 || r.Agent.Depth < 0)
+        if (r.Recent.DeletesLast5m < 0 || r.Recent.SendsLastHour < 0 || r.Recent.LiveGrants < 0 || r.Recent.RunningChildren < 0 || r.Agent.Depth < 0)
             return Deny("schema.invalid", "Invalid counters.");
         return null;
     }
@@ -112,6 +112,10 @@ public sealed partial class PolicyEngine
         }
         catch (InvalidDataException) { return Deny("schema.invalid", "Unknown tier or level."); }
         if (c.Destructive && !t.Destructive) return Deny("schema.invalid", "Destructive call claimed as safe.");
+        // Two-phase tools: the real call must repeat the dry-run count.
+        if (c.Destructive && c.T.Args.ContainsKey("confirmCount")
+            && !(c.Args.TryGetProperty("confirmCount", out var n) && n.TryGetInt64(out var count) && count >= Strings(c.Args, "paths").Count()))
+            return Deny("schema.invalid", "Run the dry run first and send its count.");
         return null;
     }
 

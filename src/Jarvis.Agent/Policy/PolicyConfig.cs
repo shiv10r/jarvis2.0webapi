@@ -1,6 +1,7 @@
 using System.Security.Cryptography;
 using System.Text;
 using System.Text.Json;
+using System.Text.Json.Serialization;
 using System.Text.RegularExpressions;
 
 namespace Jarvis.Agent.Policy;
@@ -29,7 +30,7 @@ public sealed class PatternRule
     public string Re { get; set; } = "";
     public string Rule { get; set; } = "";
     public List<string>? Tools { get; set; }
-    public Regex? Compiled { get; set; }
+    [JsonIgnore] public Regex? Compiled { get; set; }
 }
 public sealed class Escalation { public string? Tier { get; set; } public string? Level { get; set; } }
 
@@ -53,25 +54,27 @@ public sealed class ToolDef
     public string? CommandMode { get; set; }       // "sandbox" | "host"
     public string? BranchArg { get; set; }         // arg holding the branch to push
     public Dictionary<string, Escalation> Escalate { get; set; } = new();
-    public ArgSpec.ObjectSpec? Schema { get; set; }
+    [JsonIgnore] public ArgSpec.ObjectSpec? Schema { get; set; }
 }
 
 public sealed class LimitsConfig
 {
-    public int MaxArgsChars { get; set; } = 1_000_000;
-    public int MaxStringChars { get; set; } = 1000;
-    public int MaxPathSegments { get; set; } = 40;
-    public bool AllowNonAsciiPaths { get; set; }
-    public int BulkDeleteThreshold { get; set; } = 10;
-    public int DestructivePer5m { get; set; } = 1;
-    public int MaxLiveGrants { get; set; } = 1;
-    public int SendsPerHour { get; set; } = 10;
-    public int AnomalySends { get; set; } = 5;
-    public double AnomalyBudgetFraction { get; set; } = 0.8;
-    public int MaxAgentDepth { get; set; } = 2;
-    public int RegexTimeoutMs { get; set; } = 100;
-    public double MinVoiceConfidence { get; set; } = 0.85;
-    public int MaxGrantTokenChars { get; set; } = 2048;
+    [JsonRequired] public int MaxArgsChars { get; set; } = 1_000_000;
+    [JsonRequired] public int MaxStringChars { get; set; } = 1000;
+    [JsonRequired] public int MaxPathSegments { get; set; } = 40;
+    [JsonRequired] public bool AllowNonAsciiPaths { get; set; }
+    [JsonRequired] public int BulkDeleteThreshold { get; set; } = 10;
+    [JsonRequired] public int DestructivePer5m { get; set; } = 1;
+    [JsonRequired] public int MaxLiveGrants { get; set; } = 1;
+    [JsonRequired] public int SendsPerHour { get; set; } = 10;
+    [JsonRequired] public int AnomalySends { get; set; } = 5;
+    [JsonRequired] public int AnomalyDeletes { get; set; } = 3;
+    [JsonRequired] public double AnomalyBudgetFraction { get; set; } = 0.8;
+    [JsonRequired] public int MaxAgentDepth { get; set; } = 2;
+    [JsonRequired] public int MaxRunningChildren { get; set; } = 4;
+    [JsonRequired] public int RegexTimeoutMs { get; set; } = 100;
+    [JsonRequired] public double MinVoiceConfidence { get; set; } = 0.85;
+    [JsonRequired] public int MaxGrantTokenChars { get; set; } = 2048;
 }
 public sealed class DomainConfig
 {
@@ -80,35 +83,37 @@ public sealed class DomainConfig
     public Dictionary<string, List<string>> ByService { get; set; } = new();
 }
 
-public sealed class PolicyConfig
+public sealed partial class PolicyConfig
 {
-    public string Version { get; set; } = "";
-    public string DeletePolicy { get; set; } = "layered";
-    public Dictionary<string, ModeRule> Modes { get; set; } = new();
-    public Dictionary<string, DeviceRule> Devices { get; set; } = new();
-    public HandsFreeRule HandsFree { get; set; } = new();
-    public Dictionary<string, ApprovalKindRule> Approvals { get; set; } = new();
-    public Dictionary<string, string> TierRules { get; set; } = new();
-    public Dictionary<string, string> LevelRules { get; set; } = new();
-    public Dictionary<string, DeleteRule> DeletePolicies { get; set; } = new();
-    public LimitsConfig Limits { get; set; } = new();
-    public DomainConfig Domains { get; set; } = new();
-    public List<string> ProtectedBranches { get; set; } = new();
-    public List<string> AllowedBinaries { get; set; } = new();
-    public List<string> HostAllowedCommands { get; set; } = new();
-    public List<PatternRule> BlockedCommands { get; set; } = new();
-    public List<PatternRule> BlockedArgs { get; set; } = new();
-    public List<PatternRule> SelfModifyPaths { get; set; } = new();
-    public List<PatternRule> SelfModifyCommands { get; set; } = new();
-    public List<PatternRule> SecretPaths { get; set; } = new();
-    public List<PatternRule> PasswordStorePaths { get; set; } = new();
-    public Dictionary<string, Dictionary<string, string>> Types { get; set; } = new();
-    public Dictionary<string, ToolDef> Tools { get; set; } = new();
+    [JsonRequired] public string Version { get; set; } = "";
+    [JsonRequired] public string DeletePolicy { get; set; } = "";
+    [JsonRequired] public Dictionary<string, ModeRule> Modes { get; set; } = new();
+    [JsonRequired] public Dictionary<string, DeviceRule> Devices { get; set; } = new();
+    [JsonRequired] public HandsFreeRule HandsFree { get; set; } = new();
+    [JsonRequired] public Dictionary<string, ApprovalKindRule> Approvals { get; set; } = new();
+    [JsonRequired] public Dictionary<string, string> TierRules { get; set; } = new();
+    [JsonRequired] public Dictionary<string, string> LevelRules { get; set; } = new();
+    [JsonRequired] public Dictionary<string, DeleteRule> DeletePolicies { get; set; } = new();
+    [JsonRequired] public LimitsConfig Limits { get; set; } = new();
+    [JsonRequired] public DomainConfig Domains { get; set; } = new();
+    [JsonRequired] public List<string> ProtectedBranches { get; set; } = new();
+    [JsonRequired] public List<string> AllowedBinaries { get; set; } = new();
+    [JsonRequired] public List<string> HostAllowedCommands { get; set; } = new();
+    [JsonRequired] public List<PatternRule> BlockedCommands { get; set; } = new();
+    [JsonRequired] public List<PatternRule> BlockedArgs { get; set; } = new();
+    [JsonRequired] public List<PatternRule> SelfModifyPaths { get; set; } = new();
+    [JsonRequired] public List<PatternRule> SelfModifyCommands { get; set; } = new();
+    [JsonRequired] public List<PatternRule> SecretPaths { get; set; } = new();
+    [JsonRequired] public List<PatternRule> PasswordStorePaths { get; set; } = new();
+    [JsonRequired] public Dictionary<string, Dictionary<string, string>> Types { get; set; } = new();
+    [JsonRequired] public Dictionary<string, ToolDef> Tools { get; set; } = new();
     public string Sha256 { get; private set; } = "";
 
     static readonly JsonSerializerOptions Opts = new(JsonSerializerDefaults.Web)
     {
         ReadCommentHandling = JsonCommentHandling.Skip, AllowTrailingCommas = true, MaxDepth = 32,
+        // A misspelled or repeated key must not silently drop a block list.
+        UnmappedMemberHandling = JsonUnmappedMemberHandling.Disallow, AllowDuplicateProperties = false,
     };
 
     public static PolicyConfig LoadFile(string path) => Parse(File.ReadAllText(path));
@@ -120,34 +125,6 @@ public sealed class PolicyConfig
         c.Sha256 = Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(json))).ToLowerInvariant();
         c.Validate();
         return c;
-    }
-
-    void Validate()
-    {
-        if (string.IsNullOrWhiteSpace(Version)) throw new InvalidDataException("version missing");
-        if (!DeletePolicies.ContainsKey(DeletePolicy)) throw new InvalidDataException("deletePolicy unknown");
-        foreach (var (name, m) in Modes)
-        {
-            Ranks.Tier(m.MaxTier); Ranks.Level(m.MaxLevel);
-            if (name != name.ToLowerInvariant()) throw new InvalidDataException("mode name");
-        }
-        foreach (var d in Devices.Values) { Ranks.Tier(d.MaxTier); Ranks.Level(d.MaxLevel); }
-        Ranks.Tier(HandsFree.MaxTier); Ranks.Level(HandsFree.MaxLevel);
-        foreach (var k in Approvals)
-            if (k.Value.Ttl <= 0 || k.Value.Remaining.Count == 0) throw new InvalidDataException("approval " + k.Key);
-        foreach (var v in TierRules.Values.Concat(LevelRules.Values).Concat(DeletePolicies.Values.SelectMany(d => new[] { d.Single, d.Bulk })))
-            if (v != "allow" && v != "deny" && !Approvals.ContainsKey(v)) throw new InvalidDataException("rule value " + v);
-        var to = TimeSpan.FromMilliseconds(Limits.RegexTimeoutMs);
-        foreach (var p in new[] { BlockedCommands, BlockedArgs, SelfModifyPaths, SelfModifyCommands, SecretPaths, PasswordStorePaths }.SelectMany(l => l))
-            p.Compiled = new Regex(p.Re, RegexOptions.IgnoreCase | RegexOptions.CultureInvariant, to);
-        foreach (var (name, t) in Tools)
-        {
-            Ranks.Tier(t.Tier);
-            if (t.Level != null) Ranks.Level(t.Level);
-            t.Schema = ArgSpec.ParseObject(t.Args, Types, Limits);
-            foreach (var a in t.PathArgs.Concat(t.HostPathArgs).Concat(t.GlobArgs).Concat(t.RefArgs).Concat(t.UrlArgs).Concat(t.CommandArgs))
-                if (!t.Args.ContainsKey(a)) throw new InvalidDataException($"{name}: arg {a} not in schema");
-        }
     }
 }
 

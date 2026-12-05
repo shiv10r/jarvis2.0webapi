@@ -12,7 +12,8 @@ public sealed record CapInfo(string? Tier, string? Level);
 public sealed record AgentInfo(string? Id, int Depth, CapInfo? ParentCap);
 public sealed record BudgetInfo(double UsedUsd, double LimitUsd, int Steps, int MaxSteps);
 // LiveGrants: grants minted and not yet used or expired for this user (rule: at most 1 live).
-public sealed record RecentInfo(int DeletesLast5m, int SendsLastHour, bool NewDomain, int LiveGrants = 0);
+// RunningChildren: child agents of this run still running (rule: at most 4).
+public sealed record RecentInfo(int DeletesLast5m, int SendsLastHour, bool NewDomain, int LiveGrants = 0, int RunningChildren = 0);
 // Extension to the contract: per-project data the engine cannot know by itself.
 public sealed record ProjectInfo(IReadOnlyList<string>? AllowedDomains, string? BaseBranch);
 

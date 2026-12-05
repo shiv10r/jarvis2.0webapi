@@ -38,20 +38,8 @@ public sealed partial class PolicyEngine
     PolicyDecision? CheckBlocked(Ctx c)
     {
         var t = c.T;
-        foreach (var arg in t.PathArgs.Concat(t.HostPathArgs))
-            foreach (var raw in Strings(c.Args, arg))
-            {
-                var p = TextNorm.SoftPath(raw);
-                if (!t.Writes)
-                {
-                    foreach (var s in _c.SecretPaths) if (Hit(s, p)) return Deny("blocked.secret_file", "Secret and key files are never readable by the agent.");
-                }
-                else
-                {
-                    foreach (var s in _c.PasswordStorePaths) if (Hit(s, p)) return Deny("blocked.password_storage", "Jarvis never stores passwords.");
-                    foreach (var s in _c.SelfModifyPaths) if (s.Rule.StartsWith("blocked.git") && Hit(s, p)) return Deny(s.Rule, "Git internals and history are off limits.");
-                }
-            }
+        var files = CheckProtectedFiles(c);
+        if (files != null) return files;
         foreach (var arg in t.CommandArgs)
             foreach (var cmd in Strings(c.Args, arg))
             {
@@ -66,6 +54,35 @@ public sealed partial class PolicyEngine
         if (c.Level >= 3 && !t.Handoff) return Deny("blocked.a3", "Money, identity and legal actions are handed off, never executed.");
         return null;
     }
+
+    // Password stores and git internals are never written. Secret files are never read, searched, patched or
+    // written; only fs.delete may name one, and that still needs the user's tap.
+    PolicyDecision? CheckProtectedFiles(Ctx c)
+    {
+        var t = c.T;
+        var secretsOff = !(t.Writes && t.Destructive);
+        foreach (var arg in t.PathArgs.Concat(t.HostPathArgs))
+            foreach (var raw in Strings(c.Args, arg))
+            {
+                var p = TextNorm.SoftPath(raw);
+                if (t.Writes)
+                {
+                    foreach (var s in _c.PasswordStorePaths) if (Hit(s, p)) return Deny("blocked.password_storage", "Jarvis never stores passwords.");
+                    foreach (var s in _c.SelfModifyPaths) if (s.Rule.StartsWith("blocked.git") && Hit(s, p)) return Deny(s.Rule, "Git internals and history are off limits.");
+                }
+                if (secretsOff && IsSecretPath(p)) return SecretDeny();
+            }
+        foreach (var arg in t.GlobArgs)
+            foreach (var raw in Strings(c.Args, arg))
+                if (IsSecretPath(TextNorm.SoftPath(raw)) || IsSecretPath(TextNorm.SoftPath(raw.Replace("*", "").Replace("?", "")))) return SecretDeny();
+        return null;
+    }
+
+    bool IsSecretPath(string softPath) => _c.SecretPaths.Any(s => Hit(s, softPath));
+    PolicyDecision SecretDeny() => Deny("blocked.secret_file", "Secret and key files are never read or written by the agent.");
+
+    // Quotes and cmd's caret vanish before a shell runs the line, so patterns are tried with and without them.
+    static string Unquoted(string soft) => soft.Replace("\"", "").Replace("'", "").Replace("^", "");
 
     PolicyDecision? CheckBranch(string raw, string? baseBranch)
     {
@@ -83,8 +100,9 @@ public sealed partial class PolicyEngine
     PolicyDecision? CheckCommand(Ctx c, string cmd)
     {
         var soft = TextNorm.Soft(cmd);
+        var bare = Unquoted(soft);
         foreach (var p in _c.BlockedCommands)
-            if (Applies(p, c.Name) && Hit(p, soft)) return Deny(p.Rule, "That command is blocked.");
+            if (Applies(p, c.Name) && (Hit(p, soft) || Hit(p, bare))) return Deny(p.Rule, "That command is blocked.");
         foreach (var ch in cmd)
             if (CmdMeta.Contains(ch) || ch > 126 || (TextNorm.IsInvisible(ch) && ch != '\t'))
                 return Deny("blocked.command", "Shell chaining, redirects and unusual characters are not allowed.");
@@ -115,7 +133,8 @@ public sealed partial class PolicyEngine
             foreach (var cmd in Strings(c.Args, arg))
             {
                 var soft = TextNorm.Soft(cmd).Replace('\\', '/');
-                foreach (var s in _c.SelfModifyCommands) if (Hit(s, soft)) return Deny("blocked.self_modify", "Policy, guard and sandbox settings are edited by the owner by hand.");
+                var bare = Unquoted(soft);
+                foreach (var s in _c.SelfModifyCommands) if (Hit(s, soft) || Hit(s, bare)) return Deny("blocked.self_modify", "Policy, guard and sandbox settings are edited by the owner by hand.");
             }
         return null;
     }

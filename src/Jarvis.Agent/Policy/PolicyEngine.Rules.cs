@@ -19,7 +19,8 @@ public sealed partial class PolicyEngine
         if (mode.Demo || demoRole)
         {
             if (!mode.Demo) return Deny("cap.demo", "Demo users can only use demo mode.");
-            return c.T.Mock ? null : Deny("cap.demo", "Demo mode only runs mock tools.");
+            if (!c.T.Mock) return Deny("cap.demo", "Demo mode only runs mock tools.");
+            return c.Name == "plan.create" ? CheckPlan(c, demo: true) : null;
         }
         var kind = r.Device!.Kind ?? "";
         if (!_c.Devices.TryGetValue(kind, out var dev)) return Deny("cap.device", "Unknown device kind.");
@@ -39,6 +40,7 @@ public sealed partial class PolicyEngine
             caps.Add((Ranks.Tier(_c.HandsFree.MaxTier), Ranks.Level(_c.HandsFree.MaxLevel), "cap.device", "hands-free view"));
         }
         var pc = r.Agent!.ParentCap;
+        if (pc == null && r.Agent.Depth > 0) return Deny("cap.parent", "A child agent must carry its parent's cap.");
         if (pc != null)
         {
             try { caps.Add((pc.Tier == null ? 3 : Ranks.Tier(pc.Tier), pc.Level == null ? 3 : Ranks.Level(pc.Level), "cap.parent", "parent agent")); }
@@ -52,35 +54,7 @@ public sealed partial class PolicyEngine
             if (c.Level >= 0 && c.CapLevel >= 0 && Math.Max(c.Level, c.CapLevel) > cap.Level)
                 return Deny(cap.Rule, $"{c.Name} needs {Ranks.LevelName(Math.Max(c.Level, c.CapLevel))}, above the {cap.Who} limit.");
         }
-        return c.Name switch { "agent.spawn" => CheckSpawn(c), "plan.create" => CheckPlan(c), _ => null };
-    }
-
-    PolicyDecision? CheckSpawn(Ctx c)
-    {
-        if (c.R.Agent!.Depth >= _c.Limits.MaxAgentDepth) return Deny("cap.depth", "Agents cannot nest any deeper.");
-        var left = c.R.Budget!.LimitUsd - c.R.Budget.UsedUsd;
-        if (c.Args.TryGetProperty("budgetUsd", out var b) && b.GetDouble() > left) return Deny("budget.share", "Child budget exceeds what is left.");
-        foreach (var n in Strings(c.Args, "tools"))
-        {
-            if (!_c.Tools.TryGetValue(n, out var t)) return Deny("schema.invalid", "Child asked for an unknown tool.");
-            if (Ranks.Tier(t.Tier) > c.CapT || Ranks.Level(t.CapLevel ?? t.Level) > c.CapL) return Deny("cap.parent", "Child tools exceed the parent cap.");
-        }
-        return null;
-    }
-
-    PolicyDecision? CheckPlan(Ctx c)
-    {
-        foreach (var step in c.Args.GetProperty("steps").EnumerateArray())
-        {
-            if (!_c.Tools.TryGetValue(step.GetProperty("tool").GetString()!, out var t)) return Deny("schema.invalid", "Plan names an unknown tool.");
-            var tiers = new[] { t.Tier }.Concat(t.Escalate.Values.Select(e => e.Tier).OfType<string>()).ToList();
-            var levels = new[] { t.Level }.Concat(t.Escalate.Values.Select(e => e.Level)).ToList();
-            var tier = step.TryGetProperty("tier", out var ti) && ti.ValueKind == JsonValueKind.String ? ti.GetString() : t.Tier;
-            var level = step.TryGetProperty("level", out var lv) && lv.ValueKind == JsonValueKind.String ? lv.GetString() : t.Level;
-            if (tier is null || level is null || !tiers.Contains(tier) || (level != t.Level && !levels.Contains(level))) return Deny("schema.invalid", "Plan step tier or level does not match the registry.");
-            if (tiers.Max(Ranks.Tier) > c.CapT) return Deny("cap.mode", "Plan step is above the mode cap.");
-        }
-        return null;
+        return c.Name switch { "agent.spawn" => CheckSpawn(c), "plan.create" => CheckPlan(c, demo: false), _ => null };
     }
 
     // 7. Taint: destructive, A2+ and T3 calls driven by tool output or retrieved text are denied.
@@ -105,7 +79,9 @@ public sealed partial class PolicyEngine
         if (b.Steps >= b.MaxSteps) return Deny("budget.steps", "The run's step limit is reached.");
         if (c.Destructive && rc.DeletesLast5m >= lim.DestructivePer5m) return Deny("rate.destructive", "One destructive action per 5 minutes.");
         if (c.Level >= 2 && rc.SendsLastHour >= lim.SendsPerHour) return Deny("rate.sends", "Hourly send limit reached.");
-        if (table.Kind != "allow" && table.Kind != "deny" && rc.LiveGrants >= lim.MaxLiveGrants)
+        if (c.Name == "plan.create" && CheckPlanLimits(c) is { } plan) return plan;
+        // An anomaly turns an automatic call into a question, so it needs the one free approval slot too.
+        if (table.Kind != "deny" && (table.Kind != "allow" || IsAnomaly(c)) && rc.LiveGrants >= lim.MaxLiveGrants)
             return Deny("rate.live_grant", "Another approval is still open; finish or cancel it first.");
         return null;
     }
@@ -144,7 +120,8 @@ public sealed partial class PolicyEngine
             return new("deny", "blocked.delete_workspace", "Deleting a whole project workspace is not an agent action.");
         var th = _c.Limits.BulkDeleteThreshold;
         var count = c.Args.TryGetProperty("confirmCount", out var cc) && cc.TryGetInt64(out var n) ? n : 0;
-        var bulk = paths.Count >= th || count >= th
+        // count above the number of listed paths means at least one of them is a folder.
+        var bulk = paths.Count >= th || count >= th || count > paths.Count
             || paths.Any(p => p.EndsWith('/') || p.EndsWith('\\') || !TextNorm.SoftPath(p).Split('/')[^1].Contains('.'));
         var rule = _c.DeletePolicies[_c.DeletePolicy];
         var kind = bulk ? rule.Bulk : rule.Single;
@@ -154,21 +131,28 @@ public sealed partial class PolicyEngine
             : new(kind, id, Reasons.For(kind));
     }
 
+    // 9. Anomaly: new domain, many sends or deletes, or a cost spike.
+    bool IsAnomaly(Ctx c)
+    {
+        var rc = c.R.Recent!; var b = c.R.Budget!; var lim = _c.Limits;
+        var acts = c.Tier >= 1 || c.Level >= 1;
+        return (acts && (b.UsedUsd >= lim.AnomalyBudgetFraction * b.LimitUsd || rc.DeletesLast5m >= lim.AnomalyDeletes))
+            || (rc.NewDomain && (c.T.UrlArgs.Count > 0 || c.Level >= 2))
+            || (c.Level >= 2 && rc.SendsLastHour >= lim.AnomalySends);
+    }
+
     // 9. Anomaly pause, then build the decision for the table verdict (10) or default deny (11).
     PolicyDecision ApplyAnomalyAndFinish(Ctx c, Verdict v)
     {
         if (v.Kind == "deny") return Deny(v.Rule, v.Reason);
-        var rc = c.R.Recent!; var b = c.R.Budget!; var lim = _c.Limits;
-        var anomaly = ((c.Tier >= 1 || c.Level >= 1) && b.UsedUsd >= lim.AnomalyBudgetFraction * b.LimitUsd)
-            || (rc.NewDomain && c.T.UrlArgs.Count > 0)
-            || (c.Level >= 2 && rc.SendsLastHour >= lim.AnomalySends);
-        if (anomaly && KindRank(v.Kind) < KindRank("tap"))
+        var anomaly = IsAnomaly(c);
+        if (anomaly && KindRank(v.Kind) <= KindRank("tap"))
             v = new("tap", "anomaly", "Unusual activity (new domain, many sends or a cost spike). Please confirm to continue.");
         if (v.Kind == "allow")
             return new(PolicyDecision.Allow, v.Rule, v.Reason, null, _c.Version, SnapshotBefore: c.Tier == 1);
         var k = _c.Approvals[v.Kind];
         var spec = new ApprovalSpec(v.Kind, k.Ttl, k.Devices, k.Remaining);
-        return new(PolicyDecision.RequireApproval, v.Rule, v.Reason, spec, _c.Version, SnapshotBefore: c.Tier == 1, PausesRun: v.Rule == "anomaly" || anomaly);
+        return new(PolicyDecision.RequireApproval, v.Rule, v.Reason, spec, _c.Version, SnapshotBefore: c.Tier == 1, PausesRun: anomaly);
     }
 }
 
