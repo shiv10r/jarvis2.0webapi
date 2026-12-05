@@ -12,14 +12,17 @@ Updated after every test round. Remove a line when it is fixed and tested. Last 
 - [ ] Deploy: hosting accounts, dashboard secrets, go-ahead.
 - [ ] Real phone check (iPhone and Android).
 
-## Can be done without the owner (not done)
-- [ ] `git.commit` approval card shows the message and file names, not the content; hash the files at approval time and refuse a commit if they changed. Do this before enabling `Jarvis:EnableGitTools`.
-- [ ] Policy engine items 1, 3 and 4 in `decisions.md` (items 2 and 5 need the runner; wiring waits for all).
-- [ ] The git, policy and agent-loop suites run only on Windows in CI; the Linux paths are never tested.
-- [ ] `web.read` of full article pages often fails.
-- [ ] Feedback is saved, but nothing turns it into eval cases.
+## Planned, needs nothing from the owner, not started
+- [ ] Context budget and temperature per task (FDE topic 1).
+- [ ] Code-aware chunking by function (topic 7; the third strategy built is markdown headings).
+- [ ] A rerank step in retrieval (topic 6).
+
+## Known limits
+- [ ] Policy engine items 2 and 5 need the runner; the engine is not wired.
+- [ ] `git.commit`: an edit made between the final check and git's own read is not caught.
+- [ ] `web.read` of full article pages still often fails; Jarvis now gives the search feed's summary and says so.
 - [ ] Previews are local only (404 on a hosted server) until they have a proper sign-in.
-- [ ] Local mode accepts requests without a token and does not check the Host header; review before any shared use.
+- [ ] A policy command check cannot stop every way of printing a tracked secret; the runner needs file jailing or output redaction.
 
 ## By design
 - Files from an earlier conversation ask before being overwritten.

@@ -2,7 +2,7 @@
 
 Read first in every session. Flow: WORKFLOW.md, HANDOFF.md, REAL-MVP-PLAN.md, RUNNING.md, OWNER-CHECKLIST.md. Updated 2026-12-04.
 
-- **Autopilot:** on. Wave W9: the follow-ups that do not need the owner (see `docs/findings/open-issues.md`). Owner-gated items stay listed below.
+- **Autopilot:** on until wave W9 is merged. W9: git.commit approval bound to content, policy items 1, 3 and 4, local-mode host check, web.read fallback, draft eval cases from feedback, Linux CI.
 - **Yardstick:** `docs/PLAN.md`, reviewed in `docs/findings/plan-vs-reality.md` (about 45 to 50% of the original plan on 2026-12-02).
 - **Integration:** one `feature/jv-w7-<topic>` branch per item, merged locally into `feature/jv-mvp`.
 
