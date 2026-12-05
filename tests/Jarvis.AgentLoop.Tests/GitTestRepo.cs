@@ -95,5 +95,5 @@ internal sealed class Checks(string prefix)
         catch (Exception e) { Failed++; Console.WriteLine($"FAIL {prefix}: {name}: {e.Message}"); }
     }
 
-    public static void True(bool v, string what) { if (!v) throw new Exception(what); }
+    public static void Need(bool v, string what) { if (!v) throw new Exception(what); }
 }

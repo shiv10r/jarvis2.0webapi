@@ -25,9 +25,9 @@ internal static class GitHostileRepoTests
         foreach (var tool in AllTools)
         {
             var res = await r.Run(tool, tool == "git.commit" ? Commit : "{}");
-            True(!res.Ok && res.Output.StartsWith(expect), $"{tool}: {res.Output}");
+            Need(!res.Ok && res.Output.StartsWith(expect), $"{tool}: {res.Output}");
         }
-        True(!File.Exists(Marker(r)), "a planted program ran");
+        Need(!File.Exists(Marker(r)), "a planted program ran");
     }
 
     public static async Task<int> Run()
@@ -44,12 +44,12 @@ internal static class GitHostileRepoTests
             foreach (var tool in AllTools)
             {
                 var res = await r.Run(tool, tool == "git.commit" ? Commit : "{}");
-                True(res.Ok, tool + ": " + res.Output);
+                Need(res.Ok, tool + ": " + res.Output);
             }
-            True(!File.Exists(Marker(r)), "a hook ran");
+            Need(!File.Exists(Marker(r)), "a hook ran");
             r.Write("a.txt", "three\n");
             r.Git("commit", "-q", "-a", "-m", "control");
-            True(File.Exists(Marker(r)), "control: plain git runs the hook");
+            Need(File.Exists(Marker(r)), "control: plain git runs the hook");
         });
 
         // Every one of these makes some git command start a program or reach outside the repository, so the whole repository is refused.
@@ -82,7 +82,7 @@ internal static class GitHostileRepoTests
             foreach (var extra in new[] { "[core]\n\tbare = true\n", "[core]\n\trepositoryformatversion = 1\n", "[core\nbroken" })
             {
                 r.Write(".git/config", clean + "\n" + extra);
-                True(!(await r.Run("git.status", "{}")).Ok, extra);
+                Need(!(await r.Run("git.status", "{}")).Ok, extra);
             }
         });
 
@@ -108,7 +108,7 @@ internal static class GitHostileRepoTests
         {
             using var r = new GitTestRepo();
             Directory.CreateDirectory(r.Full("inner"));
-            True((await r.Run("git.status", """{"repo":"inner"}""")).Output == "not_a_repository", "inner");
+            Need((await r.Run("git.status", """{"repo":"inner"}""")).Output == "not_a_repository", "inner");
         });
 
         await c.T("submodules are refused (their own config could run programs)", async () =>
@@ -124,9 +124,9 @@ internal static class GitHostileRepoTests
             r.Write(".gitattributes", "*.txt filter=lfs diff=evil merge=evil\n");
             r.Write(".git/info/attributes", "*.md diff=evil\n");
             r.Write("a.txt", "two\n");
-            True((await r.Run("git.status", "{}")).Ok && (await r.Run("git.diff", "{}")).Ok, "read tools work");
+            Need((await r.Run("git.status", "{}")).Ok && (await r.Run("git.diff", "{}")).Ok, "read tools work");
             var res = await r.Run("git.commit", Commit);
-            True(!res.Ok && res.Output.StartsWith("filtered_file"), res.Output);
+            Need(!res.Ok && res.Output.StartsWith("filtered_file"), res.Output);
         });
 
         await c.T("settings from this computer or this process never reach the child", async () =>
@@ -141,8 +141,8 @@ internal static class GitHostileRepoTests
             {
                 foreach (var (k, v) in vars) Environment.SetEnvironmentVariable(k, v);
                 var res = await r.Run("git.diff", "{}");
-                True(res.Ok && res.Output.Contains("+two"), res.Output);
-                True(!File.Exists(Marker(r)), "ran");
+                Need(res.Ok && res.Output.Contains("+two"), res.Output);
+                Need(!File.Exists(Marker(r)), "ran");
             }
             finally { foreach (var (k, v) in old) Environment.SetEnvironmentVariable(k, v); }
         });
@@ -160,9 +160,9 @@ internal static class GitHostileRepoTests
             foreach (var tool in new[] { "git.status", "git.diff" })
             {
                 var res = await r.Run(tool, "{}");
-                True(res.Ok && !res.Output.Contains("OUTSIDE-CONTENT") && !res.Output.Contains("diary"), tool + ": " + res.Output);
+                Need(res.Ok && !res.Output.Contains("OUTSIDE-CONTENT") && !res.Output.Contains("diary"), tool + ": " + res.Output);
             }
-            True(!(await r.Run("git.commit", """{"message":"m","paths":["docs/diary.txt"]}""")).Ok, "commit through a link");
+            Need(!(await r.Run("git.commit", """{"message":"m","paths":["docs/diary.txt"]}""")).Ok, "commit through a link");
         });
 
         await c.T("a folder that took the place of a file does not carry its secret into the diff or a commit", async () =>
@@ -172,8 +172,8 @@ internal static class GitHostileRepoTests
             r.Write("a.txt/.env", "VALUE=do-not-show\n");
             r.Git("add", "-A", "-f");
             var res = await r.Run("git.diff", """{"staged":true}""");
-            True(!res.Output.Contains("do-not-show"), res.Output);
-            True(!(await r.Run("git.commit", Commit)).Ok, "commit");
+            Need(!res.Output.Contains("do-not-show"), res.Output);
+            Need(!(await r.Run("git.commit", Commit)).Ok, "commit");
         });
 
         return c.Failed;
@@ -188,6 +188,6 @@ internal static class GitHostileRepoTests
         using var p = Process.Start(psi)!;
         p.StandardOutput.ReadToEnd();
         p.WaitForExit();
-        True(p.ExitCode == 0, "mklink failed");
+        Need(p.ExitCode == 0, "mklink failed");
     }
 }

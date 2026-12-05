@@ -1,0 +1,152 @@
+using System.Text;
+using System.Text.Json;
+using Jarvis.Providers;
+
+namespace Jarvis.AgentLoop.Tools;
+
+/// <summary>
+/// git.commit (T2, so it always asks): stages only the listed files and commits only those. A commit never lands on main or any other
+/// branch that is not jarvis/*: a new jarvis/&lt;name&gt; branch is made first. No amend, no force, no push. Every check runs before anything changes.
+/// </summary>
+internal sealed class GitCommitTool(Workspace ws, TimeSpan limit) : LocalGitTools.GitTool(ws, limit)
+{
+    private const int MaxPaths = 100;
+    private const int MaxMessage = 200;
+    private const long MaxFileBytes = 2_000_000;
+    private const string Heads = "refs/heads/";
+
+    public override ToolSpec Spec { get; } = new("git.commit",
+        "Commit the listed files (paths relative to the repository) with a message. Anywhere except a jarvis/ branch, a new branch jarvis/<task> is made first. Never pushes. Asks the person every time.",
+        """{"type":"object","properties":{"repo":{"type":"string"},"message":{"type":"string","minLength":1,"maxLength":200},"paths":{"type":"array","items":{"type":"string","maxLength":400}},"task":{"type":"string","maxLength":100}},"required":["message","paths"]}""");
+    public override string Tier => "T2";
+
+    protected override async Task<ToolResult> ExecuteAsync(GitRepo repo, JsonElement args, CancellationToken ct)
+    {
+        var message = Str(args, "message")?.Trim();
+        if (string.IsNullOrEmpty(message) || message.Length > MaxMessage || message.Contains('\0')) return new(false, "message_invalid");
+        if (OutputRedactor.ContainsKeyMaterial(message)) return new(false, "blocked.secret_in_content");
+        if (!args.TryGetProperty("paths", out var list) || list.ValueKind != JsonValueKind.Array || list.GetArrayLength() is < 1 or > MaxPaths
+            || list.EnumerateArray().Any(p => p.ValueKind != JsonValueKind.String)) return new(false, "paths_invalid");
+        var paths = list.EnumerateArray().Select(p => p.GetString()!.Replace('\\', '/')).Distinct(StringComparer.Ordinal).ToList();
+
+        foreach (var marker in new[] { "MERGE_HEAD", "CHERRY_PICK_HEAD", "REVERT_HEAD", "rebase-merge", "rebase-apply", "sequencer" })
+            if (Path.Exists(Path.Combine(repo.GitDir, marker))) return new(false, "operation_in_progress");
+        var symbolic = await repo.RunAsync(["symbolic-ref", "-q", "HEAD"], ct);
+        var current = symbolic.Stdout.Trim();
+        if (!symbolic.Ok || !current.StartsWith(Heads, StringComparison.Ordinal)) return new(false, "detached_head");
+        var rev = await repo.RunAsync(["rev-parse", "--verify", "--quiet", "HEAD^{commit}"], ct);
+        var head = rev.Ok ? rev.Stdout.Trim() : null; // null: the repository has no commit yet
+
+        var toAdd = new List<string>();
+        foreach (var path in paths)
+        {
+            var (problem, add) = await CheckPathAsync(repo, path, head, ct);
+            if (problem is not null) return new(false, problem);
+            if (add) toAdd.Add(path);
+        }
+        if (await HasFilterAsync(repo, paths, ct)) return new(false, "filtered_file: a file uses a git filter (for example LFS), commit it yourself");
+
+        string? created = null;
+        var committed = false;
+        try
+        {
+            var branch = current[Heads.Length..];
+            if (!branch.StartsWith("jarvis/", StringComparison.Ordinal))
+                branch = created = await NewBranchAsync(repo, Slug(Str(args, "task") ?? message), head, ct);
+
+            if (toAdd.Count > 0 && !(await repo.RunAsync(["add", "--", .. toAdd], ct)).Ok) return new(false, "add_failed: a listed file may be ignored");
+            if (head is not null && (await repo.RunAsync(["diff", "--cached", "--quiet", "--no-ext-diff", "--no-textconv", head, "--", .. paths], ct)).Ok)
+                return new(false, "nothing_to_commit");
+
+            var file = repo.PrivateFile("message", message + "\n");
+            var commit = await repo.RunAsync(["commit", "-q", "--no-verify", "--no-gpg-sign", "--no-status", "--only", "-F", file, "--", .. paths], ct);
+            if (!commit.Ok) return new(false, "commit_failed");
+            committed = true;
+
+            var sha = await repo.RunAsync(["rev-parse", "--short", "HEAD"], ct);
+            var files = await repo.RunAsync(["diff-tree", "--no-commit-id", "--name-only", "-r", "-z", "--root", "HEAD"], ct);
+            return Json(new { commit = sha.Stdout.Trim(), branch, files = files.Entries().Count, message });
+        }
+        finally
+        {
+            if (created is not null && !committed) await UndoBranchAsync(repo, current, created, head);
+        }
+    }
+
+    /// <summary>A listed path must be exactly one file: present in the work tree, or tracked and deleted. Never a folder, a pattern or a secret.</summary>
+    private static async Task<(string? Problem, bool Add)> CheckPathAsync(GitRepo repo, string path, string? head, CancellationToken ct)
+    {
+        if (path.Length == 0 || path.StartsWith('/') || path.EndsWith('/') || path.Contains("//")) return ("path_invalid", false);
+        var full = repo.Workspace.Resolve(repo.Prefix + path, out var why);
+        if (full is null) return (why, false);
+        if (Directory.Exists(full)) return ("path_is_folder", false);
+
+        var index = await repo.RunAsync(["ls-files", "-z", "--", path], ct);
+        var tree = head is null ? null : await repo.RunAsync(["ls-tree", "-r", "-z", "--name-only", head, "--", path], ct);
+        if (!index.Ok || tree is { Ok: false }) return ("git_failed", false);
+        var tracked = index.Entries().Concat(tree?.Entries() ?? []).ToList();
+        if (tracked.Any(t => t != path)) return ("path_is_folder", false); // it also names files underneath
+
+        if (!File.Exists(full)) return tracked.Count == 0 ? ("not_found", false) : (null, index.Entries().Count > 0);
+        if (!ExactCase(repo.Dir, path)) return ("path_case", false);
+        if (new FileInfo(full).Length > MaxFileBytes) return ("too_large", false);
+        return OutputRedactor.ContainsKeyMaterial(await File.ReadAllTextAsync(full, Encoding.Latin1, ct)) ? ("blocked.secret_in_content", false) : (null, true);
+    }
+
+    // On a case-blind file system "A.txt" would open a.txt but be committed as a second file.
+    private static bool ExactCase(string dir, string path)
+    {
+        foreach (var segment in path.Split('/'))
+        {
+            if (!Directory.EnumerateFileSystemEntries(dir).Any(e => Path.GetFileName(e) == segment)) return false;
+            dir = Path.Combine(dir, segment);
+        }
+        return true;
+    }
+
+    private static async Task<bool> HasFilterAsync(GitRepo repo, List<string> paths, CancellationToken ct)
+    {
+        var attr = await repo.RunAsync(["check-attr", "-z", "filter", "--", .. paths], ct);
+        if (!attr.Ok) throw new GitRefusal("git_failed");
+        var parts = attr.Entries(); // path, attribute, value
+        return Enumerable.Range(0, parts.Count / 3).Any(i => parts[i * 3 + 2] is not ("unspecified" or "unset"));
+    }
+
+    /// <summary>Makes a branch that did not exist and points HEAD at it. The work tree is not touched.</summary>
+    private static async Task<string> NewBranchAsync(GitRepo repo, string slug, string? head, CancellationToken ct)
+    {
+        for (var i = 1; i <= 20; i++)
+        {
+            var name = "jarvis/" + slug + (i == 1 ? "" : "-" + i);
+            if ((await repo.RunAsync(["show-ref", "--verify", "--quiet", Heads + name], ct)).Ok) continue;
+            // The empty last value means "only if it does not exist".
+            if (head is not null && !(await repo.RunAsync(["update-ref", Heads + name, head, ""], ct)).Ok) continue;
+            if (!(await repo.RunAsync(["symbolic-ref", "HEAD", Heads + name], ct)).Ok) break;
+            return name;
+        }
+        throw new GitRefusal("branch_failed");
+    }
+
+    // Only the branch this very call made, and only while it still has no commit of its own.
+    private static async Task UndoBranchAsync(GitRepo repo, string previous, string created, string? head)
+    {
+        using var cleanup = new CancellationTokenSource(TimeSpan.FromSeconds(10));
+        var tip = await repo.RunAsync(["rev-parse", "--verify", "--quiet", Heads + created], cleanup.Token);
+        if (tip.Ok && tip.Stdout.Trim() != head) return;
+        await repo.RunAsync(["symbolic-ref", "HEAD", previous], cleanup.Token);
+        if (head is not null) await repo.RunAsync(["update-ref", "-d", Heads + created, head], cleanup.Token);
+    }
+
+    private static string Slug(string text)
+    {
+        var slug = new StringBuilder();
+        foreach (var c in text.ToLowerInvariant())
+        {
+            if (char.IsAsciiLetterOrDigit(c)) slug.Append(c);
+            else if (slug.Length > 0 && slug[^1] != '-') slug.Append('-');
+            if (slug.Length >= 40) break;
+        }
+        var result = slug.ToString().Trim('-');
+        return result.Length == 0 ? "change" : result;
+    }
+}
