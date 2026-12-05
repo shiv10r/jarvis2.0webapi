@@ -89,6 +89,7 @@ public sealed class GroqProvider(HttpClient http, Func<string?> apiKey, string m
         {
             w.WriteStartObject();
             w.WriteString("model", model);
+            if (r.Temperature is { } temperature) w.WriteNumber("temperature", Math.Clamp(temperature, 0, 2));
             w.WriteBoolean("stream", true);
             w.WriteStartObject("stream_options"); w.WriteBoolean("include_usage", true); w.WriteEndObject();
             w.WriteStartArray("messages");

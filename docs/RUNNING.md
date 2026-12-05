@@ -56,6 +56,8 @@ Local mode (the default, `Jarvis__Environment` unset) accepts requests without a
 | `Jarvis__Prices__<model>__In`, `__Out` | price per million tokens, for the usage screen | 0 |
 | `Jarvis__RagUrl`, `Jarvis__RagToken` | the local retrieval service (`ai-service/README.md`); only `http://127.0.0.1` or `localhost` | off (keyword search) |
 | `Jarvis__AllowedHosts` | extra host names local mode answers to (for example this computer's address on your network) | only localhost |
+| `Jarvis__Context__MaxTokens` | most a single model call sends (estimated); older turns, then older tool results, are dropped first | 24000 |
+| `Jarvis__Temperature__Agent`, `__Planner`, `__Coder`, `__Reviewer` | temperature per role (0 to 2) | the provider's default |
 | `Jarvis__RunsPerMinute`, `Jarvis__DemoRunsPerMinute` | run-start rate limits | 30 and 5 |
 | `Jarvis__VoiceCallsPerMinute`, `Jarvis__McpCallsPerMinute` | speech-to-text and MCP rate limits | 30 and 120 |
 | `Jarvis__McpToken` | turns on `POST /mcp` (Jarvis's read-only tools for MCP clients) with its OWN token; the owner token is never accepted there, so a leaked MCP client config is read-only | off (403 `mcp_disabled`) |

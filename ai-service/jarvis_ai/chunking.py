@@ -3,6 +3,8 @@
 import re
 from dataclasses import dataclass
 
+from . import code_chunking
+
 
 @dataclass(frozen=True)
 class Chunk:
@@ -151,8 +153,23 @@ def markdown_chunks(text, size=800):
     return chunks
 
 
+def code_chunks(text, size=800):
+    """One definition per chunk where it fits (neighbours are not merged); a longer one is split like ordinary text and keeps its name."""
+    if size <= 0:
+        raise ValueError("size must be > 0")
+    chunks = []
+    for start, end, name in code_chunking.blocks(text):
+        if end - start <= size:
+            chunks.append(Chunk(text[start:end], start, end, name))
+            continue
+        for part in recursive_chunks(text[start:end], size):
+            chunks.append(Chunk(part.text, start + part.start, start + part.end, name))
+    return chunks
+
+
 STRATEGIES = {
     "fixed": fixed_chunks,
     "recursive": recursive_chunks,
     "markdown": markdown_chunks,
+    "code": code_chunks,
 }

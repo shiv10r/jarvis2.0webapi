@@ -80,6 +80,14 @@ internal static class RagSearchTests
                 True(!gone.Output.Contains("9000"), "a deleted file is still searchable");
             });
 
+            await T("code is searched by function and the passage is named after it", async () =>
+            {
+                File.WriteAllText(Path.Combine(root, "cart.py"), "def total_price(lines):\n    return sum(l.price for l in lines)\n\n\ndef greet(name):\n    return 'hi ' + name\n");
+                var tool = RagSearchTool.TryCreate(ws, url, Token, new HttpClient())!;
+                var result = await tool.RunAsync(Q("how is the total price of the lines computed"), default);
+                True(result.Output.Contains("cart.py (total_price)"), result.Output);
+            });
+
             await T("a question the documents cannot answer says so", async () =>
             {
                 File.WriteAllText(Path.Combine(root, "other.md"), "# Notes\n\nThe office plants are watered on Fridays.\n");

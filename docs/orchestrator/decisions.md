@@ -514,3 +514,6 @@ The engine is merged but nothing calls it. Before it replaces the current policy
 ## 2026-12-05 — W9 follow-ups
 - Local mode answers only to localhost names (`Jarvis:AllowedHosts` adds more). `web.read` falls back to the search feed's summary, labelled as such. `git.commit` approval shows the diff and refuses if anything changed. Policy items 1, 3, 4 done. Linux CI runs the agent, policy and provider suites.
 - The owner raised token use by background agents: no new agents or new work beyond W9 without their go-ahead.
+
+## 2026-12-05 — W9 merged (rule 4)
+- API #16 merged: code review PASS, security PASS, CI green on the head commit. No new web changes in W9. `main` unchanged, nothing deployed.
