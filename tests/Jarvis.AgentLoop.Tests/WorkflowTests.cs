@@ -131,6 +131,21 @@ internal static class WorkflowTests
             True(s.Status == WorkflowStatus.Succeeded, "status " + s.Error);
         });
 
+        await T("a busy model is waited for up to about a minute, with growing waits, then reported", async () =>
+        {
+            var waits = new List<double>();
+            var roles = With(OnePlan);
+            for (var i = 0; i < 5; i++) roles.CodeErrors.Enqueue(new ProviderException(ErrorCodes.ProviderUnavailable, "rate limited"));
+            var engine = new WorkflowEngine(roles, new MemoryWorkflowStore(), (_, _) => Task.FromResult(true), _ => { }, delay: (d, _) => { waits.Add(d.TotalSeconds); return Task.CompletedTask; });
+            var failed = await engine.RunAsync(WorkflowState.New("w10b", "x"), default);
+            True(failed.Status == WorkflowStatus.Failed && failed.Error == ErrorCodes.ProviderUnavailable, "status " + failed.Status + " " + failed.Error);
+            True(string.Join(",", waits) == "5,10,20,30", "waits " + string.Join(",", waits));
+            var again = With(OnePlan);
+            for (var i = 0; i < 4; i++) again.CodeErrors.Enqueue(new ProviderException(ErrorCodes.Timeout, "slow"));
+            var ok = await Engine(again).RunAsync(WorkflowState.New("w10c", "x"), default);
+            True(ok.Status == WorkflowStatus.Succeeded, "four failures then success should work: " + ok.Error);
+        });
+
         await T("a transient model error is retried; a permanent one is not", async () =>
         {
             var roles = With(OnePlan);

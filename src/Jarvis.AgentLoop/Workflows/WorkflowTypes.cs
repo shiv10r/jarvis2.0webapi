@@ -54,7 +54,7 @@ public sealed class WorkflowState
     };
 }
 
-public sealed record WorkflowLimits(int MaxTasks = 8, int MaxCodeAttempts = 3, int MaxReviewRounds = 2, int MaxSteps = 60, int ModelTries = 3);
+public sealed record WorkflowLimits(int MaxTasks = 8, int MaxCodeAttempts = 3, int MaxReviewRounds = 2, int MaxSteps = 60, int ModelTries = 5);
 
 /// <summary>The model-facing work of each role. The engine owns order, limits, retries and state; it never calls a model itself.</summary>
 public interface IWorkflowRoles

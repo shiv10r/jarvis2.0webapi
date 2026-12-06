@@ -18,7 +18,7 @@ A run in `build` mode goes through a fixed state machine: **plan → (code → t
 - Coder attempts per task: 3. Failed checks are fed back to the coder.
 - Review rounds per task: 2. A second rejection fails the run and lists the issues.
 - Total steps per run: 60.
-- A transient model error (`provider_unavailable`, `timeout`) is retried with a growing wait, 3 tries in all.
+- A transient model error (`provider_unavailable`, `timeout`) is retried with a growing wait (5, 10, 20, 30 seconds: free tiers limit by the minute), 5 tries in all.
 - State is saved after every transition. Loading a saved state continues at the first unfinished phase; a step left `running` is marked failed with `interrupted`.
 - The planner, reviewer and file contents are untrusted data. None of them can change a policy verdict.
 - Every model call records provider, model, tokens, latency and cost estimate per role (`usage`).

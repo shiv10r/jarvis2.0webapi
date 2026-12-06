@@ -61,7 +61,7 @@ public static class JarvisApp
             return new WorkflowModel(Jarvis.Providers.Live.ProviderRegistry.Configured(setting).Count == 0
                 ? sp.GetRequiredService<Jarvis.Providers.ILlmProvider>()
                 : Jarvis.Providers.Live.ProviderRegistry.Build(setting, sp.GetRequiredService<System.Net.Http.HttpClient>(), new Jarvis.AgentLoop.OfflineProvider(modelsConfigured: true),
-                    new Jarvis.Providers.ProviderRouterOptions { OnFailure = m => sp.GetRequiredService<ILoggerFactory>().CreateLogger("Jarvis.Providers").LogWarning("build model provider failed: {Reason}", m) }, fallbackWhenBusy: false));
+                    new Jarvis.Providers.ProviderRouterOptions { FirstTokenDeadline = TimeSpan.FromSeconds(25), OnFailure = m => sp.GetRequiredService<ILoggerFactory>().CreateLogger("Jarvis.Providers").LogWarning("build model provider failed: {Reason}", m) }, fallbackWhenBusy: false));
         });
         // Build mode saves each workflow after every step, so a failed or stopped run can be continued.
         builder.Services.AddSingleton<Jarvis.AgentLoop.Workflows.IWorkflowStore>(_ => builder.Configuration["Jarvis:DataDir"] is { Length: > 0 } dataDir
