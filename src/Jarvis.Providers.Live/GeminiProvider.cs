@@ -65,6 +65,7 @@ public sealed class GeminiProvider(HttpClient http, Func<string?> apiKey, string
         using (var w = new Utf8JsonWriter(ms))
         {
             w.WriteStartObject();
+            if (r.Temperature is { } temperature) { w.WriteStartObject("generationConfig"); w.WriteNumber("temperature", Math.Clamp(temperature, 0, 2)); w.WriteEndObject(); }
             var system = string.Join("\n", r.Messages.Where(m => m.Role == "system").Select(m => m.Content));
             if (system.Length > 0)
             {

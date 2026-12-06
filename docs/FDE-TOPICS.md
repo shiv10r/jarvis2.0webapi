@@ -154,3 +154,14 @@ Cosine search in memory and reciprocal rank fusion with BM25 (`store.py`, `fusio
 ### 3, 12. Local git tools
 `git.status`, `git.diff`, `git.log` (read) and `git.commit` (asks first, on a `jarvis/` branch), for repositories treated as hostile: `src/Jarvis.AgentLoop/Tools/Git*.cs`, `LocalGitTools.cs`. Off unless `Jarvis:EnableGitTools=true`. No push or pull request.
 
+## Built in wave W10 (2026-12-05)
+
+### 1. Context budget and temperature per task
+`src/Jarvis.AgentLoop/ContextBudget.cs`: each call stays within `Jarvis:Context:MaxTokens` (estimated at four characters per token); older turns go first, then older tool results; the system prompt and current request always stay. Temperature per role by configuration.
+
+### 7. Code-aware chunking
+`ai-service/jarvis_ai/code_chunking.py`: one function or class per chunk with its comments and decorators, named after it (found by line shape, not a parser). `docs.search` uses it for code files.
+
+### 6. Rerank
+`ai-service/jarvis_ai/rerank.py`: the top 20 are reordered by word coverage, adjacent word pairs and heading match. Right source first with the `code` strategy: hybrid 0.952, rerank 1.000; `recursive`: 0.952 to 1.000. The evaluation corpus is small, invented and already near the ceiling, so these differences are one or two questions and are not evidence of a real-world gain.
+

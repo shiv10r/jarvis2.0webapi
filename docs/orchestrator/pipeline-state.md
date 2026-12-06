@@ -2,7 +2,7 @@
 
 Read first in every session. Flow: WORKFLOW.md, HANDOFF.md, REAL-MVP-PLAN.md, RUNNING.md, OWNER-CHECKLIST.md. Updated 2026-12-04.
 
-- **Autopilot:** on until wave W9 is merged. W9: git.commit approval bound to content, policy items 1, 3 and 4, local-mode host check, web.read fallback, draft eval cases from feedback, Linux CI.
+- **Autopilot:** blocked - waves W7 to W9 are merged into `devlop01`. Two things are needed from the owner: (1) a go-ahead to spend more tokens on the three unstarted plan items (context budget, code-aware chunking, rerank; they need nothing else), after the owner raised token use; (2) the owner-gated items below (sandbox switch, database and package install, live model runs, GitHub token, deploy, phone checks).
 - **Yardstick:** `docs/PLAN.md`, reviewed in `docs/findings/plan-vs-reality.md` (about 45 to 50% of the original plan on 2026-12-02).
 - **Integration:** one `feature/jv-w7-<topic>` branch per item, merged locally into `feature/jv-mvp`.
 

@@ -12,11 +12,6 @@ Updated after every test round. Remove a line when it is fixed and tested. Last 
 - [ ] Deploy: hosting accounts, dashboard secrets, go-ahead.
 - [ ] Real phone check (iPhone and Android).
 
-## Planned, needs nothing from the owner, not started
-- [ ] Context budget and temperature per task (FDE topic 1).
-- [ ] Code-aware chunking by function (topic 7; the third strategy built is markdown headings).
-- [ ] A rerank step in retrieval (topic 6).
-
 ## Known limits
 - [ ] Policy engine items 2 and 5 need the runner; the engine is not wired.
 - [ ] `git.commit`: an edit made between the final check and git's own read is not caught.

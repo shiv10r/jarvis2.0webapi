@@ -41,7 +41,7 @@ public sealed class AgentLoop(
             var calls = new List<ToolCall>();
             try
             {
-                await foreach (var chunk in provider.StreamAsync(new ProviderRequest(_o.PromptId, messages, specs, _o.Model), ct))
+                await foreach (var chunk in provider.StreamAsync(new ProviderRequest(_o.PromptId, ContextBudget.Fit(messages, _o.MaxContextTokens), specs, _o.Model, _o.Temperature), ct))
                 {
                     if (chunk.Kind == ChunkKind.TextDelta && chunk.Text is { Length: > 0 })
                     {
