@@ -13,6 +13,8 @@ Updated after every test round. Remove a line when it is fixed and tested. Last 
 - [ ] Real phone check (iPhone and Android).
 
 ## Known limits
+- [ ] The free model tiers (Groq, Gemini) rate-limit quickly; a build of several steps can wait up to a minute per call, and can still fail with "model not available". Spacing calls or a paid key is the real fix.
+- [ ] Voice was verified in real Edge with a spoken test sentence and a simulated engine failure, not with a real microphone and the browser's own speech service.
 - [ ] Policy engine items 2 and 5 need the runner; the engine is not wired.
 - [ ] `git.commit`: an edit made between the final check and git's own read is not caught.
 - [ ] `web.read` of full article pages still often fails; Jarvis now gives the search feed's summary and says so.

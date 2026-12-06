@@ -69,3 +69,5 @@ Read before every wave (CLAUDE.md rule 11). Newest first. Format: what happened 
 - 2026-12-05: heredoc scripts turned escaped backslashes into control characters (a regex got a backspace). Rule: edit lines containing backslashes with the file editor.
 
 - 2026-12-05: I wrote "Autopilot: blocked" while my own list held follow-ups that needed nothing from the owner, and the owner had to ask why I stopped. Rule: "blocked" is allowed only when every remaining item needs the owner; check the open list item by item before writing it.
+
+- 2026-12-06: the owner filmed the app and showed five problems that all my green tests had missed: "hold to talk" lasting a moment with no reason shown, no fallback when the browser's speech engine fails, Build answering "hi" by writing a page, approvals on pages Jarvis had made itself, and a model-cut-off page that passed every check. Rule: before saying a feature works, drive the real UI in a real browser (Edge, Chrome) with the real model, say what you did and what you saw, and keep a script for it; unit tests with fakes are not evidence for a user-facing flow.

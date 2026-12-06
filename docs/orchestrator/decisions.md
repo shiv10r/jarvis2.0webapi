@@ -517,3 +517,9 @@ The engine is merged but nothing calls it. Before it replaces the current policy
 
 ## 2026-12-05 — W9 merged (rule 4)
 - API #16 merged: code review PASS, security PASS, CI green on the head commit. No new web changes in W9. `main` unchanged, nothing deployed.
+
+## 2026-12-06 — fixes after the owner's screen recording (W11)
+- Voice: a failure of the browser's speech engine is reported in words and, when the microphone itself works, the same press continues as a recording sent to the server for transcription. "Listening" stays up until release or a second tap. Checked in real Edge with a spoken test sentence: understood exactly and answered.
+- Build mode: a greeting or question is answered directly (planner@2, new prompt version); the build plan is shown but no longer asks by default (`Jarvis:Build:ConfirmPlan`); a busy model is waited for up to about a minute; the checker notices a cut-off page or stylesheet; the planner is told which files exist so a change edits the existing page.
+- Approvals: a page Jarvis wrote and the person has not edited since is updated without asking, across chats and restarts (content fingerprints in `.local-data/`, which the local start script now sets).
+- Not changed: the free model tiers rate-limit hard; Build makes several calls per step.

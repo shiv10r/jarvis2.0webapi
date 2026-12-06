@@ -16,3 +16,4 @@ qa/
 run-local.log
 run-local-web.log
 feedback-cases.draft.json
+.local-data/

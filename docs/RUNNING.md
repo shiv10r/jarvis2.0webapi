@@ -75,3 +75,5 @@ Other endpoints to know: `POST /mcp` (Jarvis's read-only tools for MCP clients, 
 
 
 Turn "did not work" answers into draft eval cases: `node scripts/feedback-to-cases.mjs <Jarvis__DataDir>/feedback.jsonl`.
+
+Local start (`scripts/run-local.ps1`) keeps data in `.local-data/` (override with `-DataDir`): history, remembered notes, saved builds, and the record of which files Jarvis wrote, so an untouched page is updated without asking after a restart.
