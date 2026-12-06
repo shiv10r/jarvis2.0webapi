@@ -17,13 +17,14 @@ internal static class BuildModeTests
     {
         public string Review = """{"approved":true,"issues":[]}""";
         public bool ReviewCrashes;
+        public string? PlanText;
         public string Name => "scripted";
 
         public async IAsyncEnumerable<ProviderChunk> StreamAsync(ProviderRequest r, [EnumeratorCancellation] CancellationToken ct)
         {
             await Task.Yield();
             yield return new ProviderChunk(ChunkKind.Done, Usage: new UsageRecord("scripted", "m", r.PromptId, 10, 5, 0m, 2, 1, false));
-            if (r.PromptId.StartsWith("workflow.planner")) yield return new ProviderChunk(ChunkKind.TextDelta, Text: Plan);
+            if (r.PromptId.StartsWith("workflow.planner")) yield return new ProviderChunk(ChunkKind.TextDelta, Text: PlanText ?? Plan);
             else if (r.PromptId.StartsWith("workflow.reviewer") && ReviewCrashes) throw new IOException("disk went away");
             else if (r.PromptId.StartsWith("workflow.reviewer")) yield return new ProviderChunk(ChunkKind.TextDelta, Text: Review);
             else if (r.Messages.Any(m => m.Role == "tool")) yield return new ProviderChunk(ChunkKind.TextDelta, Text: "written");
@@ -215,6 +216,34 @@ internal static class BuildModeTests
                 True((int)res.StatusCode == 202, "retry " + (int)res.StatusCode);
                 using var doc = JsonDocument.Parse(await res.Content.ReadAsStringAsync());
                 await Finish(doc.RootElement.GetProperty("runId").GetString()!, "approve");
+            });
+
+            await T("a greeting in Build mode is answered: no plan, no approval, no file", async () =>
+            {
+                var before = Directory.EnumerateFiles(ws, "*", SearchOption.AllDirectories).Count();
+                model.PlanText = """{"summary":"greeting","tasks":[],"reply":"Hi! What would you like to build?"}""";
+                try
+                {
+                    var ev = await Finish(await Start(), "approve");
+                    True(Status(ev) == "succeeded", "status " + Status(ev));
+                    True(ev.Single(e => e.Type == "reply.final").Data.GetProperty("markdown").GetString() == "Hi! What would you like to build?", "reply");
+                    True(!ev.Any(e => e.Type is "plan.proposed" or "approval.requested" or "plan.step.updated"), "a plan or approval was shown");
+                    True(Directory.EnumerateFiles(ws, "*", SearchOption.AllDirectories).Count() == before, "a file was written");
+                }
+                finally { model.PlanText = null; }
+            });
+
+            await T("a page Jarvis made earlier can be updated without asking, but a page the person edited asks", async () =>
+            {
+                if (Directory.Exists(Path.Combine(ws, "site"))) Directory.Delete(Path.Combine(ws, "site"), true);
+                var first = await Finish(await Start(), "approve"); // writes site/index.html and site/about.html
+                True(Status(first) == "succeeded", "first build " + Status(first));
+                int FileAsks(List<(string Type, JsonElement Data)> ev) => ev.Count(e => e.Type == "approval.requested" && e.Data.GetProperty("preview").GetProperty("tool").GetString() == "fs.write");
+                var again = await Finish(await Start(), "approve"); // a new run, no shared conversation
+                True(Status(again) == "succeeded" && FileAsks(again) == 0, "it asked " + FileAsks(again) + " time(s) to update its own, untouched files");
+                File.WriteAllText(Path.Combine(ws, "site", "about.html"), "<h1>my own edit</h1>");
+                var edited = await Finish(await Start(), "approve");
+                True(FileAsks(edited) == 1, "only the edited file should ask, it asked " + FileAsks(edited) + " time(s)");
             });
 
             await T("only a failed or stopped build run can be continued", async () =>

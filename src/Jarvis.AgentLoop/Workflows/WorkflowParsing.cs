@@ -6,7 +6,7 @@ namespace Jarvis.AgentLoop.Workflows;
 /// <summary>Model output that drives the workflow is schema checked here. Anything else is refused with readable problems.</summary>
 public static class WorkflowParsing
 {
-    private const string PlanSchema = """{"type":"object","required":["summary","tasks"],"properties":{"summary":{"type":"string","maxLength":400},"tasks":{"type":"array","items":{"type":"object","required":["title","detail","files"],"properties":{"title":{"type":"string","minLength":1,"maxLength":120},"detail":{"type":"string","maxLength":2000},"files":{"type":"array","items":{"type":"string","minLength":1,"maxLength":200}}}}}}}""";
+    private const string PlanSchema = """{"type":"object","required":["summary","tasks"],"properties":{"summary":{"type":"string","maxLength":400},"reply":{"type":"string","maxLength":600},"tasks":{"type":"array","items":{"type":"object","required":["title","detail","files"],"properties":{"title":{"type":"string","minLength":1,"maxLength":120},"detail":{"type":"string","maxLength":2000},"files":{"type":"array","items":{"type":"string","minLength":1,"maxLength":200}}}}}}}""";
     private const string ReviewSchema = """{"type":"object","required":["approved","issues"],"properties":{"approved":{"type":"boolean"},"issues":{"type":"array","items":{"type":"string","maxLength":400}}}}""";
 
     public static WorkflowPlan? Plan(string raw, int maxTasks, out string problems)
@@ -15,7 +15,9 @@ public static class WorkflowParsing
         var tasks = root.GetProperty("tasks").EnumerateArray().Select(t => new PlanTask(
             t.GetProperty("title").GetString()!, t.GetProperty("detail").GetString()!,
             t.GetProperty("files").EnumerateArray().Select(f => f.GetString()!).Take(20).ToList())).ToList();
-        if (tasks.Count == 0 || tasks.Count > maxTasks) { problems = $"tasks must hold 1 to {maxTasks} entries"; return null; }
+        var reply = root.TryGetProperty("reply", out var r) && r.ValueKind == JsonValueKind.String ? r.GetString()!.Trim() : "";
+        if (tasks.Count == 0 && reply.Length > 0) return new WorkflowPlan(root.GetProperty("summary").GetString()!, tasks, reply); // nothing to build: a direct answer
+        if (tasks.Count == 0 || tasks.Count > maxTasks) { problems = $"tasks must hold 1 to {maxTasks} entries, or be empty with a reply"; return null; }
         return new WorkflowPlan(root.GetProperty("summary").GetString()!, tasks);
     }
 

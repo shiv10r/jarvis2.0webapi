@@ -68,6 +68,7 @@ public static class JarvisApp
             ? new Jarvis.AgentLoop.Workflows.FileWorkflowStore(Path.Combine(dataDir, "workflows"))
             : new Jarvis.AgentLoop.Workflows.MemoryWorkflowStore());
         builder.Services.AddSingleton(new Jarvis.AgentLoop.Tools.UndoStore());
+        builder.Services.AddSingleton(new Jarvis.AgentLoop.Tools.WriteLedger(builder.Configuration["Jarvis:DataDir"]));
         builder.Services.AddSingleton(new Jarvis.Providers.UsageLedger());
         builder.Services.AddSingleton(new Jarvis.AgentLoop.Tools.MemoryBook(builder.Configuration["Jarvis:DataDir"] is { Length: > 0 } memoryDir ? Path.Combine(memoryDir, "memory") : null));
         builder.Services.AddSingleton<AgentRunDriver>();

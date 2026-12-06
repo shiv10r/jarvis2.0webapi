@@ -8,6 +8,7 @@ internal static class WorkflowTests
 {
     private const string OnePlan = """{"summary":"a page","tasks":[{"title":"Page","detail":"make it","files":["index.html"]}]}""";
     private const string TwoPlan = """{"summary":"two","tasks":[{"title":"A","detail":"a","files":["a.html"]},{"title":"B","detail":"b","files":["b.html"]}]}""";
+    private const string ChatPlan = """{"summary":"greeting","tasks":[],"reply":"Hi! What would you like to build?"}""";
     private const string Yes = """{"approved":true,"issues":[]}""";
     private const string No = """{"approved":false,"issues":["title missing"]}""";
 
@@ -56,6 +57,26 @@ internal static class WorkflowTests
             True(string.Join(",", s.Steps.Select(x => x.Kind)) == "Plan,Code,Test,Review", "order");
             True(s.Steps.All(x => x.State == StepState.Succeeded), "all succeeded");
             True(seen.Any(x => x.State == StepState.Running) && seen.Any(x => x.State == StepState.Succeeded), "events");
+        });
+
+        await T("a greeting gets a reply and no plan: nothing is coded, asked about or written", async () =>
+        {
+            var roles = With(ChatPlan);
+            var asked = 0;
+            var s = await Engine(roles, approve: (_, _) => { asked++; return Task.FromResult(true); }).RunAsync(WorkflowState.New("w0", "hi"), default);
+            True(s.Status == WorkflowStatus.Succeeded && s.Plan!.Tasks.Count == 0 && s.Plan.Reply == "Hi! What would you like to build?", "status " + s.Status + " " + s.Error);
+            True(roles.Coded.Count == 0 && asked == 0, "something ran");
+            True(s.Steps.Count == 1, "one step: " + s.Steps.Count);
+        });
+
+        await T("no tasks and no reply is refused, and a reply is cut to a sensible length", async () =>
+        {
+            True(WorkflowParsing.Plan("""{"summary":"s","tasks":[]}""", 8, out _) is null, "empty plan accepted");
+            True(WorkflowParsing.Plan("""{"summary":"s","tasks":[],"reply":"   "}""", 8, out _) is null, "blank reply accepted");
+            True(WorkflowParsing.Plan("""{"summary":"s","tasks":[{"title":"A","detail":"a","files":["a.html"]}],"reply":"ignored"}""", 8, out _)!.Reply is null, "a reply next to tasks must be ignored");
+            var long_ = WorkflowParsing.Plan("{\"summary\":\"s\",\"tasks\":[],\"reply\":\"" + new string('a', 900) + "\"}", 8, out var why);
+            True(long_ is null, "oversized reply accepted: " + why);
+            await Task.CompletedTask;
         });
 
         await T("a plan with two tasks waits for approval; a refusal runs no code", async () =>

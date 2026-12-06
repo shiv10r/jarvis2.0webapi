@@ -8,7 +8,8 @@ public enum WorkflowStatus { Running, Succeeded, Failed, Cancelled }
 
 public sealed record PlanTask(string Title, string Detail, IReadOnlyList<string> Files);
 
-public sealed record WorkflowPlan(string Summary, IReadOnlyList<PlanTask> Tasks);
+/// <summary>Reply is set only when there is nothing to build: the planner answered the person directly.</summary>
+public sealed record WorkflowPlan(string Summary, IReadOnlyList<PlanTask> Tasks, string? Reply = null);
 
 public sealed record CodeOutcome(bool Succeeded, string Summary);
 
