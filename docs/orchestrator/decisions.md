@@ -517,3 +517,7 @@ The engine is merged but nothing calls it. Before it replaces the current policy
 
 ## 2026-12-05 — W9 merged (rule 4)
 - API #16 merged: code review PASS, security PASS, CI green on the head commit. No new web changes in W9. `main` unchanged, nothing deployed.
+
+## 2026-12-06 — W10 merged (rule 4)
+- API #17 (context budget, temperature per role, code-aware chunking, rerank) and web #18 (hold to talk keeps listening; microphone released when leaving the talk page or hiding the tab). Code review PASS (two minor bugs fixed), CI green on the head commits. Security gate not required: no gated area changed.
+- The owner approved the three plan items after raising token use; they were built without background agents. The reviewer hit the 5-hour usage limit once and was resumed after the reset.

@@ -2,7 +2,7 @@
 
 Read first in every session. Flow: WORKFLOW.md, HANDOFF.md, REAL-MVP-PLAN.md, RUNNING.md, OWNER-CHECKLIST.md. Updated 2026-12-04.
 
-- **Autopilot:** blocked - waves W7 to W9 are merged into `devlop01`. Two things are needed from the owner: (1) a go-ahead to spend more tokens on the three unstarted plan items (context budget, code-aware chunking, rerank; they need nothing else), after the owner raised token use; (2) the owner-gated items below (sandbox switch, database and package install, live model runs, GitHub token, deploy, phone checks).
+- **Autopilot:** blocked - every planned item that needs nothing from the owner is built and merged into `devlop01` (waves W7 to W10). What is left needs the owner: the sandbox switch (runner and policy wiring), a database and OK to install the Python packages, a live model run, a GitHub token, deploy, phone checks. See `docs/findings/open-issues.md`.
 - **Yardstick:** `docs/PLAN.md`, reviewed in `docs/findings/plan-vs-reality.md` (about 45 to 50% of the original plan on 2026-12-02).
 - **Integration:** one `feature/jv-w7-<topic>` branch per item, merged locally into `feature/jv-mvp`.
 
