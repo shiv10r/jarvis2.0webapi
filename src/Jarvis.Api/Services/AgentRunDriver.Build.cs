@@ -71,7 +71,10 @@ public sealed partial class AgentRunDriver
     private Task<bool> ApprovePlanAsync(string runId, WorkflowPlan plan, CancellationToken ct)
     {
         PublishPlan(runId, plan);
-        var args = System.Text.Json.JsonSerializer.Serialize(new { summary = plan.Summary, tasks = plan.Tasks.Select(t => new { t.Title, t.Files }) }, Json.Options);
+        // The plan itself grants nothing: every file write still follows its own policy. So by default the person sees the plan and the build goes on;
+        // Jarvis:Build:ConfirmPlan=true asks for one tap before a plan with several steps.
+        if (!config.GetValue("Jarvis:Build:ConfirmPlan", false)) return Task.FromResult(true);
+        var args =System.Text.Json.JsonSerializer.Serialize(new { summary = plan.Summary, tasks = plan.Tasks.Select(t => new { t.Title, t.Files }) }, Json.Options);
         return AskHumanAsync(runId, new ApprovalNeeded("call_plan", "workflow.plan", "T2", "a plan with more than one step", args), ct);
     }
 

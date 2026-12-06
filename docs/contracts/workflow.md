@@ -14,7 +14,7 @@ A run in `build` mode goes through a fixed state machine: **plan → (code → t
 ## Rules
 
 - Model JSON is schema checked. Bad JSON gets one repair attempt, then the run fails with `invalid_json`.
-- A plan with more than one task asks the person to approve it (tap) before any code step.
+- A plan with more than one task asks the person to approve it (tap) before any code step only when `Jarvis:Build:ConfirmPlan` is true (default: off; the plan is still shown). A message that is not a request to build (a greeting, a question) gets a direct `reply` and an empty task list: nothing is planned, written or asked.
 - Coder attempts per task: 3. Failed checks are fed back to the coder.
 - Review rounds per task: 2. A second rejection fails the run and lists the issues.
 - Total steps per run: 60.
