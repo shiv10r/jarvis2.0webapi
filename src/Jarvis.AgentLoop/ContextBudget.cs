@@ -29,6 +29,12 @@ public static partial class ContextBudget
             kept.RemoveAt(oldest);
             current--;
         }
+        // The conversation must not open with an assistant turn: one provider refuses that.
+        while (kept.FindIndex(m => m.Role is "user" or "assistant") is >= 0 and var first && first < current && kept[first].Role == "assistant")
+        {
+            kept.RemoveAt(first);
+            current--;
+        }
         var results = Enumerable.Range(0, kept.Count).Where(i => kept[i].Role == "tool").ToList();
         foreach (var i in results.Take(Math.Max(0, results.Count - KeptToolResults)))
         {

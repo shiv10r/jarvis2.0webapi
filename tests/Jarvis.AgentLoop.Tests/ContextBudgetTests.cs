@@ -56,6 +56,14 @@ internal static class ContextBudgetTests
             return Task.CompletedTask;
         });
 
+        await T("what is sent never starts with an assistant turn (one provider refuses that)", () =>
+        {
+            var messages = new List<ChatMessage> { M("system", 40, "SYS"), M("user", 2000, "old"), M("assistant", 400, "reply"), M("user", 40, "NOW") };
+            var fit = ContextBudget.Fit(messages, 560); // dropping only the old user turn is enough to fit
+            True(fit.Select(m => m.Role).SequenceEqual(["system", "user"]), string.Join(",", fit.Select(m => m.Role)));
+            return Task.CompletedTask;
+        });
+
         await T("then old tool results are replaced, keeping the newest two and a closed data block", () =>
         {
             var messages = new List<ChatMessage> { M("system", 40), M("user", 40, "NOW"), Tool("first", 4000), Tool("second", 4000), Tool("third", 4000) };
