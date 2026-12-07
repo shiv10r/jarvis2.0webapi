@@ -20,7 +20,7 @@ public interface IRunDriver
 /// Runs the agent loop for a run and turns its typed events into the agent-events.md envelopes (stored, then pushed to the run's hub group).
 /// Approvals go through the secured ApprovalStore: the human decides with POST /api/v1/approvals/{id}/decision (nonce, proof, caller and device checks).
 /// </summary>
-public sealed partial class AgentRunDriver(RunStore store, IHubContext<AgentHub> hub, ILlmProvider provider, Workspace workspace, ApprovalStore approvals, AuditStore audit, ConversationStore memory, Mcp.McpToolSource mcp, IConfiguration config, Jarvis.AgentLoop.Workflows.IWorkflowStore workflows, UndoStore undo, UsageLedger usage, MemoryBook notes, WorkflowModel workflowModel) : IRunDriver
+public sealed partial class AgentRunDriver(RunStore store, IHubContext<AgentHub> hub, ILlmProvider provider, Workspace workspace, ApprovalStore approvals, AuditStore audit, ConversationStore memory, Mcp.McpToolSource mcp, IConfiguration config, Jarvis.AgentLoop.Workflows.IWorkflowStore workflows, UndoStore undo, UsageLedger usage, MemoryBook notes, WorkflowModel workflowModel, WriteLedger ledger) : IRunDriver
 {
     private readonly ConcurrentDictionary<string, CancellationTokenSource> _running = new();
     private readonly ConcurrentDictionary<string, List<string>> _runFiles = new(); // files written during a run, so the next turn can be told about them
@@ -103,7 +103,7 @@ public sealed partial class AgentRunDriver(RunStore store, IHubContext<AgentHub>
         catch (OperationCanceledException) when (ct.IsCancellationRequested) { /* stopped while loading: the run ends as cancelled */ }
         catch (Exception) { /* outside tools are optional */ }
         // Every write remembers how the file looked, so the person can undo it.
-        var undoable = builtIn.Select(t => t.Spec.Name == "fs.write" ? new UndoableWrite(t, workspace, undo, (snapshot, path) => RecordSnapshot(runId, snapshot, path)) : t);
+        var undoable = builtIn.Select(t => t.Spec.Name == "fs.write" ? new UndoableWrite(t, workspace, undo, (snapshot, path) => RecordSnapshot(runId, snapshot, path), ledger) : t);
         // Long-term notes belong to the person who started the run. Saving or deleting one is T2, so it always asks.
         var memoryTools = store.OwnerOf(runId) is { } who ? MemoryTools.Create(notes, who) : [];
         var gitTools = config.GetValue("Jarvis:EnableGitTools", false) ? LocalGitTools.Create(workspace, guard: PlansFor(runId)) : []; // local only, off unless switched on; demo callers returned above
@@ -224,6 +224,8 @@ public sealed partial class AgentRunDriver(RunStore store, IHubContext<AgentHub>
         // A file this very run wrote is Jarvis's own too: fixing it after a failed check or review must not ask again.
         if (_runFiles.TryGetValue(runId, out var mine))
             lock (mine) if (mine.Any(f => Norm(f) == relative)) return true;
+        // A page Jarvis made in an earlier conversation, untouched since, is still Jarvis's own.
+        if (File.Exists(full) && new FileInfo(full).Length <= 2_000_000 && ledger.Unchanged(workspace.Root, relative, File.ReadAllBytes(full))) return true;
         if (store.ConversationOf(runId) is not { } conv || store.OwnerOf(runId) is not { } owner) return false;
         if (!_madeInConversation.TryGetValue(owner + "|" + conv, out var set)) return false;
         lock (set) return set.Contains(relative);

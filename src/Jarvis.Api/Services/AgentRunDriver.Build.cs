@@ -71,13 +71,16 @@ public sealed partial class AgentRunDriver
     private Task<bool> ApprovePlanAsync(string runId, WorkflowPlan plan, CancellationToken ct)
     {
         PublishPlan(runId, plan);
-        var args = System.Text.Json.JsonSerializer.Serialize(new { summary = plan.Summary, tasks = plan.Tasks.Select(t => new { t.Title, t.Files }) }, Json.Options);
+        // The plan itself grants nothing: every file write still follows its own policy. So by default the person sees the plan and the build goes on;
+        // Jarvis:Build:ConfirmPlan=true asks for one tap before a plan with several steps.
+        if (!config.GetValue("Jarvis:Build:ConfirmPlan", false)) return Task.FromResult(true);
+        var args =System.Text.Json.JsonSerializer.Serialize(new { summary = plan.Summary, tasks = plan.Tasks.Select(t => new { t.Title, t.Files }) }, Json.Options);
         return AskHumanAsync(runId, new ApprovalNeeded("call_plan", "workflow.plan", "T2", "a plan with more than one step", args), ct);
     }
 
     private void PublishPlan(string runId, WorkflowPlan plan)
     {
-        if (store.Get(runId)?.Plan is not null) return; // sent once per run
+        if (plan.Tasks.Count == 0 || store.Get(runId)?.Plan is not null) return; // nothing to show for a direct answer; sent once per run
         var data = new PlanProposedData("plan_" + runId, Jarvis.AgentLoop.Prompts.PromptRegistry.PlannerId, plan.Summary,
             plan.Tasks.Select((t, i) => new PlanStep("task_" + i, t.Title, "workflow", "T1", null, false)).ToList(), new PlanLimits(60, 0));
         store.SetPlan(runId, data);
@@ -125,6 +128,14 @@ public sealed partial class AgentRunDriver
     private void FinishBuild(string runId, string messageId, string text, WorkflowState done)
     {
         var tasks = done.Plan?.Tasks ?? [];
+        if (done.Status == WorkflowStatus.Succeeded && tasks.Count == 0 && done.Plan?.Reply is { Length: > 0 } direct)
+        {
+            Send(runId, "reply.final", new ReplyFinalData(messageId, direct, direct, []));
+            if (store.OwnerOf(runId) is { } asker) memory.AddTurn(asker, store.ConversationOf(runId), text, direct);
+            Send(runId, "voice.state", new VoiceStateData("idle", null));
+            Status(runId, "succeeded", null);
+            return;
+        }
         if (done.Status == WorkflowStatus.Succeeded)
         {
             var files = tasks.SelectMany(t => t.Files).Distinct().Take(20).ToList();

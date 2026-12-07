@@ -58,6 +58,7 @@ Local mode (the default, `Jarvis__Environment` unset) accepts requests without a
 | `Jarvis__AllowedHosts` | extra host names local mode answers to (for example this computer's address on your network) | only localhost |
 | `Jarvis__Context__MaxTokens` | most a single model call sends (estimated); older turns, then older tool results, are dropped first | 24000 |
 | `Jarvis__Temperature__Agent`, `__Planner`, `__Coder`, `__Reviewer` | temperature per role (0 to 2) | the provider's default |
+| `Jarvis__Build__ConfirmPlan` | `true` asks for one tap before a build plan with several steps; the plan is always shown | off |
 | `Jarvis__RunsPerMinute`, `Jarvis__DemoRunsPerMinute` | run-start rate limits | 30 and 5 |
 | `Jarvis__VoiceCallsPerMinute`, `Jarvis__McpCallsPerMinute` | speech-to-text and MCP rate limits | 30 and 120 |
 | `Jarvis__McpToken` | turns on `POST /mcp` (Jarvis's read-only tools for MCP clients) with its OWN token; the owner token is never accepted there, so a leaked MCP client config is read-only | off (403 `mcp_disabled`) |
@@ -74,3 +75,5 @@ Other endpoints to know: `POST /mcp` (Jarvis's read-only tools for MCP clients, 
 
 
 Turn "did not work" answers into draft eval cases: `node scripts/feedback-to-cases.mjs <Jarvis__DataDir>/feedback.jsonl`.
+
+Local start (`scripts/run-local.ps1`) keeps data in `.local-data/` (override with `-DataDir`): history, remembered notes, saved builds, and the record of which files Jarvis wrote, so an untouched page is updated without asking after a restart.

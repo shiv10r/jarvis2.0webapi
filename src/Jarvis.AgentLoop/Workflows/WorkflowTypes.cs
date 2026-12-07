@@ -8,7 +8,8 @@ public enum WorkflowStatus { Running, Succeeded, Failed, Cancelled }
 
 public sealed record PlanTask(string Title, string Detail, IReadOnlyList<string> Files);
 
-public sealed record WorkflowPlan(string Summary, IReadOnlyList<PlanTask> Tasks);
+/// <summary>Reply is set only when there is nothing to build: the planner answered the person directly.</summary>
+public sealed record WorkflowPlan(string Summary, IReadOnlyList<PlanTask> Tasks, string? Reply = null);
 
 public sealed record CodeOutcome(bool Succeeded, string Summary);
 
@@ -53,7 +54,7 @@ public sealed class WorkflowState
     };
 }
 
-public sealed record WorkflowLimits(int MaxTasks = 8, int MaxCodeAttempts = 3, int MaxReviewRounds = 2, int MaxSteps = 60, int ModelTries = 3);
+public sealed record WorkflowLimits(int MaxTasks = 8, int MaxCodeAttempts = 3, int MaxReviewRounds = 2, int MaxSteps = 60, int ModelTries = 5);
 
 /// <summary>The model-facing work of each role. The engine owns order, limits, retries and state; it never calls a model itself.</summary>
 public interface IWorkflowRoles

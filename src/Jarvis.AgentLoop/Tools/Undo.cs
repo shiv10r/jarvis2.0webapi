@@ -62,7 +62,7 @@ public sealed class UndoStore(int maxBytes = 20_000_000, int maxEntries = 500)
 }
 
 /// <summary>fs.write with a memory: records how the file looked before, then lets the real tool write. Same tier, same arguments, same checks.</summary>
-public sealed class UndoableWrite(IAgentTool inner, Workspace ws, UndoStore store, Action<string, string> recorded) : IAgentTool
+public sealed class UndoableWrite(IAgentTool inner, Workspace ws, UndoStore store, Action<string, string> recorded, WriteLedger? ledger = null) : IAgentTool
 {
     private const long MaxRemembered = 2_000_000;
 
@@ -80,7 +80,9 @@ public sealed class UndoableWrite(IAgentTool inner, Workspace ws, UndoStore stor
         if (result.Ok && full is not null && File.Exists(full) && (!existed || before is not null))
         {
             var relative = Path.GetRelativePath(ws.Root, full).Replace('\\', '/');
-            recorded(store.Add(relative, before, await File.ReadAllBytesAsync(full, CancellationToken.None)), relative);
+            var written = await File.ReadAllBytesAsync(full, CancellationToken.None);
+            ledger?.Record(ws.Root, relative, written);
+            recorded(store.Add(relative, before, written), relative);
         }
         return result;
     }

@@ -45,7 +45,8 @@ public sealed partial class WorkflowEngine
             try { return await call(); }
             catch (ProviderException e) when (attempt < _l.ModelTries && e.Code is ErrorCodes.ProviderUnavailable or ErrorCodes.Timeout)
             {
-                await _delay(TimeSpan.FromSeconds(2 * Math.Pow(3, attempt - 1)), ct); // 2s, then 6s
+                // Free model tiers limit by the minute, so a short wait is not enough: 5 s, 10 s, 20 s, 30 s (about a minute in all).
+                await _delay(TimeSpan.FromSeconds(Math.Min(30, 5 * Math.Pow(2, attempt - 1))), ct);
             }
         }
     }

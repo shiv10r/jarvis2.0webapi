@@ -25,6 +25,7 @@ public static partial class WorkspaceChecks
             if (info.Length > MaxFileBytes) { problems.Add($"{Shown(file)}: the file is too large"); continue; }
             var text = File.ReadAllText(full);
             var ext = Path.GetExtension(full).ToLowerInvariant();
+            problems.AddRange(CutOff(file, ext, text));
             if (ext == ".json" && !IsJson(text)) problems.Add($"{Shown(file)}: this is not valid JSON");
             if (ext is ".html" or ".htm") problems.AddRange(MissingReferences(ws, file, text));
             if (WriteTools.Advice(file, text).Length > 0) problems.Add($"{Shown(file)}: style is written as a text string, which makes React show a blank page");

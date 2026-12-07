@@ -61,13 +61,14 @@ public static class JarvisApp
             return new WorkflowModel(Jarvis.Providers.Live.ProviderRegistry.Configured(setting).Count == 0
                 ? sp.GetRequiredService<Jarvis.Providers.ILlmProvider>()
                 : Jarvis.Providers.Live.ProviderRegistry.Build(setting, sp.GetRequiredService<System.Net.Http.HttpClient>(), new Jarvis.AgentLoop.OfflineProvider(modelsConfigured: true),
-                    new Jarvis.Providers.ProviderRouterOptions(), fallbackWhenBusy: false));
+                    new Jarvis.Providers.ProviderRouterOptions { FirstTokenDeadline = TimeSpan.FromSeconds(25), OnFailure = m => sp.GetRequiredService<ILoggerFactory>().CreateLogger("Jarvis.Providers").LogWarning("build model provider failed: {Reason}", m) }, fallbackWhenBusy: false));
         });
         // Build mode saves each workflow after every step, so a failed or stopped run can be continued.
         builder.Services.AddSingleton<Jarvis.AgentLoop.Workflows.IWorkflowStore>(_ => builder.Configuration["Jarvis:DataDir"] is { Length: > 0 } dataDir
             ? new Jarvis.AgentLoop.Workflows.FileWorkflowStore(Path.Combine(dataDir, "workflows"))
             : new Jarvis.AgentLoop.Workflows.MemoryWorkflowStore());
         builder.Services.AddSingleton(new Jarvis.AgentLoop.Tools.UndoStore());
+        builder.Services.AddSingleton(new Jarvis.AgentLoop.Tools.WriteLedger(builder.Configuration["Jarvis:DataDir"]));
         builder.Services.AddSingleton(new Jarvis.Providers.UsageLedger());
         builder.Services.AddSingleton(new Jarvis.AgentLoop.Tools.MemoryBook(builder.Configuration["Jarvis:DataDir"] is { Length: > 0 } memoryDir ? Path.Combine(memoryDir, "memory") : null));
         builder.Services.AddSingleton<AgentRunDriver>();

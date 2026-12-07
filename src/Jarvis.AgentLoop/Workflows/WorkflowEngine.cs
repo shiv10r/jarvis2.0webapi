@@ -64,7 +64,7 @@ public sealed partial class WorkflowEngine(
             var raw = await RetryAsync(() => roles.PlanAsync(s.Goal, problems, ct), ct);
             if (WorkflowParsing.Plan(raw, _l.MaxTasks, out problems) is not { } plan) continue;
             s.Plan = plan;
-            s.PlanApproved = plan.Tasks.Count == 1;
+            s.PlanApproved = plan.Tasks.Count <= 1; // a direct answer or a single task needs no approval
             s.Next = PhaseKind.Code;
             step.LatencyMs = watch.ElapsedMilliseconds;
             Move(s, step, StepEvent.Succeed, plan.Summary);

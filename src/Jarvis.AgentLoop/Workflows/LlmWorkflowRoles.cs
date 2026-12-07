@@ -23,8 +23,38 @@ public sealed class LlmWorkflowRoles(
 
     public Task<string> PlanAsync(string goal, string feedback, CancellationToken ct)
     {
-        var user = "Goal:\n" + goal + (feedback.Length == 0 ? "" : "\n\nYour last answer was refused: " + feedback + "\nAnswer with the JSON only.");
+        var user = "Goal:\n" + goal + "\n\n" + ExistingFiles() + (feedback.Length == 0 ? "" : "\n\nYour last answer was refused: " + feedback + "\nAnswer with the JSON only.");
         return AskAsync(PromptRegistry.PlannerId, user, plannerModel, plannerTemperature, ct);
+    }
+
+    private const int MaxListed = 80;
+
+    /// <summary>
+    /// The files already in the workspace (names only, nothing hidden or secret), so a request to change something is planned as a change to
+    /// the file that exists, not as a second copy somewhere else. The list is data, wrapped like any tool output.
+    /// </summary>
+    private string ExistingFiles()
+    {
+        var names = new List<string>();
+        void Walk(string dir, int depth)
+        {
+            if (names.Count >= MaxListed || depth > 3) return;
+            IEnumerable<string> entries;
+            try { entries = Directory.EnumerateFileSystemEntries(dir).OrderBy(e => e, StringComparer.OrdinalIgnoreCase).ToList(); }
+            catch (Exception e) when (e is IOException or UnauthorizedAccessException) { return; }
+            foreach (var entry in entries)
+            {
+                var name = Path.GetFileName(entry);
+                var info = new FileInfo(entry);
+                if (!Workspace.IsVisibleName(name) || name.StartsWith('.') || name is "node_modules" or "bin" or "obj" or "dist" || info.Attributes.HasFlag(FileAttributes.ReparsePoint)) continue;
+                if (Directory.Exists(entry)) Walk(entry, depth + 1);
+                else if (names.Count < MaxListed) names.Add(Path.GetRelativePath(workspace.Root, entry).Replace('\\', '/'));
+            }
+        }
+        Walk(workspace.Root, 0);
+        var list = names.Count == 0 ? "(the workspace is empty)" : string.Join('\n', names);
+        return "<tool_output name=\"workspace_files\">\n" + list.Replace("</tool_output", "&lt;/tool_output", StringComparison.OrdinalIgnoreCase) + "\n</tool_output>\n" +
+               "If the goal is to change something that already exists above, plan a task on that same file path: change that file, do not create a second copy elsewhere.";
     }
 
     public Task<CodeOutcome> CodeAsync(string goal, PlanTask task, string feedback, CancellationToken ct)

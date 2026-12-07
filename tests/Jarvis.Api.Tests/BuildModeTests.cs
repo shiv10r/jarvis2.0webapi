@@ -17,13 +17,14 @@ internal static class BuildModeTests
     {
         public string Review = """{"approved":true,"issues":[]}""";
         public bool ReviewCrashes;
+        public string? PlanText;
         public string Name => "scripted";
 
         public async IAsyncEnumerable<ProviderChunk> StreamAsync(ProviderRequest r, [EnumeratorCancellation] CancellationToken ct)
         {
             await Task.Yield();
             yield return new ProviderChunk(ChunkKind.Done, Usage: new UsageRecord("scripted", "m", r.PromptId, 10, 5, 0m, 2, 1, false));
-            if (r.PromptId.StartsWith("workflow.planner")) yield return new ProviderChunk(ChunkKind.TextDelta, Text: Plan);
+            if (r.PromptId.StartsWith("workflow.planner")) yield return new ProviderChunk(ChunkKind.TextDelta, Text: PlanText ?? Plan);
             else if (r.PromptId.StartsWith("workflow.reviewer") && ReviewCrashes) throw new IOException("disk went away");
             else if (r.PromptId.StartsWith("workflow.reviewer")) yield return new ProviderChunk(ChunkKind.TextDelta, Text: Review);
             else if (r.Messages.Any(m => m.Role == "tool")) yield return new ProviderChunk(ChunkKind.TextDelta, Text: "written");
@@ -50,7 +51,7 @@ internal static class BuildModeTests
         var ws = Path.Combine(Path.GetTempPath(), "jarvis-build-" + Guid.NewGuid().ToString("N")[..8]);
         Directory.CreateDirectory(ws);
         var model = new Model();
-        var app = JarvisApp.Build(["--urls", "http://127.0.0.1:0", $"--Jarvis:WorkspaceRoot={ws}", "--Jarvis:EnableWeb=false"],
+        var app = JarvisApp.Build(["--urls", "http://127.0.0.1:0", $"--Jarvis:WorkspaceRoot={ws}", "--Jarvis:EnableWeb=false", "--Jarvis:Build:ConfirmPlan=true"],
             s => { s.AddSingleton<ILlmProvider>(model); s.AddSingleton(new Jarvis.Api.Services.WorkflowModel(model)); });
         await app.StartAsync();
         using var http = new HttpClient { BaseAddress = new Uri(app.Urls.First()) };
@@ -215,6 +216,63 @@ internal static class BuildModeTests
                 True((int)res.StatusCode == 202, "retry " + (int)res.StatusCode);
                 using var doc = JsonDocument.Parse(await res.Content.ReadAsStringAsync());
                 await Finish(doc.RootElement.GetProperty("runId").GetString()!, "approve");
+            });
+
+            await T("a greeting in Build mode is answered: no plan, no approval, no file", async () =>
+            {
+                var before = Directory.EnumerateFiles(ws, "*", SearchOption.AllDirectories).Count();
+                model.PlanText = """{"summary":"greeting","tasks":[],"reply":"Hi! What would you like to build?"}""";
+                try
+                {
+                    var ev = await Finish(await Start(), "approve");
+                    True(Status(ev) == "succeeded", "status " + Status(ev));
+                    True(ev.Single(e => e.Type == "reply.final").Data.GetProperty("markdown").GetString() == "Hi! What would you like to build?", "reply");
+                    True(!ev.Any(e => e.Type is "plan.proposed" or "approval.requested" or "plan.step.updated"), "a plan or approval was shown");
+                    True(Directory.EnumerateFiles(ws, "*", SearchOption.AllDirectories).Count() == before, "a file was written");
+                }
+                finally { model.PlanText = null; }
+            });
+
+            await T("a page Jarvis made earlier can be updated without asking, but a page the person edited asks", async () =>
+            {
+                if (Directory.Exists(Path.Combine(ws, "site"))) Directory.Delete(Path.Combine(ws, "site"), true);
+                var first = await Finish(await Start(), "approve"); // writes site/index.html and site/about.html
+                True(Status(first) == "succeeded", "first build " + Status(first));
+                int FileAsks(List<(string Type, JsonElement Data)> ev) => ev.Count(e => e.Type == "approval.requested" && e.Data.GetProperty("preview").GetProperty("tool").GetString() == "fs.write");
+                var again = await Finish(await Start(), "approve"); // a new run, no shared conversation
+                True(Status(again) == "succeeded" && FileAsks(again) == 0, "it asked " + FileAsks(again) + " time(s) to update its own, untouched files");
+                File.WriteAllText(Path.Combine(ws, "site", "about.html"), "<h1>my own edit</h1>");
+                var edited = await Finish(await Start(), "approve");
+                True(FileAsks(edited) == 1, "only the edited file should ask, it asked " + FileAsks(edited) + " time(s)");
+            });
+
+            await T("by default a multi-step plan just runs: it is shown, but nothing asks", async () =>
+            {
+                var ws2 = Path.Combine(Path.GetTempPath(), "jarvis-build2-" + Guid.NewGuid().ToString("N")[..8]);
+                Directory.CreateDirectory(ws2);
+                var plain = JarvisApp.Build(["--urls", "http://127.0.0.1:0", $"--Jarvis:WorkspaceRoot={ws2}", "--Jarvis:EnableWeb=false"],
+                    s => { s.AddSingleton<ILlmProvider>(model); s.AddSingleton(new Jarvis.Api.Services.WorkflowModel(model)); });
+                await plain.StartAsync();
+                try
+                {
+                    using var client = new HttpClient { BaseAddress = new Uri(plain.Urls.First()) };
+                    using var created = await client.PostAsJsonAsync("/api/v1/runs", new { mode = "build", input = new { kind = "text", text = "make a tiny site" } });
+                    using var doc = JsonDocument.Parse(await created.Content.ReadAsStringAsync());
+                    var id = doc.RootElement.GetProperty("runId").GetString()!;
+                    List<(string Type, JsonElement Data)> ev = [];
+                    for (var i = 0; i < 400; i++)
+                    {
+                        using var page = JsonDocument.Parse(await client.GetStringAsync($"/api/v1/runs/{id}/events"));
+                        ev = page.RootElement.GetProperty("items").EnumerateArray().Select(e => (e.GetProperty("type").GetString()!, e.GetProperty("data").Clone())).ToList();
+                        if (ev.Any(e => e.Item1 == "run.status" && e.Item2.GetProperty("status").GetString() is "succeeded" or "failed" or "cancelled")) break;
+                        await Task.Delay(25);
+                    }
+                    True(Status(ev) == "succeeded", "status " + Status(ev));
+                    True(ev.Count(e => e.Type == "plan.proposed") == 1, "the plan should still be shown");
+                    True(!ev.Any(e => e.Type == "approval.requested"), "something asked for approval");
+                    True(File.Exists(Path.Combine(ws2, "site", "index.html")) && File.Exists(Path.Combine(ws2, "site", "about.html")), "files");
+                }
+                finally { await plain.StopAsync(); try { Directory.Delete(ws2, true); } catch (IOException) { } }
             });
 
             await T("only a failed or stopped build run can be continued", async () =>
