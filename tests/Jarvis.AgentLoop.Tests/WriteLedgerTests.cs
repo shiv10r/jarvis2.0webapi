@@ -49,6 +49,16 @@ internal static class WriteLedgerTests
             finally { if (Directory.Exists(dir)) Directory.Delete(dir, true); }
         });
 
+        T("an empty or blank folder setting means no folder: nothing throws", () =>
+        {
+            foreach (var blank in new[] { "", "   " })
+            {
+                var l = new WriteLedger(blank);
+                l.Record("/ws", "a.html", B("x"));
+                True(l.Unchanged("/ws", "a.html", B("x")), "memory copy not kept for '" + blank + "'");
+            }
+        });
+
         T("it forgets the oldest entries beyond its limit", () =>
         {
             var l = new WriteLedger(null, maxEntries: 3);

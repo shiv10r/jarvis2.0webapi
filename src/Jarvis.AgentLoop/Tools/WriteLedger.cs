@@ -15,7 +15,7 @@ public sealed class WriteLedger(string? folder = null, int maxEntries = 5000)
 
     private static string Key(string root, string relative) => (root.TrimEnd('\\', '/') + "|" + relative.Replace('\\', '/')).ToLowerInvariant();
     private static string Hash(byte[] bytes) => Convert.ToHexString(SHA256.HashData(bytes));
-    private string? FilePath => folder is null ? null : Path.Combine(folder, "written-files.json");
+    private string? FilePath => string.IsNullOrWhiteSpace(folder) ? null : Path.Combine(folder, "written-files.json"); // blank setting = memory only
 
     public void Record(string root, string relative, byte[] bytes)
     {
@@ -56,10 +56,10 @@ public sealed class WriteLedger(string? folder = null, int maxEntries = 5000)
         if (FilePath is not { } path) return;
         try
         {
-            Directory.CreateDirectory(folder!);
+            Directory.CreateDirectory(Path.GetDirectoryName(path)!);
             File.WriteAllText(path + ".tmp", JsonSerializer.Serialize(_order.Where(map.ContainsKey).Select(k => new KeyValuePair<string, string>(k, map[k]))));
             File.Move(path + ".tmp", path, overwrite: true);
         }
-        catch (IOException) { /* the in-memory copy still works for this run */ }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException or ArgumentException or NotSupportedException) { /* the in-memory copy still works for this run */ }
     }
 }
