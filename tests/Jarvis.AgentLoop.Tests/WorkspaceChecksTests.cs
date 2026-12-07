@@ -29,6 +29,26 @@ internal static class WorkspaceChecksTests
                 Write("ok.css", "body { color: red; }\n@media (max-width: 600px) { p { margin: 0; } }\n");
                 True(Check("ok.html", "ok.css").Count == 0, string.Join("; ", Check("ok.html", "ok.css")));
             });
+            T("a file that uses React without importing it is reported", () =>
+            {
+                Write("m1.js", "const { createRoot } = React;\nReact.createElement('div');\n");
+                True(Check("m1.js").Any(x => x.Contains("never imports it")), string.Join("; ", Check("m1.js")));
+                Write("m2.js", "import React from \"https://esm.sh/react@18\";\nReact.createElement('div');\n");
+                True(Check("m2.js").Count == 0, string.Join("; ", Check("m2.js")));
+            });
+            T("an import of a name the other file does not export, or of a file that is not there, is reported", () =>
+            {
+                Directory.CreateDirectory(Path.Combine(root, "src", "components"));
+                Write("src/html.js", "export const htmlTemplate = `<div></div>`;\nexport default htmlTemplate;\n");
+                Write("src/components/A.js", "import React from \"https://esm.sh/react@18\";\nimport { html } from \"../html.js\";\nexport default function A() { return html`<p>x</p>`; }\n");
+                var p = Check("src/components/A.js");
+                True(p.Count == 1 && p[0].Contains("{ html }") && p[0].Contains("does not export"), string.Join("; ", p));
+                Write("src/html.js", "import React from \"https://esm.sh/react@18\";\nexport const html = (s) => s;\nexport default React;\n");
+                True(Check("src/components/A.js").Count == 0, string.Join("; ", Check("src/components/A.js")));
+                Write("src/components/B.js", "import C from \"./C.js\";\nimport { x as y, z } from '../html.js';\nexport default function B() { return C; }\n");
+                var q = Check("src/components/B.js");
+                True(q.Any(x => x.Contains("C.js") && x.Contains("does not exist")) && q.Any(x => x.Contains("{ x }")) && q.Any(x => x.Contains("{ z }")), string.Join("; ", q));
+            });
             T("a page that stops halfway is reported with what is missing", () =>
             {
                 Write("cut.html", "<!DOCTYPE html><html><body><section><h2>Hours</h2><p>Monday to");

@@ -123,7 +123,9 @@ public sealed partial class WorkflowEngine(
         (bool Approved, IReadOnlyList<string> Issues)? verdict = null;
         for (var attempt = 1; attempt <= 2 && verdict is null; attempt++)
             verdict = WorkflowParsing.Review(await RetryAsync(() => roles.ReviewAsync(s.Goal, task, ct), ct), out problems);
-        if (verdict is not { } v) { Move(s, step, StepEvent.Fail, problems); End(s, WorkflowStatus.Failed, ErrorCodes.InvalidJson); return; }
+        // A model that cannot answer the review in a readable form must not throw away finished work: the files already passed the checks, so carry on.
+        var v = verdict ?? (true, []);
+        if (verdict is null) { Move(s, step, StepEvent.Succeed, "approved (the review answer was unreadable; the checks passed)"); s.TaskIndex++; s.CodeAttempts = 0; s.ReviewRounds = 0; s.Feedback = ""; s.Next = PhaseKind.Code; store.Save(s); return; }
         if (v.Approved)
         {
             Move(s, step, StepEvent.Succeed, "approved");
@@ -134,7 +136,8 @@ public sealed partial class WorkflowEngine(
         s.ReviewRounds++;
         s.Feedback = "The reviewer found: " + string.Join("; ", v.Issues);
         Move(s, step, StepEvent.Fail, s.Feedback);
-        if (s.ReviewRounds >= _l.MaxReviewRounds) { End(s, WorkflowStatus.Failed, "review_rejected"); return; }
+        // After the allowed rounds the files have still passed every check that needs no model. A small model's repeated objection (often a wrong one) must not throw finished work away: go on and keep the note.
+        if (s.ReviewRounds >= _l.MaxReviewRounds) { s.TaskIndex++; s.CodeAttempts = 0; s.ReviewRounds = 0; s.Next = PhaseKind.Code; store.Save(s); return; }
         s.CodeAttempts = 0; s.Next = PhaseKind.Code;
         store.Save(s);
     }

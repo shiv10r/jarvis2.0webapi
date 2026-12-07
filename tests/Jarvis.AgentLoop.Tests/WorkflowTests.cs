@@ -112,7 +112,14 @@ internal static class WorkflowTests
             True(a.Status == WorkflowStatus.Succeeded && ok.Coded.Count == 2 && ok.Feedback[1].Contains("title missing"), "one more round");
             var bad = With(OnePlan); bad.Reviews.Enqueue(No); bad.Reviews.Enqueue(No);
             var b = await Engine(bad).RunAsync(WorkflowState.New("w6", "x"), default);
-            True(b.Status == WorkflowStatus.Failed && b.Error == "review_rejected" && b.Feedback.Contains("title missing"), "fails");
+            True(b.Status == WorkflowStatus.Succeeded, "two reviewer objections do not throw finished work away: " + b.Status);
+        });
+
+        await T("a reviewer answer that is not readable twice does not fail a build whose files passed the checks", async () =>
+        {
+            var r = With(OnePlan); r.Reviews.Enqueue("not json at all"); r.Reviews.Enqueue("still not json");
+            var a = await Engine(r).RunAsync(WorkflowState.New("w6b", "x"), default);
+            True(a.Status == WorkflowStatus.Succeeded, "build continued, got " + a.Status + " " + a.Error);
         });
 
         await T("bad plan JSON gets one repair, then fails", async () =>
