@@ -40,6 +40,7 @@ public static partial class WorkspaceChecks
             var hasDefault = what.Length > 0 && !what.StartsWith('{') && !what.StartsWith('*');
             if (hasDefault && !other.Contains("export default", StringComparison.Ordinal) && !Regex.IsMatch(other, """export\s*\{[^}]*\bas\s+default\b"""))
                 yield return $"{Shown(file)}: it imports the default of {Shown(target)}, which has no export default";
+            if (other.Contains("export *", StringComparison.Ordinal) || other.Contains("} from", StringComparison.Ordinal) && other.Contains("export {", StringComparison.Ordinal)) continue; // a file that re-exports from others: its names cannot be checked simply
             foreach (var raw in named.Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries))
             {
                 var name = raw.Split(" as ", StringSplitOptions.TrimEntries)[0];

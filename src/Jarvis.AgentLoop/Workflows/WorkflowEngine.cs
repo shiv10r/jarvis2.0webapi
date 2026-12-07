@@ -137,7 +137,7 @@ public sealed partial class WorkflowEngine(
         s.Feedback = "The reviewer found: " + string.Join("; ", v.Issues);
         Move(s, step, StepEvent.Fail, s.Feedback);
         // After the allowed rounds the files have still passed every check that needs no model. A small model's repeated objection (often a wrong one) must not throw finished work away: go on and keep the note.
-        if (s.ReviewRounds >= _l.MaxReviewRounds) { s.TaskIndex++; s.CodeAttempts = 0; s.ReviewRounds = 0; s.Next = PhaseKind.Code; store.Save(s); return; }
+        if (s.ReviewRounds >= _l.MaxReviewRounds) { s.TaskIndex++; s.CodeAttempts = 0; s.ReviewRounds = 0; s.Feedback = ""; s.Next = PhaseKind.Code; store.Save(s); return; }
         s.CodeAttempts = 0; s.Next = PhaseKind.Code;
         store.Save(s);
     }
