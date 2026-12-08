@@ -523,3 +523,8 @@ The engine is merged but nothing calls it. Before it replaces the current policy
 - Build mode: a greeting or question is answered directly (planner@2, new prompt version); the build plan is shown but no longer asks by default (`Jarvis:Build:ConfirmPlan`); a busy model is waited for up to about a minute; the checker notices a cut-off page or stylesheet; the planner is told which files exist so a change edits the existing page.
 - Approvals: a page Jarvis wrote and the person has not edited since is updated without asking, across chats and restarts (content fingerprints in `.local-data/`, which the local start script now sets).
 - Not changed: the free model tiers rate-limit hard; Build makes several calls per step.
+
+## 2026-12-07 React requests
+- A request for a React app now builds a real project of ES modules (`index.html`, `src/main.js`, `src/App.js`, `src/components/*.js`, `src/html.js`, `src/styles.css`): React and htm load from esm.sh, so it opens in Preview with nothing to install. `package.json` is never written (the write policy asks about it, and nothing needs it).
+- Planner orders files so the page that loads them is written last. New model-free checks: a relative import of a file or name that does not exist, and React used without being imported.
+- Review is advisory after the allowed rounds: a build whose files passed every check continues instead of failing on a small model's repeated objection (`review_rejected` no longer ends a build); an unreadable review answer also continues.

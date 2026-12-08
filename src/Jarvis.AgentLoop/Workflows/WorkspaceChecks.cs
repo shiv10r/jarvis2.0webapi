@@ -28,6 +28,7 @@ public static partial class WorkspaceChecks
             problems.AddRange(CutOff(file, ext, text));
             if (ext == ".json" && !IsJson(text)) problems.Add($"{Shown(file)}: this is not valid JSON");
             if (ext is ".html" or ".htm") problems.AddRange(MissingReferences(ws, file, text));
+            if (ext is ".js" or ".mjs") problems.AddRange(BrokenImports(ws, file, text));
             if (WriteTools.Advice(file, text).Length > 0) problems.Add($"{Shown(file)}: style is written as a text string, which makes React show a blank page");
         }
         return problems;

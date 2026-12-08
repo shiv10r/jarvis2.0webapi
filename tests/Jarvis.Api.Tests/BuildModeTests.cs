@@ -107,24 +107,13 @@ internal static class BuildModeTests
                 True(!Directory.Exists(Path.Combine(ws, "site")), "nothing written");
             });
 
-            await T("a run the reviewer rejects fails, and can be continued once the cause is gone", async () =>
+            await T("a reviewer that keeps objecting does not throw finished work away", async () =>
             {
                 model.Review = """{"approved":false,"issues":["no heading text"]}""";
-                var first = await Start();
-                var ev = await Finish(first, "approve");
-                True(Status(ev) == "failed", "status " + Status(ev));
-                True(ev.Count(e => e.Type == "approval.requested") == 1, "rewriting its own file after a review asked again");
-                True(ev.Any(e => e.Type == "error" && e.Data.GetProperty("message").GetString()!.Contains("no heading text")), "reason shown");
-                var last = ev.Last(e => e.Type == "plan.step.updated" && e.Data.GetProperty("stepId").GetString() == "task_0").Data;
-                True(last.GetProperty("status").GetString() == "failed" && last.GetProperty("error").GetProperty("message").GetString()!.Contains("no heading text"), "the task never showed as failed: " + last);
+                var ev = await Finish(await Start(), "approve");
                 model.Review = """{"approved":true,"issues":[]}""";
-                using var res = await http.PostAsync($"/api/v1/runs/{first}/retry", null);
-                True((int)res.StatusCode == 202, "retry " + (int)res.StatusCode);
-                using var doc = JsonDocument.Parse(await res.Content.ReadAsStringAsync());
-                var again = await Finish(doc.RootElement.GetProperty("runId").GetString()!, "approve");
-                True(Status(again) == "succeeded", "second status " + Status(again));
-                True(!again.Any(e => e.Type == "approval.requested" && e.Data.GetProperty("preview").GetProperty("tool").GetString() == "workflow.plan"),
-                    "the approved plan is not asked about again");
+                True(Status(ev) == "succeeded", "status " + Status(ev));
+                True(ev.Count(e => e.Type == "approval.requested") == 1, "rewriting its own file after a review asked again");
             });
 
             await T("undo takes a written file back, newest first, and refuses a file changed since", async () =>
