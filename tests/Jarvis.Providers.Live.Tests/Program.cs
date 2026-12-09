@@ -23,6 +23,20 @@ var groqTool = "data: {\"choices\":[{\"delta\":{\"tool_calls\":[{\"index\":0,\"f
 var gemText = "data: {\"candidates\":[{\"content\":{\"parts\":[{\"text\":\"Hi \"}]}}]}\n\ndata: {\"candidates\":[{\"content\":{\"parts\":[{\"text\":\"there\"}]}}],\"usageMetadata\":{\"promptTokenCount\":9,\"candidatesTokenCount\":2}}\n\n";
 var gemTool = "data: {\"candidates\":[{\"content\":{\"parts\":[{\"functionCall\":{\"name\":\"fs.list\",\"args\":{\"path\":\".\"}}}]}}]}\n\n";
 
+await T("temperature is sent only when it is set, within range", async () =>
+{
+    foreach (var (value, groqWant, gemWant) in new (double?, string?, string?)[] { (0.2, "\"temperature\":0.2", "\"generationConfig\":{\"temperature\":0.2}"), (9, "\"temperature\":2", "\"generationConfig\":{\"temperature\":2}"), (null, null, null) })
+    {
+        var request = Req() with { Temperature = value };
+        var groq = new Fake(HttpStatusCode.OK, groqText);
+        await Drain(new GroqProvider(Client(groq), () => Key), request);
+        var gem = new Fake(HttpStatusCode.OK, gemText);
+        await Drain(new GeminiProvider(Client(gem), () => Key), request);
+        True(groqWant is null ? !groq.LastBody!.Contains("temperature") : groq.LastBody!.Contains(groqWant), "groq " + value);
+        True(gemWant is null ? !gem.LastBody!.Contains("temperature") : gem.LastBody!.Contains(gemWant), "gemini " + value);
+    }
+});
+
 await T("groq: streams text deltas and reports usage", async () =>
 {
     var f = new Fake(HttpStatusCode.OK, groqText);
@@ -130,6 +144,43 @@ await T("registry: values are read through the function and never stored in a vi
 failed += await Jarvis.Providers.Live.Tests.TranscriberTests.Run();
 failed += await Jarvis.Providers.Live.Tests.SpeakerTests.Run();
 
+await T("model picker: Groq skips speech and guard models and prefers a current chat model", async () =>
+{
+    True(ModelPicker.GroqChat(["whisper-large-v3", "playai-tts", "llama-guard-4-12b", "openai/gpt-oss-20b", "llama-3.3-70b-versatile"]) == "openai/gpt-oss-20b", "gpt-oss before llama");
+    True(ModelPicker.GroqChat(["whisper-large-v3", "openai/gpt-oss-120b", "openai/gpt-oss-20b"]) == "openai/gpt-oss-120b", "120b first");
+    True(ModelPicker.GroqChat(["whisper-large-v3", "canopylabs/orpheus-v1-english", "meta-llama/llama-4-scout-17b-16e-instruct"]) == "meta-llama/llama-4-scout-17b-16e-instruct", "never a speech model");
+    True(ModelPicker.GroqChat(["whisper-large-v3", "playai-tts"]) is null, "nothing usable gives null");
+    True(ModelPicker.GroqChat([]) is null, "empty list gives null");
+    True(ModelPicker.GroqSpeech(["whisper-large-v3", "canopylabs/orpheus-v1-english", "playai-tts"]) == "canopylabs/orpheus-v1-english", "orpheus preferred for speech");
+    await Task.CompletedTask;
+});
+await T("model picker: Gemini takes the newest stable flash model and avoids lite, image, tts and preview", async () =>
+{
+    True(ModelPicker.GeminiChat(["gemini-2.5-flash", "gemini-3.5-flash", "gemini-3.7-flash-preview", "gemini-3.5-flash-lite", "gemini-3.6-flash-image", "gemini-3.5-flash-tts", "gemma-3-27b"]) == "gemini-3.5-flash", "newest stable flash");
+    True(ModelPicker.GeminiChat(["gemini-2.5-flash-lite", "gemini-3.7-flash-preview"]) == "gemini-3.7-flash-preview", "preview only if no stable");
+    True(ModelPicker.GeminiChat(["gemini-3.1-flash-lite"]) == "gemini-3.1-flash-lite", "lite as the last resort");
+    True(ModelPicker.GeminiChat([]) is null, "empty list gives null");
+    await Task.CompletedTask;
+});
+await T("a catalog asks the live model list; a pinned name skips the lookup; a failing list gives null", async () =>
+{
+    var list = new Fake(HttpStatusCode.OK, "{\"data\":[{\"id\":\"whisper-large-v3\"},{\"id\":\"openai/gpt-oss-120b\"}]}");
+    var catalog = ModelCatalog.ForGroq(new HttpClient(list), () => Key, null);
+    True(await catalog.GetAsync(default) == "openai/gpt-oss-120b", "picked from the list");
+    True(list.Last!.RequestUri!.AbsolutePath.EndsWith("/models"), "asked the models endpoint");
+    var pinned = ModelCatalog.ForGroq(new HttpClient(new Fake(HttpStatusCode.InternalServerError, "x")), () => Key, "my-pinned-model");
+    True(await pinned.GetAsync(default) == "my-pinned-model", "pinned wins, no call needed");
+    var broken = ModelCatalog.ForGroq(new HttpClient(new Fake(HttpStatusCode.InternalServerError, "x")), () => Key, null);
+    True(await broken.GetAsync(default) is null, "a failing list call gives null so the built-in name is tried");
+});
+await T("the provider sends the discovered model in its request", async () =>
+{
+    var chat = new Fake(HttpStatusCode.OK, groqText);
+    var http = new HttpClient(new ByPath(new Fake(HttpStatusCode.OK, "{\"data\":[{\"id\":\"openai/gpt-oss-120b\"}]}"), chat));
+    await Drain(new GroqProvider(http, () => Key, catalog: ModelCatalog.ForGroq(http, () => Key, null)), Req());
+    True(chat.LastBody!.Contains("\"model\":\"openai/gpt-oss-120b\""), "request used the discovered model: " + chat.LastBody);
+});
+
 Console.WriteLine($"\n{(failed == 0 ? "all passed" : failed + " failed")}");
 return failed == 0 ? 0 : 1;
 
@@ -157,4 +208,12 @@ sealed class Fake(HttpStatusCode status, string body, string? throwMessage = nul
         if (throwMessage is not null) throw new HttpRequestException(throwMessage);
         return new HttpResponseMessage(status) { Content = new StringContent(body, Encoding.UTF8, "text/event-stream") };
     }
+}
+
+/// <summary>Sends calls to the models list to one fake and everything else to another.</summary>
+sealed class ByPath(HttpMessageHandler models, HttpMessageHandler chat) : HttpMessageHandler
+{
+    private readonly HttpMessageInvoker _models = new(models), _chat = new(chat);
+    protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken ct) =>
+        (request.RequestUri!.AbsolutePath.EndsWith("/models") ? _models : _chat).SendAsync(request, ct);
 }

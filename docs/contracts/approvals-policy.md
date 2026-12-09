@@ -49,9 +49,11 @@ Deterministic C# in `src/Jarvis.Agent/Policy/` (ai-engineer). No model call insi
   "args": { "projectId":"prj_web", "branch":"jarvis/fix-login-test" },
   "origin": { "kind":"model", "taintedBy":[] },
   "agent": { "id":"agt_root", "depth":0, "parentCap":null },
-  "budget": { "usedUsd":0.012, "limitUsd":0.05, "steps":4, "maxSteps":20 },
+  "budget": { "usedUsd":0.012, "limitUsd":0.05, "steps":4, "maxSteps":20, "reservedUsd":0 },
   "recent": { "deletesLast5m":0, "sendsLastHour":0, "newDomain":false } }
 ```
+`budget.reservedUsd` (required) is what live child agents were given and have not yet returned; spending checks use what is left after it. The host must evaluate and reserve under one per-run lock. Every field except the tool name and its arguments comes from server state (`EvaluateCall(ServerContext, toolName, args)`), never from the model or a client header.
+
 `origin.taintedBy` lists sources whose text the model read before proposing this call (`"tool_output:tc_41"`, `"doc:readme.md"`, `"web:example.com"`). It is filled by the agent loop, not the model.
 
 ### PolicyDecision
@@ -107,6 +109,38 @@ Vocabulary: the approval kind for A2 is always `tap` (in this file, in `GET /pol
 | `tap_count` | `["tap","count"]` |
 | `pin` | `["pin"]` |
 | `pin_second_device` | `["pin","second_device"]`, then `["second_device"]` after the PIN |
+
+### Allowed devices (`AllowedDevice` enum)
+
+`approval.requested.data.allowedDevices` and `PolicyDecision.approval.allowedDevices` use exactly these values. A device that is not trusted (`/me` `device.trusted: false`) can never decide any approval.
+
+| `AllowedDevice` | Meaning | Used by kind |
+|---|---|---|
+| `any_trusted` | Any trusted paired device of the user (phone, tablet, desktop) | `tap`, `tap_voice`, `tap_count` |
+| `desktop_trusted` | A trusted device with `kind: desktop` | `pin`, the `pin` step of `pin_second_device` |
+| `other_trusted` | A trusted device other than the one that supplied the PIN | the `second_device` step of `pin_second_device` |
+
+`pin` → `["desktop_trusted"]`; `pin_second_device` → `["desktop_trusted","other_trusted"]`; every other kind → `["any_trusted"]`. A decision (approve or deny) from a device outside the list returns 403 `device_not_allowed` and leaves the approval pending. Phones and tablets therefore can never approve T3.
+
+### Preview payloads
+
+`approval.requested.data.preview` is a union on `kind`. Every listed field is always present (`null` when not set). The preview hash bound into the grant is SHA-256 of the canonical preview JSON.
+
+| `kind` | Fields (besides `kind`) | Used by |
+|---|---|---|
+| `git_push` | `remote`, `branch`, `commits` int, `files` string[] (max 20) | `git.push`, `pr.open` (card title says "Open pull request") |
+| `network` | `tool`, `url` (https), `domain`, `maxBytes` int | `net.fetch`, `shell.run` with `network:true` |
+| `install` | `manager` (`npm` \| `pip` \| `nuget`), `packages` `[{ name, version }]` (empty = from lockfile), `lockfileOnly` bool | `pkg.install` |
+| `server` | `command`, `port` int | `server.start` (W3 T-C) |
+| `delete` | `target` (`sandbox` \| `workspace` \| `host`) | `fs.delete`; the items are in `dryRun` (`count`, `items` max 50, `itemsTruncated`, `restore`), which is required for every delete |
+| `host_action` | `action` (`host.read` \| `host.exec`), `path` (absolute; the file for `host.read`, the `cwd` for `host.exec`), `command` (the exact command for `host.exec`, `null` for `host.read`) | `host.read`, `host.exec` |
+| `send_message` | `channel` (`email`), `to` string[], `subject`, `body` (exact text sent) | `mail.send` |
+| `calendar_event` | `title`, `start`, `end`, `attendees` string[] | `calendar.add` |
+| `mode_upgrade` | `from`, `to` (mode enum), `reason` | router asked for a higher mode |
+| `handoff` | `service`, `deepLink`, `summary`, `fields` `[{ label, value }]`, `mustDoByUser` string[] | `handoff.prepare` (A3) |
+| `browser_submit` | `pageId`, `url`, `action` (`submit` \| `send` \| `post` \| `checkout`), `summary`, `fields` `[{ label, value }]` (what will be sent) | `browser.act` with `submit:true` (A2, `tap`) |
+
+The delete tool is `fs.delete` (tools contract, `tools-sandbox.md`). Its args are `paths`, `dryRun`, `confirmCount`; there is no `path` or `recursive` arg (a folder in `paths` means its whole tree, which is why folders always need `tap_count`).
 
 ### PIN lockout
 

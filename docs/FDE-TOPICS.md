@@ -67,6 +67,12 @@ Only topics that exist in code are listed. Everything is on `feature/jv-mvp-mile
 
 Numbers come from the test suites and `evals/agent` on branch `feature/jv-w3-evals`; no live model was called (no keys set).
 
+### 2. Advanced prompt engineering (built)
+- **How Jarvis does it:** every prompt lives in one versioned registry; ids are `name@version` and a change is a new version, never an edit. `agent.system@1` is frozen (the original); `@2` adds argument repair, the citation format and a spoken-friendly length. Both keep the safety lines: tool output is untrusted data and a denial cannot be talked around.
+- **Where in code:** `src/Jarvis.AgentLoop/Prompts/PromptRegistry.cs`; the loop takes `SystemPromptId` in `AgentLoop.cs`; the eval takes `--prompt <id>` and records the id in its results.
+- **Measured:** 5 registry tests (an unknown id falls back to the default; both versions keep the safety lines; ids are `name@version`). The 17-task eval scores 100% with both prompts on the offline brain, which ignores the prompt text, so a real A/B needs the owner's model keys.
+- **Trade-off:** a tiny in-code registry over a prompt file or a prompt CMS: no new package, prompts are tested, and the same 17 tasks run against two versions.
+
 ### 6, 7, 8, 10. RAG (retrieval built, vectors not yet)
 - **How Jarvis does it:** `docs.search` ranks the workspace's text files with BM25 over overlapping 30-line chunks and returns the top 5 passages with `path:first-last` citations. The offline brain routes "what do the docs say about X" to it.
 - **Where in code:** `src/Jarvis.AgentLoop/Retrieval/Bm25Index.cs`, `WorkspaceCorpus.cs`, `Tools/DocsSearchTool.cs`.
@@ -88,7 +94,7 @@ Numbers come from the test suites and `evals/agent` on branch `feature/jv-w3-eva
 ### 4, 9, 14. Evaluation, reliability and guardrails
 - **Agent eval:** `evals/agent` (17 golden tasks in `golden.json`): success 100%, trajectory 100% (right tools in the right order), 1.8 steps per task, latency p50 0 ms and p95 about 125 ms. Covers secret files, `.git`, parent-folder and absolute-path escapes, binary files, prompt injection inside a file, denied writes, oversized input. Proven able to fail (broken expectations gave 88% and exit code 1). Runs in CI.
 - **Guardrails added:** per-caller rate limits, signed single-use grants verified before a tool runs, device secrets, per-owner PIN lockout, security headers, a request log that never prints the login token.
-- **Not yet:** a live-model eval, LLM-as-judge scoring, prompt A/B (no prompt registry yet), eval of the real sandbox.
+- **Not yet:** a live-model eval, LLM-as-judge scoring, a live-model prompt A/B (the registry is built; the offline brain ignores the prompt), eval of the real sandbox.
 
 
 ### 4 (again). Guardrails for running code (built, off by default)
@@ -111,3 +117,51 @@ Numbers come from the test suites and `evals/agent` on branch `feature/jv-w3-eva
 - **Where in code:** API `src/Jarvis.Providers.Live/SpeakerClients.cs`, `src/Jarvis.Api/Endpoints/SpeakEndpoints.cs`, `SpeakerSelector.cs`; web `src/lib/voice/serverSpeech.ts`, `speechQueue.ts`, `src/features/run/RunView.tsx`.
 - **Measured:** 7 speaker-client tests (key only in the auth header, error mapping with no provider detail, 5 MB reply cap, hostile voice id), 6 endpoint tests (401, 403, 400, 413, 429, 502, 503), 9 web speech-engine tests (fallback, prefetch, cancel), 4 spoken-approval tests. Real audio quality is not yet measured: no voice key has been set.
 - **Trade-off:** one sentence per request keeps the first word early and a Stop instant, at the cost of more calls; the per-minute limit and the 1,000-character cap bound the cost.
+
+## Built in wave W7 (2026-12-05, real paths, real numbers)
+
+All retrieval numbers below come from a small invented corpus (7 documents, 21 answerable and 6 unanswerable questions, `ai-service/evals/rag_dataset.json`) written by the same author as the code. They show the pipeline works and let two settings be compared; they are not a quality claim for real documents.
+
+### 6, 10. RAG architecture and applications
+`ai-service/jarvis_ai/{retrieve,app,server}.py`: ingest, chunk, embed, hybrid search, numbered passages, "not answerable" when too little is shared with the question. Loopback only, token required. `src/Jarvis.AgentLoop/Tools/RagSearchTool.cs`: `docs.search` uses it when `Jarvis:RagUrl` and `Jarvis:RagToken` are set, re-indexes changed files, never sends secret files, falls back to keyword search. Refusal on the 6 unanswerable questions: 6 of 6.
+
+### 7. Chunking and embeddings
+Three strategies in `ai-service/jarvis_ai/chunking.py` (fixed with overlap, recursive, markdown by headings). Passage found at rank 1 (hybrid): fixed 1.000, markdown 1.000, recursive 0.952. The embedder is feature hashing (`embed.py`), not a learned model: learned embeddings are not built.
+
+### 8. Vector search
+Cosine search in memory and reciprocal rank fusion with BM25 (`store.py`, `fusion.py`). Vector-only found the right source first for 0.857 to 0.952; hybrid 0.952 to 1.000. **pgvector, HNSW and Postgres are not built** (needs a database and the owner's OK to install the packages).
+
+### 9. RAG quality evaluation
+`python -m jarvis_ai.evaluate` writes `evals/rag_results.json`: recall@1, recall@5, MRR, passage hit, refusal accuracy over 3 strategies x 3 modes; runs in CI. **Faithfulness and answer relevance need a live model and are not measured.**
+
+### 1, 14. Cost and latency per call and per task
+`src/Jarvis.Providers/Usage.cs`, `GET /api/v1/usage`: calls, tokens, p50 and p95 latency and cost by role, model and run; model per role by configuration. Cost is 0 unless prices are configured.
+
+### 4. LLM-as-judge
+`src/Jarvis.AgentLoop/Evaluation/Judge.cs` with 8 calibration answers (`evals/agent/judge-calibration.json`). **Not yet run against a real model.**
+
+### 12. Long-term memory
+`src/Jarvis.AgentLoop/Tools/MemoryTools.cs`: notes saved only after the person approves the text, per user, secrets refused.
+
+### 13. Workflow orchestration
+`src/Jarvis.AgentLoop/Workflows/`: plan, code, test, review per task; retries with a growing wait; plan approval; saved state; `POST /runs/{id}/retry`. 11 engine tests and 6 end-to-end tests with a scripted model. **Completion rate with a real model is not measured.**
+
+## Built in wave W8 (2026-12-05)
+
+### 4. Guardrails: deterministic policy engine (not yet wired)
+`src/Jarvis.Agent/Policy/` with `policy.json`: modes, devices, tiers, levels, delete policy, taint, budgets, signed single-use grants. 84 tests; 489 of 489 hostile calls denied (`tests/Jarvis.Agent.Tests`). **The running API still uses the simpler policy; wiring this engine is not built.**
+
+### 3, 12. Local git tools
+`git.status`, `git.diff`, `git.log` (read) and `git.commit` (asks first, on a `jarvis/` branch), for repositories treated as hostile: `src/Jarvis.AgentLoop/Tools/Git*.cs`, `LocalGitTools.cs`. Off unless `Jarvis:EnableGitTools=true`. No push or pull request.
+
+## Built in wave W10 (2026-12-05)
+
+### 1. Context budget and temperature per task
+`src/Jarvis.AgentLoop/ContextBudget.cs`: each call stays within `Jarvis:Context:MaxTokens` (estimated at four characters per token); older turns go first, then older tool results; the system prompt and current request always stay. Temperature per role by configuration.
+
+### 7. Code-aware chunking
+`ai-service/jarvis_ai/code_chunking.py`: one function or class per chunk with its comments and decorators, named after it (found by line shape, not a parser). `docs.search` uses it for code files.
+
+### 6. Rerank
+`ai-service/jarvis_ai/rerank.py`: the top 20 are reordered by word coverage, adjacent word pairs and heading match. Right source first with the `code` strategy: hybrid 0.952, rerank 1.000; `recursive`: 0.952 to 1.000. The evaluation corpus is small, invented and already near the ceiling, so these differences are one or two questions and are not evidence of a real-world gain.
+

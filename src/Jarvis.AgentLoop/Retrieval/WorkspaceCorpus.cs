@@ -15,9 +15,12 @@ public static class WorkspaceCorpus
         { ".md", ".txt", ".cs", ".ts", ".tsx", ".js", ".mjs", ".json", ".py", ".yaml", ".yml", ".css", ".html", ".sql", ".csv" };
     private static readonly HashSet<string> SkipDirs = new(StringComparer.OrdinalIgnoreCase) { ".git", "node_modules", "bin", "obj", "dist", ".cache" };
 
-    public static IReadOnlyList<Chunk> Load(Workspace ws, CancellationToken ct)
+    public static IReadOnlyList<Chunk> Load(Workspace ws, CancellationToken ct) =>
+        Files(ws, ct).SelectMany(f => Split(f.Path, f.Text.Split('\n'))).ToList();
+
+    /// <summary>Every readable text file as (relative path, whole text), within the limits above.</summary>
+    public static IEnumerable<(string Path, string Text)> Files(Workspace ws, CancellationToken ct)
     {
-        var chunks = new List<Chunk>();
         long total = 0;
         var files = 0;
         foreach (var file in Walk(ws.Root, 0))
@@ -31,9 +34,8 @@ public static class WorkspaceCorpus
             try { lines = File.ReadAllLines(file); }
             catch (Exception e) when (e is IOException or UnauthorizedAccessException) { continue; }
             if (lines.Any(l => l.Contains('\0'))) continue; // binary
-            chunks.AddRange(Split(Path.GetRelativePath(ws.Root, file).Replace('\\', '/'), lines));
+            yield return (Path.GetRelativePath(ws.Root, file).Replace('\\', '/'), string.Join('\n', lines));
         }
-        return chunks;
     }
 
     /// <summary>Overlapping windows of lines, so a sentence that straddles a boundary still lands whole in one chunk.</summary>

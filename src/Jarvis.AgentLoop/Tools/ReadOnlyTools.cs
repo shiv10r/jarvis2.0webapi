@@ -40,7 +40,7 @@ public static class ReadOnlyTools
             var rel = Str(args, "path");
             var full = rel == "." ? ws.Root : ws.Resolve(rel, out _);
             if (full is null) { ws.Resolve(rel, out var why); return Task.FromResult(new ToolResult(false, why)); }
-            if (!Directory.Exists(full)) return Task.FromResult(new ToolResult(false, "not_found"));
+            if (!Directory.Exists(full)) return Task.FromResult(new ToolResult(false, "not_found: that folder does not exist yet. That is fine: fs.write creates every folder it needs, so write the files now."));
             var names = Directory.EnumerateFileSystemEntries(full)
                 .Where(p => Workspace.IsVisibleName(Path.GetFileName(p)))
                 .Select(p => Path.GetFileName(p) + (Directory.Exists(p) ? "/" : "")).Order().Take(200);

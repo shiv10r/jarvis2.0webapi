@@ -9,6 +9,11 @@ Everything below is something only you can do. Jarvis never reads or stores thes
 4. Optional, for a real model and your voice: set `GROQ_API_KEY` (free tier) and optionally `GEMINI_API_KEY` as environment variables before step 2. Without them the offline brain answers list, read, search and write requests.
 5. "Run the tests" (the `code.test` tool) is OFF by default. To try it on your own computer set `Jarvis__EnableCodeTools=true` and `Jarvis__OwnerPin`, and approve from a desktop with your PIN. It needs `dotnet`, `node` or `npm` installed. It is not a sandbox: the project's own scripts run as you.
 
+## Free by default
+- **Chat:** Groq and Gemini free tiers (rate limited, never billed unless you add a card or upgrade). Jarvis picks a current model from each provider's list, so retired names cannot break it; pin one with `Jarvis__GroqModel` or `Jarvis__GeminiModel`. If a model fails, the reason is in the API log (`run-local.log`), never silently hidden.
+- **Hearing you:** the browser's own speech recognition (free); Groq Whisper is the free fallback (about 20 requests a minute, 2,000 a day, 2 hours of audio per hour; check your console).
+- **Speaking:** the free browser voice, now choosing the most natural one it has. Open Jarvis in **Microsoft Edge** for the "Natural" voices, which sound human. Server voices are off unless you set `Jarvis__TtsProvider`: `elevenlabs` has a free plan (about 10,000 characters a month); `groq` is paid and needs the model terms accepted.
+
 ## 2. To put it on the internet (only when you say "deploy")
 | What | Where you set it | Notes |
 |---|---|---|

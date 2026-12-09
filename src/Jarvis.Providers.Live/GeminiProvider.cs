@@ -6,7 +6,7 @@ using System.Text.Json;
 namespace Jarvis.Providers.Live;
 
 /// <summary>Gemini through streamGenerateContent (server-sent events). The key goes in the x-goog-api-key header only, never in the URL.</summary>
-public sealed class GeminiProvider(HttpClient http, Func<string?> apiKey, string model = "gemini-2.0-flash", string baseUrl = "https://generativelanguage.googleapis.com/v1beta") : ILlmProvider
+public sealed class GeminiProvider(HttpClient http, Func<string?> apiKey, string model = "gemini-2.0-flash", string baseUrl = "https://generativelanguage.googleapis.com/v1beta", ModelCatalog? catalog = null) : ILlmProvider
 {
     public string Name => "gemini";
     public override string ToString() => "gemini";
@@ -16,7 +16,7 @@ public sealed class GeminiProvider(HttpClient http, Func<string?> apiKey, string
         var key = apiKey();
         if (string.IsNullOrWhiteSpace(key)) throw new ProviderException(HttpFailures.AuthFailed, "gemini has no API key", failover: true);
 
-        var useModel = request.Model ?? model;
+        var useModel = ModelChoice.For(request.Model, Name) ?? (catalog is null ? null : await catalog.GetAsync(ct)) ?? model; // the live list wins over the built-in name, which may be retired
         var url = $"{baseUrl.TrimEnd('/')}/models/{Uri.EscapeDataString(useModel)}:streamGenerateContent?alt=sse";
         using var msg = new HttpRequestMessage(HttpMethod.Post, url) { Content = new StringContent(Body(request), Encoding.UTF8, "application/json") };
         msg.Headers.TryAddWithoutValidation("x-goog-api-key", key);
@@ -65,6 +65,7 @@ public sealed class GeminiProvider(HttpClient http, Func<string?> apiKey, string
         using (var w = new Utf8JsonWriter(ms))
         {
             w.WriteStartObject();
+            if (r.Temperature is { } temperature) { w.WriteStartObject("generationConfig"); w.WriteNumber("temperature", Math.Clamp(temperature, 0, 2)); w.WriteEndObject(); }
             var system = string.Join("\n", r.Messages.Where(m => m.Role == "system").Select(m => m.Content));
             if (system.Length > 0)
             {

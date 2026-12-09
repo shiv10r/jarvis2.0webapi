@@ -16,8 +16,8 @@ jobs:
       DOTNET_CLI_TELEMETRY_OPTOUT: "1"
       NUGET_PACKAGES: ${{ github.workspace }}/.nuget-cache
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
         with:
           node-version: 22
       - name: Limits check (tests, then repo scan)
@@ -32,13 +32,13 @@ jobs:
           else
             echo "No solution file, skipping dotnet steps"
           fi
-      - uses: actions/setup-dotnet@v4
+      - uses: actions/setup-dotnet@67a3573c9a986a3f9c594539f4ab511d57bb3ce9 # v4
         if: steps.s.outputs.sln == 'true'
         with:
           dotnet-version: 10.0.x
       - name: Cache NuGet
         if: steps.s.outputs.sln == 'true'
-        uses: actions/cache@v4
+        uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4
         with:
           path: ${{ github.workspace }}/.nuget-cache
           key: nuget-${{ runner.os }}-${{ hashFiles('**/*.csproj', '**/packages.lock.json') }}
@@ -52,6 +52,15 @@ jobs:
       - name: Test
         if: steps.s.outputs.sln == 'true'
         run: dotnet test --no-build -c Release
+      # The agent tools and the policy engine also have to behave on Linux (paths, links, git). The Windows job below covers the rest.
+      - name: Agent, policy and provider suites on Linux
+        if: steps.s.outputs.sln == 'true'
+        run: |
+          set -e
+          for p in Jarvis.Agent.Tests Jarvis.AgentLoop.Tests Jarvis.Providers.Tests; do
+            echo "=== $p"
+            dotnet run --no-build -c Release --project "tests/$p"
+          done
 
   # The .NET tests are plain console programs (xunit is not approved), so `dotnet test` above never ran them.
   # This job builds and runs every suite and the agent eval; any failure exits non-zero and fails the PR.
@@ -63,7 +72,7 @@ jobs:
       DOTNET_NOLOGO: "1"
       DOTNET_CLI_TELEMETRY_OPTOUT: "1"
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
           fetch-depth: 0
       # Free-tier minutes are small (rule 12e): a change that touches only Markdown or docs skips the build and the tests.
@@ -79,7 +88,7 @@ jobs:
             echo "code=false" >> "$GITHUB_OUTPUT"
             echo "docs-only change: skipping build and tests"
           fi
-      - uses: actions/setup-dotnet@v4
+      - uses: actions/setup-dotnet@67a3573c9a986a3f9c594539f4ab511d57bb3ce9 # v4
         if: steps.chg.outputs.code == 'true'
         with:
           dotnet-version: 10.0.x
@@ -92,10 +101,30 @@ jobs:
         shell: bash
         run: |
           set -e
-          for p in Jarvis.AgentLoop.Tests Jarvis.Providers.Tests Jarvis.Providers.Live.Tests Jarvis.MockServer.Tests Jarvis.Api.Tests; do
+          for p in Jarvis.AgentLoop.Tests Jarvis.Providers.Tests Jarvis.Providers.Live.Tests Jarvis.MockServer.Tests Jarvis.Api.Tests Jarvis.Agent.Tests; do
             echo "=== $p"
             dotnet run --no-build -c Release --project "tests/$p"
           done
+      # Not in the solution (it builds helper programs of its own), so it is built and run by itself: sandbox escape and functional tests.
+      - name: Runner escape and functional tests
+        if: steps.chg.outputs.code == 'true'
+        shell: bash
+        # The default temp path on these machines is a short 8.3 name (RUNNER~1), which the runner's path rules refuse on purpose.
+        env:
+          TEMP: ${{ runner.temp }}
+          TMP: ${{ runner.temp }}
+        run: dotnet run -c Release --project tests/Jarvis.Runner.Tests
+      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5
+        if: steps.chg.outputs.code == 'true'
+        with:
+          python-version: '3.12'
+      - name: Retrieval service tests and evaluation (standard library only)
+        if: steps.chg.outputs.code == 'true'
+        shell: bash
+        working-directory: ai-service
+        run: |
+          python -m unittest discover -s tests
+          python -m jarvis_ai.evaluate
       - name: Agent eval (golden tasks, offline brain)
         if: steps.chg.outputs.code == 'true'
         shell: bash

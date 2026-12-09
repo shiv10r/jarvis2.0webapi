@@ -58,8 +58,10 @@ public static class SpeakEndpoints
             var audio = await speaker.SynthesizeAsync(text, ct);
             return Results.File(audio.Bytes, audio.ContentType);
         }
-        catch (ProviderException)
+        catch (ProviderException ex)
         {
+            // Our own short reason goes to the server log only (it names the provider and the HTTP status, never a key or a body).
+            ctx.RequestServices.GetRequiredService<ILoggerFactory>().CreateLogger("Jarvis.Speak").LogWarning("voice failed: {Provider} {Code}: {Reason}", speaker.Name, ex.Code, ex.Message);
             // The provider's own message is never passed on: it could describe the request.
             return Problems.Make(ctx, 502, "tts_failed", "The voice service failed", "The speech service could not speak this. The app uses the browser voice instead.");
         }
