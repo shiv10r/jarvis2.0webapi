@@ -11,6 +11,9 @@ public static partial class WorkspaceChecks
     [GeneratedRegex("""^[A-Za-z_$][\w$]*$""", RegexOptions.NonBacktracking)]
     private static partial Regex PlainName();
 
+    [GeneratedRegex("""^\s*import\s+(?:[^'"\n;]*?\s+from\s+)?["'][^"'\n]+\.css["']""", RegexOptions.Multiline | RegexOptions.NonBacktracking)]
+    private static partial Regex CssImport();
+
     /// <summary>
     /// A model writing several small modules often imports a name the other file never exports (or a file that was never written), which shows a blank page.
     /// Only relative imports between the person's own files are checked; names from other places are not looked at.
@@ -20,6 +23,8 @@ public static partial class WorkspaceChecks
     {
         if (text.Contains("React.", StringComparison.Ordinal) && !text.Contains("import React", StringComparison.Ordinal) && !text.Contains("as React", StringComparison.Ordinal) && !text.Contains("const React", StringComparison.Ordinal) && !text.Contains("let React", StringComparison.Ordinal) && !text.Contains("var React", StringComparison.Ordinal))
             yield return $"{Shown(file)}: it uses React but never imports it. Add: import React from \"https://esm.sh/react@18\"";
+        if (CssImport().IsMatch(text))
+            yield return $"{Shown(file)}: it imports a CSS file, which a browser cannot do and leaves the page blank. Delete that import line; index.html links the stylesheet";
         var slash = file.Replace('\\', '/').LastIndexOf('/');
         var folder = slash < 0 ? "" : file.Replace('\\', '/')[..(slash + 1)];
         foreach (Match m in RelativeImport().Matches(text).Take(30))
@@ -32,7 +37,7 @@ public static partial class WorkspaceChecks
                 if (seg == "..") { if (parts.Count > 0) parts.RemoveAt(parts.Count - 1); } else parts.Add(seg);
             }
             var full = ws.Resolve(string.Join('/', parts), out _);
-            if (full is null || !File.Exists(full)) { yield return $"{Shown(file)}: it imports {Shown(target)}, which does not exist"; continue; }
+            if (full is null || !File.Exists(full)) { yield return $"{Shown(file)}: it imports {Shown(target)}, which does not exist{WhereItIs(ws, folder, target)}"; continue; }
             if (new FileInfo(full).Length > MaxFileBytes) continue;
             var other = File.ReadAllText(full);
             var what = m.Groups["what"].Value.Trim();
@@ -51,5 +56,17 @@ public static partial class WorkspaceChecks
                 if (!declared) yield return $"{Shown(file)}: it imports {{ {name} }} from {Shown(target)}, which does not export {name}. Change {Shown(target)} to export it, or import what it really exports";
             }
         }
+    }
+
+    /// <summary>When a file of that name is somewhere else, say which import path to use: a small model cannot work it out from "does not exist".</summary>
+    private static string WhereItIs(Workspace ws, string folder, string target)
+    {
+        var name = target[(target.LastIndexOf('/') + 1)..];
+        var options = new EnumerationOptions { RecurseSubdirectories = true, MaxRecursionDepth = 4, IgnoreInaccessible = true, AttributesToSkip = FileAttributes.ReparsePoint | FileAttributes.Hidden | FileAttributes.System };
+        var found = Directory.EnumerateFiles(ws.Root, "*", options).Take(2000).FirstOrDefault(f => Path.GetFileName(f) == name && !f.Contains("node_modules", StringComparison.Ordinal));
+        if (found is null) return "";
+        var from = folder.Length == 0 ? ws.Root : Path.Combine(ws.Root, folder);
+        var relative = Path.GetRelativePath(from, found).Replace('\\', '/');
+        return $". That file is there as {Shown(relative.StartsWith('.') ? relative : "./" + relative)}: import that path";
     }
 }

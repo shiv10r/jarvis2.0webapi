@@ -26,10 +26,21 @@ public sealed partial class FileWorkflowStore(string folder) : IWorkflowStore
     public void Save(WorkflowState state)
     {
         var path = PathFor(state.Id) ?? throw new ArgumentException("invalid workflow id");
-        Directory.CreateDirectory(folder);
         var temp = path + ".tmp";
-        File.WriteAllText(temp, WorkflowJson.Write(state));
-        File.Move(temp, path, overwrite: true); // a crash never leaves half a file
+        var json = WorkflowJson.Write(state);
+        // On Windows another program (antivirus, an indexer) can hold the file for a moment. Saved progress only matters for continuing later,
+        // so try again a few times and then carry on: it must never end a build that is going well.
+        for (var attempt = 1; attempt <= 6; attempt++)
+        {
+            try
+            {
+                Directory.CreateDirectory(folder);
+                File.WriteAllText(temp, json);
+                File.Move(temp, path, overwrite: true); // a crash never leaves half a file
+                return;
+            }
+            catch (Exception e) when (e is IOException or UnauthorizedAccessException) { Thread.Sleep(25 * attempt); }
+        }
     }
 
     public WorkflowState? Load(string id)
