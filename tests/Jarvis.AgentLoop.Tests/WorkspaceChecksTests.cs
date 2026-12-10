@@ -29,6 +29,23 @@ internal static class WorkspaceChecksTests
                 Write("ok.css", "body { color: red; }\n@media (max-width: 600px) { p { margin: 0; } }\n");
                 True(Check("ok.html", "ok.css").Count == 0, string.Join("; ", Check("ok.html", "ok.css")));
             });
+            T("a wrong import path says where the file really is", () =>
+            {
+                Directory.CreateDirectory(Path.Combine(root, "w", "components"));
+                Write("w/components/Menu.js", "export default 1;");
+                Write("w/App.js", "import Menu from \"./Menu.js\";");
+                var p = Check("w/App.js");
+                True(p.Count == 1 && p[0].Contains("./components/Menu.js"), string.Join("; ", p));
+                Write("w/components/secrets.json", "{}");
+                Write("w/Two.js", "import s from \"./secrets.json\";");
+                True(!Check("w/Two.js").Any(x => x.Contains("components/secrets.json")), "a secret file was pointed at");
+            });
+            T("a script that imports a stylesheet is reported", () =>
+            {
+                Write("css.css", "p { margin: 0; }");
+                Write("c1.js", "import './css.css';");
+                True(Check("c1.js").Any(x => x.Contains("cannot do")), string.Join("; ", Check("c1.js")));
+            });
             T("a file that uses React without importing it is reported", () =>
             {
                 Write("m1.js", "const { createRoot } = React;\nReact.createElement('div');\n");

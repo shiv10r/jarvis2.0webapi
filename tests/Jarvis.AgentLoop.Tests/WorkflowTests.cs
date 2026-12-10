@@ -132,6 +132,28 @@ internal static class WorkflowTests
             True(b.Status == WorkflowStatus.Failed && b.Error == "invalid_json" && hopeless.PlanCalls == 2, "gave up");
         });
 
+        await T("saving progress survives another program holding the file for a moment, or for good", async () =>
+        {
+            var folder = Path.Combine(Path.GetTempPath(), "jarvis-wf-" + Guid.NewGuid().ToString("N")[..8]);
+            var files = new FileWorkflowStore(folder);
+            var state = WorkflowState.New("held", "x");
+            files.Save(state);
+            var path = Path.Combine(folder, "held.workflow.json");
+            var brief = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.None);
+            var release = Task.Run(async () => { await Task.Delay(60); brief.Dispose(); });
+            state.Feedback = "changed";
+            files.Save(state);
+            await release;
+            if (files.Load("held")?.Feedback != "changed") throw new Exception("the briefly locked save was lost");
+            using (new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.None))
+            {
+                state.Feedback = "kept";
+                files.Save(state); // held throughout: no crash, and not forgotten
+                if (files.Load("held")?.Feedback != "kept") throw new Exception("an unwritten save was forgotten");
+            }
+            Directory.Delete(folder, true);
+        });
+
         await T("a plan wrapped in a code fence is accepted", async () =>
         {
             var s = await Engine(With("```json\n" + OnePlan + "\n```")).RunAsync(WorkflowState.New("w9", "x"), default);
