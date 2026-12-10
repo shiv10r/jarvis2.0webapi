@@ -36,6 +36,9 @@ internal static class WorkspaceChecksTests
                 Write("w/App.js", "import Menu from \"./Menu.js\";");
                 var p = Check("w/App.js");
                 True(p.Count == 1 && p[0].Contains("./components/Menu.js"), string.Join("; ", p));
+                Write("w/components/secrets.json", "{}");
+                Write("w/Two.js", "import s from \"./secrets.json\";");
+                True(!Check("w/Two.js").Any(x => x.Contains("components/secrets.json")), "a secret file was pointed at");
             });
             T("a script that imports a stylesheet is reported", () =>
             {

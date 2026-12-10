@@ -23,6 +23,8 @@ public sealed partial class FileWorkflowStore(string folder) : IWorkflowStore
 {
     [GeneratedRegex("^[A-Za-z0-9_-]{1,80}$", RegexOptions.NonBacktracking)] private static partial Regex PlainName();
 
+    private readonly ConcurrentDictionary<string, string> _unsaved = new(); // what the disk would not take: still there for "Continue build" while this server runs
+
     public void Save(WorkflowState state)
     {
         var path = PathFor(state.Id) ?? throw new ArgumentException("invalid workflow id");
@@ -37,14 +39,17 @@ public sealed partial class FileWorkflowStore(string folder) : IWorkflowStore
                 Directory.CreateDirectory(folder);
                 File.WriteAllText(temp, json);
                 File.Move(temp, path, overwrite: true); // a crash never leaves half a file
+                _unsaved.TryRemove(state.Id, out _);
                 return;
             }
             catch (Exception e) when (e is IOException or UnauthorizedAccessException) { Thread.Sleep(25 * attempt); }
         }
+        _unsaved[state.Id] = json;
     }
 
     public WorkflowState? Load(string id)
     {
+        if (_unsaved.TryGetValue(id, out var kept)) return WorkflowJson.Read(kept);
         var path = PathFor(id);
         if (path is null || !File.Exists(path)) return null;
         try { return WorkflowJson.Read(File.ReadAllText(path)); }

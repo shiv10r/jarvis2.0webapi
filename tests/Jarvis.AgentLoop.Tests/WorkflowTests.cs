@@ -141,9 +141,16 @@ internal static class WorkflowTests
             var path = Path.Combine(folder, "held.workflow.json");
             var brief = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.None);
             var release = Task.Run(async () => { await Task.Delay(60); brief.Dispose(); });
+            state.Feedback = "changed";
             files.Save(state);
             await release;
-            using (new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.None)) files.Save(state); // held throughout: no crash
+            if (files.Load("held")?.Feedback != "changed") throw new Exception("the briefly locked save was lost");
+            using (new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.None))
+            {
+                state.Feedback = "kept";
+                files.Save(state); // held throughout: no crash, and not forgotten
+                if (files.Load("held")?.Feedback != "kept") throw new Exception("an unwritten save was forgotten");
+            }
             Directory.Delete(folder, true);
         });
 

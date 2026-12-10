@@ -25,3 +25,5 @@ Updated after every test round. Remove a line when it is fixed and tested. Last 
 - Files from an earlier conversation ask before being overwritten.
 - A conversation that has read the web asks before every write until a new chat.
 - Natural server voice is off (paid); use Microsoft Edge for the best free voices.
+
+- Prompt ids `workflow.planner@2`, `workflow.reviewer@1` and the agent system prompt were edited in place during W12/W13; the registry rule says new text needs a new version. Bump the ids before comparing eval results across these dates.

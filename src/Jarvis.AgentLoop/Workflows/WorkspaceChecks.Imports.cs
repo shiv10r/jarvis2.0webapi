@@ -63,10 +63,19 @@ public static partial class WorkspaceChecks
     {
         var name = target[(target.LastIndexOf('/') + 1)..];
         var options = new EnumerationOptions { RecurseSubdirectories = true, MaxRecursionDepth = 4, IgnoreInaccessible = true, AttributesToSkip = FileAttributes.ReparsePoint | FileAttributes.Hidden | FileAttributes.System };
-        var found = Directory.EnumerateFiles(ws.Root, "*", options).Take(2000).FirstOrDefault(f => Path.GetFileName(f) == name && !f.Contains("node_modules", StringComparison.Ordinal));
+        // Only this app's own folder (its first path segment), and only files Jarvis may show: never a secret, a dot folder or another project.
+        var slash = folder.IndexOf('/');
+        var start = slash < 0 ? ws.Root : Path.Combine(ws.Root, folder[..slash]);
+        if (!Directory.Exists(start)) return "";
+        bool Showable(string full)
+        {
+            var inside = Path.GetRelativePath(ws.Root, full).Replace('\\', '/');
+            return ws.Resolve(inside, out _) is not null && inside.Split('/').All(s => !s.StartsWith('.') && s != "node_modules" && Workspace.IsVisibleName(s));
+        }
+        var found = Directory.EnumerateFiles(start, "*", options).Take(2000).FirstOrDefault(f => Path.GetFileName(f) == name && Showable(f));
         if (found is null) return "";
         var from = folder.Length == 0 ? ws.Root : Path.Combine(ws.Root, folder);
         var relative = Path.GetRelativePath(from, found).Replace('\\', '/');
-        return $". That file is there as {Shown(relative.StartsWith('.') ? relative : "./" + relative)}: import that path";
+        return $". That file is there as {Shown(relative.StartsWith("../", StringComparison.Ordinal) ? relative : "./" + relative)}: import that path";
     }
 }
